@@ -175,12 +175,15 @@ service cloud.firestore {
     // --- System Configurations & Aggregates ---
     match /configs/{configId} {
       // daily_report: the class list staff pick from in the daily report editor.
+      // expense_categories: the category list staff pick from when logging an expense.
       allow read: if isAuthenticated() && (
         configId == 'whatsapp_main'
           ? (isAdmin() || getPerm('whatsapp_sender', 'manage'))
           : configId == 'arattai_main'
             ? (isAdmin() || getPerm('arattai_sender', 'manage'))
           : configId == 'daily_report'
+            ? (isAdmin() || isInternalStaff())
+          : configId == 'expense_categories'
             ? (isAdmin() || isInternalStaff())
             : isAdmin()
       );

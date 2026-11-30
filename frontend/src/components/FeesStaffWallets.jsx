@@ -7,10 +7,12 @@ import { firestore, storage } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { Wallet, Search, ArrowUpCircle, ArrowDownCircle, FileText, Upload, X, Trash2, ExternalLink } from 'lucide-react';
 import { logAudit } from '../utils/auditLog';
+import { useExpenseCategories } from '../utils/useExpenseCategories';
 import imageCompression from 'browser-image-compression';
 
 export default function FeesStaffWallets() {
   const { userData, currentUser } = useAuth();
+  const { pickable: categoryChoices } = useExpenseCategories();
   const [staff, setStaff] = useState([]);
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -400,7 +402,7 @@ export default function FeesStaffWallets() {
                       {showModal === 'credit' ? (
                         <><option value="Monthly Advance">Monthly Advance</option><option value="Reimbursement">Reimbursement</option><option value="Special Allowance">Special Allowance</option></>
                       ) : (
-                        <><option value="Transport/Travel">Transport/Travel</option><option value="Office Supplies">Office Supplies</option><option value="Meals/Entertainment">Meals/Entertainment</option><option value="Miscellaneous">Miscellaneous</option></>
+                        categoryChoices.map(n => <option key={n} value={n}>{n}</option>)
                       )}
                     </select>
                   </div>
