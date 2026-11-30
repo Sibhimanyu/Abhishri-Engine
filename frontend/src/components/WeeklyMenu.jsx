@@ -10,6 +10,7 @@ import { POSTER, POSTER_WIDTH, DISPLAY_FONT, BODY_FONT, TAMIL_FONT, SCRIPT_FONT,
 import { Flake, ScaledPreview } from './poster/PosterParts';
 import { isAdminUser, statusOf, approvalForSave, reviewDocument, APPROVED, PENDING } from './poster/approval';
 import { ApprovalActions, ApprovalStatus, ApprovalChip, PendingList } from './poster/ApprovalControls';
+import { notify, confirm, ask } from '../ui/dialogs';
 import { Coffee, Utensils, Popcorn, Plus, Trash2, Save, FolderOpen, X, Loader2, FilePlus2, ClipboardPaste } from 'lucide-react';
 
 const DAY_THEMES = [
@@ -241,10 +242,10 @@ export default function WeeklyMenu() {
     setShowLoadPanel(false);
   };
 
-  const handleImport = (text) => {
+  const handleImport = async (text) => {
     const parsed = parseMenuText(text);
     const hasContent = menu.days.some(d => d.holiday || MENU_SLOTS.some(s => d[s].some(hasText)));
-    if (hasContent && !window.confirm('Replace the menu currently in the editor with the pasted one?')) return;
+    if (hasContent && !(await confirm({ message: 'Replace the menu currently in the editor with the pasted one?', confirmLabel: 'Replace' }))) return;
 
     // Imported menus always start as a new, unsaved menu so a loaded one is never overwritten by accident.
     setActiveMenuId(null);
@@ -274,11 +275,11 @@ export default function WeeklyMenu() {
     // Re-saving an unchanged approved menu as a draft would only undo its approval.
     if (!isAdmin && !submit && !dirty) return;
     if (!isMenuDate(menu.startDate) || !isMenuDate(menu.endDate)) {
-      alert('Please set the dates this menu is for before saving.');
+      notify('Please set the dates this menu is for before saving.', 'error');
       return;
     }
     if (menu.endDate < menu.startDate) {
-      alert('The "To" date is before the "From" date.');
+      notify('The "To" date is before the "From" date.', 'error');
       return;
     }
     setSaving(true);
@@ -308,21 +309,21 @@ export default function WeeklyMenu() {
       if (submit) logAudit({ action: 'WEEKLY_MENU_SENT_FOR_APPROVAL', module: 'school_calendar', targetId: id, targetName: payload.weekLabel, performedBy: email, details: {} });
     } catch (err) {
       console.error('Failed to save menu:', err);
-      alert('Failed to save menu.');
+      notify('Failed to save menu.', 'error');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (saved) => {
-    if (!window.confirm(`Delete the menu "${saved.weekLabel}"? This cannot be undone.`)) return;
+    if (!(await confirm({ message: `Delete the menu "${saved.weekLabel}"? This cannot be undone.`, confirmLabel: 'Delete', danger: true }))) return;
     try {
       await deleteDoc(doc(firestore, 'weekly_menus', saved.id));
       logAudit({ action: 'WEEKLY_MENU_DELETED', module: 'school_calendar', targetId: saved.id, targetName: saved.weekLabel, performedBy: email, details: {} });
       if (activeMenuId === saved.id) handleNew();
     } catch (err) {
       console.error('Failed to delete menu:', err);
-      alert('Failed to delete menu.');
+      notify('Failed to delete menu.', 'error');
     }
   };
 
@@ -330,7 +331,7 @@ export default function WeeklyMenu() {
     if (!savedMenu) return;
     let note = '';
     if (!approve) {
-      note = (window.prompt('What should be changed? This note is shown to whoever sent it.') || '').trim();
+      note = (await ask({ message: 'What should be changed? This note is shown to whoever sent it.', required: true })) || '';
       if (!note) return;
     }
     setReviewing(true);
@@ -338,7 +339,7 @@ export default function WeeklyMenu() {
       await reviewDocument({ collectionName: 'weekly_menus', id: savedMenu.id, approve, note, email, reviewerName: userData?.displayName, auditPrefix: 'WEEKLY_MENU', targetName: savedMenu.weekLabel });
     } catch (err) {
       console.error('Failed to review menu:', err);
-      alert('Could not save your review. Please try again.');
+      notify('Could not save your review. Please try again.', 'error');
     } finally {
       setReviewing(false);
     }
@@ -360,7 +361,7 @@ export default function WeeklyMenu() {
       });
     } catch (err) {
       console.error('Failed to export menu image:', err);
-      alert('Failed to export image. Please try again.');
+      notify('Failed to export image. Please try again.', 'error');
     } finally {
       setExporting(false);
     }

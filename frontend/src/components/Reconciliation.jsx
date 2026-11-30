@@ -10,6 +10,7 @@ import {
 import { INR, localKey } from '../utils/reportUtils';
 import { periodKeyOf } from '../utils/paymentFields';
 import StatementMatch from './StatementMatch';
+import { notify, confirm, ask } from '../ui/dialogs';
 
 /**
  * Month-end reconciliation.
@@ -124,36 +125,37 @@ export default function Reconciliation() {
   );
 
   const runClose = async () => {
-    if (!window.confirm(
-      `Close ${MONTH_LABEL(periodKey)}?\n\nIts totals get frozen and no further payment can be recorded into it. ` +
-      `A later correction would have to be posted into the open month instead.`
-    )) return;
+    if (!(await confirm({
+      title: `Close ${MONTH_LABEL(periodKey)}?`,
+      message: `Its totals get frozen and no further payment can be recorded into it. ` +
+        `A later correction would have to be posted into the open month instead.`,
+      confirmLabel: 'Close month',
+    }))) return;
     setBusy('close');
     try {
       await httpsCallable(functions, 'closePeriod')({ periodKey });
       await load();
     } catch (e) {
-      alert(e?.message || 'Could not close the period.');
+      notify(e?.message || 'Could not close the period.', 'error');
     } finally { setBusy(''); }
   };
 
   const runReopen = async () => {
-    const reason = window.prompt('Reopening a closed month is recorded. Why is it being reopened?');
+    const reason = await ask({ message: 'Reopening a closed month is recorded. Why is it being reopened?', required: true });
     if (reason === null) return;
-    if (!reason.trim()) return alert('A reason is required.');
     setBusy('reopen');
     try {
       await httpsCallable(functions, 'reopenPeriod')({ periodKey, reason: reason.trim() });
       await load();
     } catch (e) {
-      alert(e?.message || 'Could not reopen the period.');
+      notify(e?.message || 'Could not reopen the period.', 'error');
     } finally { setBusy(''); }
   };
 
   const runDeposit = async (e) => {
     e.preventDefault();
-    if (!selected.length) return alert('Select at least one payment.');
-    if (!depositForm.reference.trim()) return alert('A deposit slip reference is required.');
+    if (!selected.length) return notify('Select at least one payment.', 'error');
+    if (!depositForm.reference.trim()) return notify('A deposit slip reference is required.', 'error');
     setBusy('deposit');
     try {
       await httpsCallable(functions, 'createDeposit')({
@@ -168,7 +170,7 @@ export default function Reconciliation() {
       await load();
     } catch (e) {
       // The callable returns the specific reason (already banked, voided, wrong method).
-      alert(e?.message || 'Could not record the deposit.');
+      notify(e?.message || 'Could not record the deposit.', 'error');
     } finally { setBusy(''); }
   };
 

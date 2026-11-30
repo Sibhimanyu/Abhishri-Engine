@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
 import { ArrowLeft, UserPlus, Save, X, User, Users, HeartPulse, Phone, Loader, Star } from 'lucide-react';
 import { calculateNakshatra, TAMIL_NATCHATRAMS, TAMIL_MONTHS } from '../utils/astrologyApi';
+import { notify } from '../ui/dialogs';
 
 export default function StudentAdmissionForm({ studentType, onBack }) {
   const { currentUser } = useAuth();
@@ -54,11 +55,11 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name.trim()) {
-      alert('Student Name is required.');
+      notify('Student Name is required.', 'error');
       return;
     }
     if (!formData.admissionForClass) {
-      alert('Please select admission class/grade.');
+      notify('Please select admission class/grade.', 'error');
       return;
     }
 
@@ -98,11 +99,11 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
         details: { studentType: formData.studentType, admissionForClass: formData.admissionForClass }
       });
 
-      alert('Student admission registered successfully!');
+      notify('Student admission registered successfully!', 'success');
       onBack(); // Go back to student directory
     } catch (err) {
       console.error('Error during student admission:', err);
-      alert('Failed to register student admission. Please try again.');
+      notify('Failed to register student admission. Please try again.', 'error');
     } finally {
       setSaving(false);
     }
@@ -113,7 +114,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
     if (typeof isAuto !== 'boolean') isAuto = false;
     
     if (!formData.dob || !formData.birthTime || !formData.birthCity) {
-      if (!isAuto) alert("Please enter Date of Birth, Time of Birth, and Birth City first.");
+      if (!isAuto) notify("Please enter Date of Birth, Time of Birth, and Birth City first.", 'error');
       return;
     }
     setSuggestingNakshatra(true);
@@ -127,11 +128,11 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
           tamilDay: result.tamilDay 
         }));
       } else {
-        if (!isAuto) alert("Could not fetch a suggestion. Please check your inputs.");
+        if (!isAuto) notify("Could not fetch a suggestion. Please check your inputs.", 'error');
       }
     } catch (err) {
       console.error(err);
-      if (!isAuto) alert("Failed to get suggestion.");
+      if (!isAuto) notify("Failed to get suggestion.", 'error');
     } finally {
       setSuggestingNakshatra(false);
     }

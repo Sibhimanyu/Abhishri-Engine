@@ -7,6 +7,7 @@ import { logAudit } from '../utils/auditLog';
 import { Users, Upload, Edit, Trash2, ArrowLeft, UserPlus, Search, X, Loader, Phone, Download } from 'lucide-react';
 import Papa from 'papaparse';
 import { CHANNELS } from '../utils/messagingChannels';
+import { notify, confirm } from '../ui/dialogs';
 
 export default function WhatsAppListDetail({ channel = CHANNELS.whatsapp, list, onBack, onListDeleted }) {
   const { currentUser } = useAuth();
@@ -60,8 +61,8 @@ export default function WhatsAppListDetail({ channel = CHANNELS.whatsapp, list, 
   }, [list, channel.lists]);
 
   const handleDeleteList = async () => {
-    if (list.isDynamic) return alert('Cannot delete the dynamic system list.');
-    if (!window.confirm("Are you sure you want to delete this list? All contacts within it will be removed.")) return;
+    if (list.isDynamic) return notify('Cannot delete the dynamic system list.', 'error');
+    if (!(await confirm({ message: "Are you sure you want to delete this list? All contacts within it will be removed.", confirmLabel: 'Delete', danger: true }))) return;
     setSaving(true);
     try {
       await deleteDoc(doc(firestore, channel.lists, list.id));
@@ -76,13 +77,13 @@ export default function WhatsAppListDetail({ channel = CHANNELS.whatsapp, list, 
       onListDeleted();
     } catch (err) {
       console.error(err);
-      alert('Failed to delete list');
+      notify('Failed to delete list', 'error');
       setSaving(false);
     }
   };
 
   const handleUpdateList = async () => {
-    if (!editName.trim()) return alert("List name required");
+    if (!editName.trim()) return notify("List name required", 'error');
     setSaving(true);
     try {
       await setDoc(doc(firestore, channel.lists, list.id), {
@@ -92,7 +93,7 @@ export default function WhatsAppListDetail({ channel = CHANNELS.whatsapp, list, 
       setIsEditingList(false);
     } catch (err) {
       console.error(err);
-      alert('Failed to update list metadata');
+      notify('Failed to update list metadata', 'error');
     } finally {
       setSaving(false);
     }
@@ -124,14 +125,14 @@ export default function WhatsAppListDetail({ channel = CHANNELS.whatsapp, list, 
       setIsAddingContact(false);
     } catch (err) {
       console.error("Failed to add contact:", err);
-      alert("Failed to add contact");
+      notify("Failed to add contact", 'error');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDeleteMember = async (memberId) => {
-    if (!window.confirm("Remove this member from the list?")) return;
+    if (!(await confirm({ message: "Remove this member from the list?", confirmLabel: 'Remove', danger: true }))) return;
     const member = members.find(m => m.id === memberId);
     try {
       await deleteDoc(doc(firestore, channel.lists, list.id, 'members', memberId));
@@ -149,7 +150,7 @@ export default function WhatsAppListDetail({ channel = CHANNELS.whatsapp, list, 
       });
     } catch (err) {
       console.error(err);
-      alert('Failed to remove member');
+      notify('Failed to remove member', 'error');
     }
   };
 
@@ -195,13 +196,13 @@ export default function WhatsAppListDetail({ channel = CHANNELS.whatsapp, list, 
               details: { importedCount: count, fileName: file.name }
             });
 
-            alert(`Successfully imported ${count} contacts!`);
+            notify(`Successfully imported ${count} contacts!`, 'success');
           } else {
-            alert('No valid contacts found. Please ensure your CSV has "Name" and "Phone" columns.');
+            notify('No valid contacts found. Please ensure your CSV has "Name" and "Phone" columns.', 'error');
           }
         } catch (err) {
           console.error("CSV Import Error:", err);
-          alert('Failed to import contacts.');
+          notify('Failed to import contacts.', 'error');
         } finally {
           setSaving(false);
           if (fileInputRef.current) fileInputRef.current.value = '';
@@ -209,7 +210,7 @@ export default function WhatsAppListDetail({ channel = CHANNELS.whatsapp, list, 
       },
       error: (error) => {
         console.error("PapaParse error:", error);
-        alert('Failed to parse CSV file');
+        notify('Failed to parse CSV file', 'error');
         setSaving(false);
         if (fileInputRef.current) fileInputRef.current.value = '';
       }

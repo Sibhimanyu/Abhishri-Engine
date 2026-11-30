@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { X, Copy, Check } from 'lucide-react';
+import { notify } from '../ui/dialogs';
 
 /**
  * "Import from ChatGPT": shows format instructions to copy into ChatGPT and a box for
@@ -23,7 +24,7 @@ export default function ChatGPTImportDialog({ prompt, what, fillLabel, onImport,
       // Older WKWebViews lack the async clipboard API; fall back to selecting the text.
       promptRef.current?.select();
       if (!document.execCommand('copy')) {
-        alert('Could not copy automatically. Select the instructions and copy them manually.');
+        notify('Could not copy automatically. Select the instructions and copy them manually.', 'error');
         return;
       }
     }
@@ -31,9 +32,9 @@ export default function ChatGPTImportDialog({ prompt, what, fillLabel, onImport,
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const submit = () => {
+  const submit = async () => {
     try {
-      onImport(text);
+      await onImport(text);
     } catch (err) {
       setError(err.message);
     }

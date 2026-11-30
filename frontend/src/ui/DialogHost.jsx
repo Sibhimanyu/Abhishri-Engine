@@ -3,6 +3,7 @@ import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 import { dialogs } from './dialogs';
 
 // Draws the toasts and the current confirm/ask dialog from ./dialogs. Mounted once, in main.jsx.
+// Toasts sit above dialogs: at the top on phones (a dialog is a bottom sheet there), bottom on wider screens.
 
 const TONES = {
   info: { icon: Info, cls: 'border-brand-card-border', iconCls: 'text-brand-secondary' },
@@ -14,8 +15,7 @@ function Toasts({ toasts }) {
   return (
     <div
       aria-live="polite"
-      className="fixed inset-x-0 z-[200] flex flex-col items-center gap-2 px-4 pointer-events-none"
-      style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
+      className="fixed inset-x-0 z-[220] flex flex-col items-center gap-2 px-4 pointer-events-none top-[calc(0.75rem+env(safe-area-inset-top))] sm:top-auto sm:bottom-[calc(1rem+env(safe-area-inset-bottom))]"
     >
       {toasts.map((t) => {
         const tone = TONES[t.tone] || TONES.info;
@@ -48,14 +48,16 @@ function Dialog({ dialog }) {
   const [text, setText] = useState(dialog.initial || '');
   const inputRef = useRef(null);
   const confirmRef = useRef(null);
+  const cancelRef = useRef(null);
   const blocked = isAsk && dialog.required && !text.trim();
 
   useEffect(() => {
-    (isAsk ? inputRef : confirmRef).current?.focus();
+    // Destructive confirms start on Cancel so a stray Enter doesn't delete anything.
+    (isAsk ? inputRef : dialog.danger ? cancelRef : confirmRef).current?.focus();
     const onKey = (e) => { if (e.key === 'Escape') dialogs.answer(isAsk ? null : false); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isAsk]);
+  }, [isAsk, dialog.danger]);
 
   const submit = (e) => {
     e.preventDefault();
@@ -77,7 +79,7 @@ function Dialog({ dialog }) {
         style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}
       >
         {dialog.title && <h2 id={`dlg-${dialog.id}-title`} className="text-lg font-bold mb-2">{dialog.title}</h2>}
-        <p id={`dlg-${dialog.id}-msg`} className="text-sm text-brand-text-dim whitespace-pre-line">{dialog.message}</p>
+        <p id={`dlg-${dialog.id}-msg`} className={`text-sm whitespace-pre-line ${dialog.title ? 'text-brand-text-dim' : 'text-brand-text'}`}>{dialog.message}</p>
         {isAsk && (
           <Input
             ref={inputRef}
@@ -91,6 +93,7 @@ function Dialog({ dialog }) {
         )}
         <div className="mt-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
           <button
+            ref={cancelRef}
             type="button"
             onClick={cancel}
             className="px-4 py-2.5 rounded-lg text-sm font-semibold border border-brand-card-border hover:bg-brand-bg"

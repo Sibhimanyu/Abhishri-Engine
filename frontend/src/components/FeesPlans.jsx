@@ -6,6 +6,7 @@ import { firestore } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { Search, Plus, Edit2, Trash2, X, IndianRupee } from 'lucide-react';
 import { logAudit } from '../utils/auditLog';
+import { notify, confirm } from '../ui/dialogs';
 
 export default function FeesPlans() {
   const { currentUser, userData } = useAuth();
@@ -88,7 +89,7 @@ export default function FeesPlans() {
   };
 
   const handleSave = async () => {
-    if (!editingPlan.name.trim()) return alert("Plan name is required.");
+    if (!editingPlan.name.trim()) return notify("Plan name is required.", 'error');
     
     // Clean up empty components
     const cleanComponents = editingPlan.components.filter(c => c.name.trim() !== '');
@@ -138,13 +139,13 @@ export default function FeesPlans() {
       loadPlans();
     } catch (err) {
       console.error("Failed to save plan", err);
-      alert("Failed to save the fee package.");
+      notify("Failed to save the fee package.", 'error');
     }
     setSaving(false);
   };
 
   const handleDelete = async (planId, planName) => {
-    if (window.confirm(`Are you sure you want to delete the package "${planName}"? This action cannot be undone.`)) {
+    if (await confirm({ message: `Are you sure you want to delete the package "${planName}"? This action cannot be undone.`, confirmLabel: 'Delete', danger: true })) {
       try {
         await deleteDoc(doc(firestore, 'fee_plans', planId));
         logAudit({
@@ -158,7 +159,7 @@ export default function FeesPlans() {
         loadPlans();
       } catch (err) {
         console.error("Failed to delete plan", err);
-        alert("Failed to delete the fee package.");
+        notify("Failed to delete the fee package.", 'error');
       }
     }
   };

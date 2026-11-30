@@ -11,6 +11,7 @@ import { componentKey } from '../../../functions/src/shared/feeAllocation.mjs';
 import { requiresReference, validateReference, newIdempotencyKey, buildPaymentAuditFields } from '../utils/paymentFields';
 import { ArrowLeft, PlusCircle, Printer, AlertTriangle, Layers, ListChecks, Settings2, X, Check, Trash2, CircleSlash2, Plus, IndianRupee, MessageCircle, Edit2 } from 'lucide-react';
 import PaymentReceipt from './PaymentReceipt';
+import { notify, confirm, ask } from '../ui/dialogs';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -262,7 +263,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
       setIsConfigOpen(false);
     } catch (err) {
       console.error(err);
-      alert('Failed to save fee configuration.');
+      notify('Failed to save fee configuration.', 'error');
     } finally {
       setIsSavingConfig(false);
     }
@@ -457,7 +458,13 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
     if (tx.isVoided || tx.type === 'void' || !beginTransactionAction(tx.id)) return;
     
     try {
-      const reason = window.prompt(`Void this transaction of ₹${tx.amount.toLocaleString()}?\n\nPlease enter a reason:`);
+      const reason = await ask({
+        title: `Void this transaction of ₹${tx.amount.toLocaleString()}?`,
+        message: 'Please enter a reason:',
+        required: true,
+        confirmLabel: 'Void',
+        danger: true,
+      });
       if (reason === null) return;
 
       const vAmt = -Math.abs(tx.amount);
@@ -498,10 +505,10 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
         details: { amount: tx.amount, description: tx.description, reason }
       });
 
-      alert("Transaction voided. The balancing entry has been recorded.");
+      notify("Transaction voided. The balancing entry has been recorded.", 'success');
     } catch (err) {
       console.error(err);
-      alert("Failed to void transaction.");
+      notify("Failed to void transaction.", 'error');
     } finally {
       endTransactionAction();
     }
@@ -533,9 +540,11 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
         ? '\n\nThe linked original payment will become active again.'
         : '';
 
-      if (!window.confirm(
-        `Permanently delete this void record? This cannot be undone.${restorationMessage}`
-      )) return;
+      if (!(await confirm({
+        message: `Permanently delete this void record? This cannot be undone.${restorationMessage}`,
+        confirmLabel: 'Delete',
+        danger: true,
+      }))) return;
 
       const batch = writeBatch(firestore);
       batch.delete(doc(txCollection, voidTx.id));
@@ -560,12 +569,12 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
         }
       });
 
-      alert(originalTx && !hasOtherReversals
+      notify(originalTx && !hasOtherReversals
         ? 'Void record removed and the original payment restored.'
-        : 'Void record removed.');
+        : 'Void record removed.', 'success');
     } catch (err) {
       console.error('Failed to remove void record:', err);
-      alert('Failed to remove the void record.');
+      notify('Failed to remove the void record.', 'error');
     } finally {
       endTransactionAction();
     }
@@ -591,9 +600,11 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
         ? ` Its ${linkedVoids.length} linked void record${linkedVoids.length === 1 ? '' : 's'} will also be deleted.`
         : '';
 
-      if (!window.confirm(
-        `Permanently delete this ${tx.type === 'discount' ? 'concession' : 'payment'} record? This cannot be undone.${linkedVoidMessage}`
-      )) return;
+      if (!(await confirm({
+        message: `Permanently delete this ${tx.type === 'discount' ? 'concession' : 'payment'} record? This cannot be undone.${linkedVoidMessage}`,
+        confirmLabel: 'Delete',
+        danger: true,
+      }))) return;
 
       const batch = writeBatch(firestore);
       batch.delete(doc(txCollection, tx.id));
@@ -614,10 +625,10 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
         }
       });
 
-      alert('Ledger record deleted.');
+      notify('Ledger record deleted.', 'success');
     } catch (err) {
       console.error('Failed to delete ledger record:', err);
-      alert('Failed to delete the ledger record.');
+      notify('Failed to delete the ledger record.', 'error');
     } finally {
       endTransactionAction();
     }
@@ -695,11 +706,11 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
   const handlePaymentSubmit = async (e) => {
     e.preventDefault();
     if (!paymentForm.amount || isNaN(paymentForm.amount) || Number(paymentForm.amount) <= 0) {
-      return alert("Please enter a valid amount.");
+      return notify("Please enter a valid amount.", 'error');
     }
 
     const refError = validateReference(paymentForm.method, paymentForm.externalRef);
-    if (refError) return alert(refError);
+    if (refError) return notify(refError, 'error');
 
     setIsProcessingPayment(true);
     // Reused if this submit is retried, so the server returns the payment it already
@@ -730,7 +741,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
     } catch (err) {
       console.error(err);
       // The server's message says what to fix (closed period, missing reference, ...).
-      alert(err?.message ? `Failed to record the payment: ${err.message}` : 'Failed to record the payment.');
+      notify(err?.message ? `Failed to record the payment: ${err.message}` : 'Failed to record the payment.', 'error');
     } finally {
       setIsProcessingPayment(false);
     }
@@ -739,7 +750,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
   const handleDiscountSubmit = async (e) => {
     e.preventDefault();
     if (!discountForm.amount || isNaN(discountForm.amount) || Number(discountForm.amount) <= 0) {
-      return alert("Please enter a valid amount.");
+      return notify("Please enter a valid amount.", 'error');
     }
 
     setIsProcessingPayment(true);
@@ -785,7 +796,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
       setSelectedDues([]);
     } catch (err) {
       console.error(err);
-      alert("Failed to grant discount.");
+      notify("Failed to grant discount.", 'error');
     } finally {
       setIsProcessingPayment(false);
     }
@@ -819,7 +830,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!editPaymentForm.amount || isNaN(editPaymentForm.amount) || Number(editPaymentForm.amount) <= 0) {
-      return alert("Please enter a valid amount.");
+      return notify("Please enter a valid amount.", 'error');
     }
     setIsProcessingPayment(true);
     try {
@@ -937,7 +948,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
       setIsEditPaymentOpen(false);
     } catch (err) {
       console.error(err);
-      alert("Failed to edit transaction.");
+      notify("Failed to edit transaction.", 'error');
     } finally {
       setIsProcessingPayment(false);
     }
@@ -1140,7 +1151,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
               <button 
                 onClick={() => {
                   const phone = student.phone || student.fatherPhone || student.motherPhone;
-                  if (!phone) return alert("No phone number found for this student.");
+                  if (!phone) return notify("No phone number found for this student.", 'error');
                   
                   let msg = `Dear Parent,\nThis is a gentle reminder that fee dues of ₹${currentDuesToDisplay.toLocaleString('en-IN')} are pending for ${student.name}.\n\n`;
                   if (overdueItems.length > 0) {

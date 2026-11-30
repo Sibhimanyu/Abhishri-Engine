@@ -14,6 +14,7 @@ import { ApprovalActions, ApprovalStatus, ApprovalChip, PendingList } from './po
 import { School, HouseHeart, Plus, Trash2, Save, FolderOpen, X, Loader2, FilePlus2, ClipboardPaste, ChevronUp, ChevronDown, RotateCcw, Pencil } from 'lucide-react';
 import { reportId, classSlug, cleanClasses, compareReports } from '../utils/reportClasses';
 import { useReportClasses } from '../utils/useReportClasses';
+import { notify, confirm, ask } from '../ui/dialogs';
 
 // "Connecting the Dots": the day's classroom highlights for parents, each optionally
 // paired with something to try at home. One report per class per date (see
@@ -240,7 +241,7 @@ export default function DailyReport() {
   const saveClasses = async () => {
     const next = cleanClasses((editingClasses || '').split('\n'));
     if (!next.length) {
-      alert('Add at least one class.');
+      notify('Add at least one class.', 'error');
       return;
     }
     try {
@@ -249,7 +250,7 @@ export default function DailyReport() {
       setEditingClasses(null);
     } catch (err) {
       console.error('Failed to save the class list:', err);
-      alert('Could not save the class list. Please try again.');
+      notify('Could not save the class list. Please try again.', 'error');
     }
   };
 
@@ -325,9 +326,9 @@ export default function DailyReport() {
     setShowLoadPanel(false);
   };
 
-  const handleImport = (text) => {
+  const handleImport = async (text) => {
     const parsed = parseReportText(text);
-    if (highlights.some(hasText) && !window.confirm('Replace the highlights currently in the editor with the pasted ones?')) return;
+    if (highlights.some(hasText) && !(await confirm({ message: 'Replace the highlights currently in the editor with the pasted ones?', confirmLabel: 'Replace' }))) return;
     if (parsed.date) changeDate(parsed.date);
     setHighlights(parsed.highlights);
     setShowImport(false);
@@ -342,17 +343,17 @@ export default function DailyReport() {
     // Re-saving an unchanged approved report as a draft would only undo its approval.
     if (!isAdmin && !submit && !dirty) return;
     if (!className) {
-      alert('Choose the class this report is for.');
+      notify('Choose the class this report is for.', 'error');
       return;
     }
     if (!highlights.some(hasText)) {
-      alert('Add at least one highlight before saving.');
+      notify('Add at least one highlight before saving.', 'error');
       return;
     }
     const id = currentId;
     const label = reportLabel({ date, className });
     const existing = savedReports.find(r => r.id === id);
-    if (existing && loadedId !== id && !window.confirm(`A report for ${label} is already saved. Replace it?`)) return;
+    if (existing && loadedId !== id && !(await confirm({ message: `A report for ${label} is already saved. Replace it?`, confirmLabel: 'Replace' }))) return;
     setSaving(true);
     try {
       await setDoc(doc(firestore, 'daily_reports', id), {
@@ -372,21 +373,21 @@ export default function DailyReport() {
       if (submit) logAudit({ action: 'DAILY_REPORT_SENT_FOR_APPROVAL', module: 'school_calendar', targetId: id, targetName: label, performedBy: email, details: {} });
     } catch (err) {
       console.error('Failed to save report:', err);
-      alert('Failed to save report.');
+      notify('Failed to save report.', 'error');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (saved) => {
-    if (!window.confirm(`Delete the report for ${reportLabel(saved)}? This cannot be undone.`)) return;
+    if (!(await confirm({ message: `Delete the report for ${reportLabel(saved)}? This cannot be undone.`, confirmLabel: 'Delete', danger: true }))) return;
     try {
       await deleteDoc(doc(firestore, 'daily_reports', saved.id));
       logAudit({ action: 'DAILY_REPORT_DELETED', module: 'school_calendar', targetId: saved.id, targetName: reportLabel(saved), performedBy: email, details: {} });
       if (loadedId === saved.id) setLoadedId(null);
     } catch (err) {
       console.error('Failed to delete report:', err);
-      alert('Failed to delete report.');
+      notify('Failed to delete report.', 'error');
     }
   };
 
@@ -394,7 +395,7 @@ export default function DailyReport() {
     if (!savedReport) return;
     let note = '';
     if (!approve) {
-      note = (window.prompt('What should be changed? This note is shown to whoever sent it.') || '').trim();
+      note = (await ask({ message: 'What should be changed? This note is shown to whoever sent it.', required: true })) || '';
       if (!note) return;
     }
     setReviewing(true);
@@ -402,7 +403,7 @@ export default function DailyReport() {
       await reviewDocument({ collectionName: 'daily_reports', id: savedReport.id, approve, note, email, reviewerName: userData?.displayName, auditPrefix: 'DAILY_REPORT', targetName: reportLabel(savedReport) });
     } catch (err) {
       console.error('Failed to review report:', err);
-      alert('Could not save your review. Please try again.');
+      notify('Could not save your review. Please try again.', 'error');
     } finally {
       setReviewing(false);
     }
@@ -417,7 +418,7 @@ export default function DailyReport() {
       logAudit({ action: 'DAILY_REPORT_EXPORTED', module: 'school_calendar', targetId: currentId, targetName: reportLabel({ date, className }), performedBy: email, details: {} });
     } catch (err) {
       console.error('Failed to export report image:', err);
-      alert('Failed to export image. Please try again.');
+      notify('Failed to export image. Please try again.', 'error');
     } finally {
       setExporting(false);
     }

@@ -5,6 +5,7 @@ import { getDoc } from '../utils/firestoreRead';
 import { httpsCallable } from 'firebase/functions';
 import { firestore, functions } from '../firebase';
 import { MessageCircle, CheckCircle, AlertCircle, RefreshCw, Trash2, Wallet, Save } from 'lucide-react';
+import { confirm } from '../ui/dialogs';
 
 export default function AdminWhatsAppConfig() {
   const [config, setConfig] = useState({
@@ -84,7 +85,7 @@ export default function AdminWhatsAppConfig() {
   };
 
   const handleClearLogs = async () => {
-    if (!window.confirm("Clear all WhatsApp debug logs?")) return;
+    if (!(await confirm({ message: "Clear all WhatsApp debug logs?", confirmLabel: 'Clear', danger: true }))) return;
     try {
       const clearFn = httpsCallable(functions, 'clearWhatsAppLogs');
       await clearFn();

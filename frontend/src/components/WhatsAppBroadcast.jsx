@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { Radio, Users, LayoutTemplate, Shield, ShieldCheck, Send, FlaskConical, Eye, UploadCloud, Image as ImageIcon, X } from 'lucide-react';
 import imageCompression from 'browser-image-compression';
 import { CHANNELS } from '../utils/messagingChannels';
+import { notify } from '../ui/dialogs';
 
 export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
   const { userData } = useAuth();
@@ -79,7 +80,7 @@ export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
   const handleImageUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) return alert('File size must be under 5MB');
+    if (file.size > 5 * 1024 * 1024) return notify('File size must be under 5MB', 'error');
     
     setUploadingImage(true);
     try {
@@ -98,13 +99,13 @@ export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
       setHeaderImageUrl(url);
     } catch (err) {
       console.error("Image upload failed:", err);
-      alert('Failed to upload image. Please try again.');
+      notify('Failed to upload image. Please try again.', 'error');
     }
     setUploadingImage(false);
   };
 
   const runScanner = async () => {
-    if (!selectedTemplate || !selectedList) return alert('Please select a template and audience list.');
+    if (!selectedTemplate || !selectedList) return notify('Please select a template and audience list.', 'error');
     setScannerLoading(true);
     setScannerResults(null);
     try {
@@ -172,14 +173,14 @@ export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
 
     } catch (err) {
       console.error(err);
-      alert('Failed to run scanner.');
+      notify('Failed to run scanner.', 'error');
     }
     setScannerLoading(false);
   };
 
   const handlePrepare = async () => {
-    if (!selectedTemplate || !selectedList) return alert('Please select a template and audience list.');
-    if (needsImageHeader && !headerImageUrl) return alert('This template requires an Image Header. Please upload an image.');
+    if (!selectedTemplate || !selectedList) return notify('Please select a template and audience list.', 'error');
+    if (needsImageHeader && !headerImageUrl) return notify('This template requires an Image Header. Please upload an image.', 'error');
     setLoading(true);
 
     try {
@@ -238,7 +239,7 @@ export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
       const excludedCount = appliedExcludedNumbers.length;
       
       if (recipients.length === 0) {
-        alert('This list has no members.');
+        notify('This list has no members.', 'error');
         setLoading(false);
         return;
       }
@@ -261,7 +262,7 @@ export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
       setShowConfirmModal(true);
     } catch (err) {
       console.error(err);
-      alert('Failed to prepare broadcast.');
+      notify('Failed to prepare broadcast.', 'error');
     }
     setLoading(false);
   };
@@ -301,7 +302,7 @@ export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
 
       // Simplified mock submission
       if (isSimulation) {
-        alert('Simulation launched successfully!');
+        notify('Simulation launched successfully!', 'success');
       } else {
         await sendBroadcast({
           templateName: selectedTemplate,
@@ -313,11 +314,11 @@ export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
           excludedNumbers: appliedExcludedNumbers,
           isSimulation: false
         });
-        alert('Broadcast launched successfully!');
+        notify('Broadcast launched successfully!', 'success');
       }
     } catch (err) {
       console.error(err);
-      alert(`Failed to launch broadcast.${err?.message ? `\n\n${err.message}` : ''}`);
+      notify(`Failed to launch broadcast.${err?.message ? `\n\n${err.message}` : ''}`, 'error');
     }
     setLoading(false);
   };

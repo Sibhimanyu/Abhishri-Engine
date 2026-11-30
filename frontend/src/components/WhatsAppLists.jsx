@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { Users, Plus, Search, Tag, Loader, ChevronRight } from 'lucide-react';
 import WhatsAppListDetail from './WhatsAppListDetail';
 import { CHANNELS } from '../utils/messagingChannels';
+import { notify } from '../ui/dialogs';
 
 export default function WhatsAppLists({ channel = CHANNELS.whatsapp }) {
   const { userData } = useAuth();
@@ -53,7 +54,7 @@ export default function WhatsAppLists({ channel = CHANNELS.whatsapp }) {
   };
 
   const handleSaveList = async () => {
-    if (!listName.trim()) return alert("Please enter a list name");
+    if (!listName.trim()) return notify("Please enter a list name", 'error');
     setSaving(true);
     try {
       const id = Date.now().toString();
@@ -67,7 +68,7 @@ export default function WhatsAppLists({ channel = CHANNELS.whatsapp }) {
       setShowCreateModal(false);
     } catch (err) {
       console.error(err);
-      alert('Failed to save list');
+      notify('Failed to save list', 'error');
     } finally {
       setSaving(false);
     }

@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
 import { localKey } from '../utils/reportUtils';
 import { MessageSquareText, Plus, Pencil, Trash2, Loader } from 'lucide-react';
+import { notify, confirm } from '../ui/dialogs';
 
 // Remarks on a child: what staff observed, or what parents said, each with a date.
 // Stored in students/{id}/remarks (firestore.rules: staff who can see the student read
@@ -72,21 +73,21 @@ export default function StudentRemarks({ studentId, studentName }) {
       setForm(null);
     } catch (err) {
       console.error('Failed to save remark:', err);
-      alert('Could not save the remark. Please try again.');
+      notify('Could not save the remark. Please try again.', 'error');
     } finally {
       setSaving(false);
     }
   };
 
   const remove = async (r) => {
-    if (!window.confirm(`Delete this remark from ${prettyDate(r.date)}? This cannot be undone.`)) return;
+    if (!(await confirm({ message: `Delete this remark from ${prettyDate(r.date)}? This cannot be undone.`, confirmLabel: 'Delete', danger: true }))) return;
     try {
       await deleteDoc(doc(firestore, 'students', studentId, 'remarks', r.id));
       logAudit({ action: 'STUDENT_REMARK_DELETED', module: 'student_directory', targetId: studentId, targetName: studentName, performedBy: email, details: { date: r.date } });
       if (form?.id === r.id) setForm(null);
     } catch (err) {
       console.error('Failed to delete remark:', err);
-      alert('Could not delete the remark. Please try again.');
+      notify('Could not delete the remark. Please try again.', 'error');
     }
   };
 

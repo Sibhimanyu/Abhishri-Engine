@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { Wallet, Search, ArrowUpCircle, ArrowDownCircle, FileText, Upload, X, Trash2, ExternalLink } from 'lucide-react';
 import { logAudit } from '../utils/auditLog';
 import { useExpenseCategories } from '../utils/useExpenseCategories';
+import { notify, confirm } from '../ui/dialogs';
 import imageCompression from 'browser-image-compression';
 
 export default function FeesStaffWallets() {
@@ -135,14 +136,14 @@ export default function FeesStaffWallets() {
       closeModal();
     } catch (err) {
       console.error(err);
-      alert("Failed to process transaction.");
+      notify("Failed to process transaction.", 'error');
     } finally {
       setIsProcessing(false);
     }
   };
 
   const handleDeleteTx = async (txId) => {
-    if (!window.confirm("Are you sure you want to undo/delete this transaction? This will revert the wallet balance.")) return;
+    if (!(await confirm({ message: "Are you sure you want to undo/delete this transaction? This will revert the wallet balance.", confirmLabel: 'Delete', danger: true }))) return;
     const tx = expenses.find(e => e.id === txId);
     try {
       await deleteDoc(doc(firestore, 'expenses', txId));
@@ -158,7 +159,7 @@ export default function FeesStaffWallets() {
       });
     } catch (err) {
       console.error(err);
-      alert("Failed to delete transaction.");
+      notify("Failed to delete transaction.", 'error');
     }
   };
 
