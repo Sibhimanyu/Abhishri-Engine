@@ -25,8 +25,10 @@ async function notifyStaff({ kind, audience, message, config, force }) {
     const [loaded, { plainText }] = await Promise.all([config || loadNotifyConfig(), plain()]);
     const cfg = force ? { ...loaded, enabled: true } : loaded;
     const result = await sendArattaiNotification(audience, message, cfg);
+    // Off is logged too (a forced test never gets here as "off"), so nobody has to wonder
+    // why nothing arrived: the Staff Notifications screen reads these.
+    if (result.status === "off") result.reason = "Not sent: staff notifications are switched off";
     const results = { arattai: result };
-    if (result.status === "off") return results;
 
     await admin.firestore().collection("notification_log").add({
       at: FieldValue.serverTimestamp(),
@@ -39,6 +41,8 @@ async function notifyStaff({ kind, audience, message, config, force }) {
 
     if (result.status === "failed" || result.status === "partial") {
       logger.error(`Notify: Arattai ${result.status} for ${kind}`, result.error || JSON.stringify(result.failed));
+    } else if (result.status === "off") {
+      logger.warn(`Notify: ${kind} not sent, staff notifications are switched off`);
     } else if (result.status === "skipped") {
       logger.warn(`Notify: Arattai skipped ${kind}`, result.reason || result.error || `no phone for ${(result.skipped || []).join(", ")}`);
     } else {
