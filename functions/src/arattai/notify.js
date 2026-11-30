@@ -149,7 +149,7 @@ const checkArattaiNotify = onCall(async (request) => {
   return { enabled: cfg.enabled, mode: cfg.provider.mode, admins, me };
 });
 
-const ADMIN_GETS = ["Approval requested", "Approval decided", "Access requests", "Tamil birthdays", "Test message"];
+const ADMIN_GETS = ["Approval requested", "Approval decided", "Access requests", "Tamil birthdays"];
 const EVERYONE_GETS = ["Your approvals (approved or sent back)"];
 
 /** Every app user with their resolved Arattai phone and what they get; admins first, then A-Z. */

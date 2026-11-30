@@ -39,9 +39,9 @@ test("curly placeholders become {{snake_case}} and are listed once with samples"
 
 test("a fixed title is allowed, a bad placeholder or empty body is refused", async () => {
   const m = await load();
-  assert.strictEqual(m.buildTemplatePayload("test", { title: "", body: "Hello" }).message.title, undefined);
-  assert.throws(() => m.buildTemplatePayload("test", { title: "x", body: "Hi {typo} there" }), /typo/);
-  assert.throws(() => m.buildTemplatePayload("test", { title: "x", body: "  " }), /empty/);
+  assert.strictEqual(m.buildTemplatePayload("accessRequest", { title: "", body: "Hello" }).message.title, undefined);
+  assert.throws(() => m.buildTemplatePayload("accessRequest", { title: "x", body: "Hi {typo} there" }), /typo/);
+  assert.throws(() => m.buildTemplatePayload("accessRequest", { title: "x", body: "  " }), /empty/);
 });
 
 test("a body starting or ending with a placeholder is refused, ending with {link} is fine", async () => {
@@ -63,7 +63,7 @@ test("values are never empty and stay on one line", async () => {
 test("name and description are padded to the minimum length", async () => {
   const m = await load();
   assert.ok(m.templateName("a").length >= 10);
-  assert.ok(m.templateName("test").length >= 10);
+  assert.ok(m.templateName("birthdays").length >= 10);
   assert.strictEqual(m.editedSinceSubmission({ title: "a", body: "b" }, { title: "a", body: "b" }), false);
   assert.strictEqual(m.editedSinceSubmission({ title: "a", body: "c" }, { title: "a", body: "b" }), true);
   assert.strictEqual(m.editedSinceSubmission({ title: "a", body: "c" }, undefined), false);

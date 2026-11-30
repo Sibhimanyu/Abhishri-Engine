@@ -174,16 +174,6 @@ export const EVENTS = {
       link: `${DEFAULT_APP_URL}/students`,
     },
   },
-  test: {
-    label: 'Test message',
-    description: '"Send a test" in Settings. Goes to the admins and to you.',
-    audience: 'Admins and you',
-    placeholders: {
-      where: 'Where it arrived, e.g. "as a direct message"',
-      link: 'Link to the app',
-    },
-    sample: { where: 'as a direct message', link: DEFAULT_APP_URL },
-  },
 };
 
 // Defaults are plain text for Arattai (no markdown): a title of 60 characters or fewer that
@@ -216,10 +206,6 @@ export const DEFAULT_MESSAGES = {
   birthdays: {
     title: '🎂 Tamil birthdays today',
     body: 'Today\'s Tamil birthdays: {names}.\nSee the list: {link}',
-  },
-  test: {
-    title: 'Test from Abhishri Engine',
-    body: 'Staff notifications are working.',
   },
 };
 
@@ -454,4 +440,48 @@ export function templateValues(wording, vars = {}) {
 export function editedSinceSubmission(current, submitted) {
   if (!submitted) return false;
   return String(current.title ?? '') !== String(submitted.title ?? '') || String(current.body ?? '') !== String(submitted.body ?? '');
+}
+
+// ---------------------------------------------------------------------------------------
+// The test send: no template of its own (Arattai would never approve one), so it borrows an
+// approved event template and fills it with obvious test values.
+
+export const NO_TEMPLATE_FOR_TEST = "No staff template is approved yet, so a test can't be sent. Submit one in Settings › Templates.";
+
+const TEST_VALUES = {
+  itemTitle: 'a test message from Abhishri Engine',
+  kind: 'test message',
+  Kind: 'Test message',
+  requester: 'Test',
+  requesterPossessive: "Test's",
+  reviewer: 'Test',
+  note: 'This is a test',
+  noteLine: 'Note: This is a test',
+  who: 'Test',
+  name: 'Test',
+  email: 'test@example.com',
+  names: 'Test',
+  date: 'Test',
+};
+
+/**
+ * Which approved template the "Send a test" uses, and what to fill it with:
+ * { event, label, vars } or { error }. `staffTemplates` is { [eventKey]: { status, templateId } },
+ * as in loadNotifyConfig(); unknown keys are ignored. approvalRequested wins, else the first
+ * approved event in EVENTS order.
+ */
+export function testSendPlan(staffTemplates, appUrl = DEFAULT_APP_URL) {
+  const approved = (key) => staffTemplates?.[key]?.status === APPROVED && staffTemplates[key].templateId;
+  const event = approved('approvalRequested') ? 'approvalRequested' : Object.keys(EVENTS).find(approved);
+  if (!event) return { error: NO_TEMPLATE_FOR_TEST };
+  const link = trimUrl(appUrl) || DEFAULT_APP_URL;
+  const submitted = staffTemplates[event].submittedText || {};
+  const names = new Set([
+    ...Object.keys(EVENTS[event].placeholders),
+    ...placeholdersIn(submitted.title),
+    ...placeholdersIn(submitted.body),
+  ]);
+  const vars = {};
+  for (const n of names) vars[n] = n === 'link' ? link : (TEST_VALUES[n] ?? 'Test');
+  return { event, label: EVENTS[event].label, vars };
 }

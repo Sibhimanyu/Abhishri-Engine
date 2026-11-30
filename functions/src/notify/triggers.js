@@ -125,21 +125,22 @@ exports.notifyTamilBirthdays = onSchedule({ schedule: "30 7 * * *", timeZone: "A
 });
 
 /**
- * Admin-only, from Settings > Staff Notifications: sends the test message to the admins
- * and to the caller, and reports each result, so a missing phone or a wrong template shows
- * up straight away. Works while notifications are switched off, so setup can be checked first.
+ * Admin-only, from Settings > Staff Notifications: sends a test to the admins
+ * and to the caller, using an approved event template filled with test values, and reports
+ * each result, so a missing phone or a wrong template shows up straight away. Works while notifications are switched off, so setup can be checked first.
  */
 exports.sendStaffNotificationTest = onCall(async (request) => {
   const access = await resolveAccess(request.auth);
   if (!access?.isAdmin) throw new HttpsError("permission-denied", "Only admins can send a test.");
   const config = await loadNotifyConfig();
-  const test = (where) => composeStaffMessage("test", { where, link: config.appUrl });
-  const admins = await notifyStaff({
-    kind: "test", audience: { channel: true }, force: true, config,
-    message: await test(config.groupId ? "in the admins' group" : "as an admin"),
-  });
+  const { testSendPlan } = await messages();
+  const plan = testSendPlan(config.staffTemplates, config.appUrl);
+  if (plan.error) throw new HttpsError("failed-precondition", plan.error);
+  const kind = `Test (using ${plan.label})`;
+  const message = await composeStaffMessage(plan.event, plan.vars);
+  const admins = await notifyStaff({ kind, audience: { channel: true }, force: true, config, message });
   const me = access.email
-    ? await notifyStaff({ kind: "test", audience: { users: [access.email] }, force: true, config, message: await test("as a direct message") })
+    ? await notifyStaff({ kind, audience: { users: [access.email] }, force: true, config, message })
     : null;
   return {
     enabled: config.enabled,
