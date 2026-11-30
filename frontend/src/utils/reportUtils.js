@@ -337,7 +337,6 @@ export function buildBuckets(start, end, granularity) {
 }
 
 export const fmtDate = (d) => toDate(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-export const fmtDateTime = (d) => toDate(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 export const rangeLabel = (r) => `${fmtDate(r.start)} — ${fmtDate(r.end)}`;
 
 /* ------------------------------------------------------------------ transaction semantics */

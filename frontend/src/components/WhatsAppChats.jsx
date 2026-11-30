@@ -230,7 +230,7 @@ export default function WhatsAppChats({ channel = CHANNELS.whatsapp }) {
         
         <div className="flex-1 min-h-0 overflow-y-auto">
           {initialLoading ? (
-            <div className="p-8 flex justify-center"><div className="animate-spin rounded-full h-6 w-6 border-b-2 border-brand-primary"></div></div>
+            <div className="p-8 flex justify-center"><Spinner className="h-6 w-6" /></div>
           ) : filteredConvos.length === 0 ? (
             <div className="p-8 text-center text-brand-text-dim text-sm">No chats found.</div>
           ) : (

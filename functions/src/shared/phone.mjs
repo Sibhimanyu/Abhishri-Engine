@@ -31,6 +31,20 @@ export function normalizePhone(raw) {
   return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;
 }
 
+/**
+ * The key Arattai uses for a person: digits only, and a bare Indian mobile (98765 43210,
+ * 098765 43210) gets its 91 so it matches the same number written with the country code.
+ * Not E.164 and not validated. Stored values depend on it (chat ids, teacher sign-in lookup
+ * hashes), so its output must never change. The CommonJS server code keeps a copy in
+ * functions/src/arattai/provider.js; arattaiNumber.test.js keeps the two identical.
+ */
+export function arattaiNumber(v) {
+  const d = String(v || '').replace(/\D/g, '');
+  if (d.length === 10) return `91${d}`;
+  if (d.length === 11 && d.startsWith('0')) return `91${d.slice(1)}`;
+  return d;
+}
+
 /** Every usable number in a field that may hold more than one ("98765 43210 / 91234 56789"). */
 export function phonesIn(raw) {
   const parts = String(raw ?? '').split(/[,/;|&]|\bor\b/i);
