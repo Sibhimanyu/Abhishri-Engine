@@ -56,9 +56,27 @@ async function loadNotifyConfig() {
  * { phone|null, source: 'override'|'staff record'|'user account'|null, staffName }.
  */
 async function resolvePhone(cfg, email) {
-  const e = String(email || "").trim().toLowerCase();
-  if (!e) return { phone: null, source: null, staffName: "" };
+  const raw = String(email || "").trim();
+  if (!raw) return { phone: null, source: null, staffName: "" };
   const db = admin.firestore();
+  // No "@": the identity is an Arattai teacher's uid (teacher_<staffId>), which has no email.
+  // Use the phone stored on their account at sign-in, else the staff record's.
+  if (!raw.includes("@")) {
+    const acct = await db.collection("allowed_users").doc(raw).get();
+    const data = acct.exists ? acct.data() : {};
+    let staffName = String(data.name || data.displayName || "").trim();
+    const own = normalizePhone(data.phone);
+    if (own.length >= 10) return { phone: own, source: "user account", staffName };
+    if (data.staffId) {
+      const st = await db.collection("staff").doc(String(data.staffId)).get();
+      const sd = st.exists ? st.data() : {};
+      staffName = staffName || String(sd.name || "").trim();
+      const fromStaff = normalizePhone(sd.phone);
+      if (fromStaff.length >= 10) return { phone: fromStaff, source: "staff record", staffName };
+    }
+    return { phone: null, source: null, staffName };
+  }
+  const e = raw.toLowerCase();
   const staff = await db.collection("staff").where("email", "==", e).limit(1).get();
   const staffData = staff.empty ? {} : staff.docs[0].data();
   const staffName = String(staffData.name || "").trim();
@@ -96,7 +114,7 @@ async function adminEmails() {
  */
 async function recipientsFor(cfg, audience) {
   if (audience.channel && cfg.groupId) return { group: cfg.groupId, people: [] };
-  const emails = audience.channel ? await adminEmails() : [...new Set((audience.users || []).map((e) => String(e).toLowerCase()))];
+  const emails = audience.channel ? await adminEmails() : [...new Set((audience.users || []).map((e) => (String(e).includes("@") ? String(e).toLowerCase() : String(e))))];
   const people = await Promise.all(emails.map(async (email) => ({ email, phone: await phoneFor(cfg, email) })));
   return { people };
 }

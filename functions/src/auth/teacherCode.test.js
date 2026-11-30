@@ -8,7 +8,7 @@ const MIN = 60 * 1000;
 
 /** In-memory stand-ins for the Firestore store, clock, random source and Arattai sender. */
 function setup({ staff = [], roles = {}, accounts = {} } = {}) {
-  const state = { now: 1_000_000_000_000, codes: {}, accounts: { ...accounts }, sent: [], nextCode: "123456", failSend: false, logs: [] };
+  const state = { now: 1_000_000_000_000, codes: {}, accounts: { ...accounts }, sent: [], slept: [], nextCode: "123456", failSend: false, logs: [] };
   const deps = {
     store: {
       findStaffByPhone: async (phone) => staff.find((s) => s.phone === phone) || null,
@@ -26,10 +26,9 @@ function setup({ staff = [], roles = {}, accounts = {} } = {}) {
       getAccount: async (uid) => state.accounts[uid] || null,
       upsertAccount: async (uid, data) => { state.accounts[uid] = { ...(state.accounts[uid] || {}), ...data }; },
     },
-    clock: { now: () => state.now },
+    clock: { now: () => state.now, sleep: async (ms) => { state.slept.push(ms); state.now += ms; } },
     random: { code: () => state.nextCode, salt: () => "salt1" },
-    sender: { send: async ({ phone, code }) => { if (state.failSend) throw new Error("template not approved"); state.sent.push({ phone, code }); } },
-    secret: "pepper",
+    sender: { send: async ({ phone, code }) => { state.now += state.sendTakes || 0; if (state.failSend) throw new Error("template not approved"); state.sent.push({ phone, code }); } },
     log: (...a) => state.logs.push(a),
   };
   return { state, auth: createTeacherSignIn(deps) };
@@ -138,7 +137,8 @@ test("a code expires after 10 minutes", async () => {
 
 test("a code still works just inside 10 minutes", async () => {
   const { state, auth } = await verifyWith();
-  state.now += 10 * MIN - 1;
+  // The request itself took 1.5s of the 10 minutes (the code is dated when it was made).
+  state.now += 10 * MIN - 1500 - 1;
   assert.strictEqual((await auth.verifyCode(PHONE, "123456")).ok, true);
 });
 
@@ -169,4 +169,25 @@ test("a disabled or revoked account is refused, and the admin's flag is kept", a
 test("an existing account that isn't a teacher is never signed in this way", async () => {
   const { auth } = await verifyWith({ staff: [TEACHER], accounts: { teacher_t1: { role: "admin" } } });
   assert.deepStrictEqual(await auth.verifyCode(PHONE, "123456"), { ok: false, reason: "invalid" });
+});
+
+test("every request takes at least 1.5 seconds, so a real send can't be told from no send", async () => {
+  const eligible = setup({ staff: [TEACHER] });
+  eligible.state.sendTakes = 400;
+  const t0 = eligible.state.now;
+  await eligible.auth.requestCode(PHONE);
+  assert.strictEqual(eligible.state.now - t0, 1500);
+
+  const unknown = setup({ staff: [] });
+  const u0 = unknown.state.now;
+  await unknown.auth.requestCode(PHONE);
+  assert.strictEqual(unknown.state.now - u0, 1500);
+});
+
+test("a slow send isn't padded further", async () => {
+  const { state, auth } = setup({ staff: [TEACHER] });
+  state.sendTakes = 2500;
+  const t0 = state.now;
+  await auth.requestCode(PHONE);
+  assert.strictEqual(state.now - t0, 2500);
 });

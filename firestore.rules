@@ -70,6 +70,13 @@ service cloud.firestore {
       return authEmail() != '' && field.lower() == authEmail();
     }
 
+    // "Me" as a stored identity: my verified email, or my uid. A teacher who signed in with an
+    // Arattai code has no email, so the app records their uid (teacher_<staffId>) instead.
+    // The uid can only ever be the caller's own, so this lets nobody claim someone else's work.
+    function isMe(field) {
+      return field is string && (field == request.auth.uid || isOwnEmail(field));
+    }
+
     function hasAnyPerm(module) {
       let doc = getUserDoc();
       return doc != null && (doc.get('isAdmin', false) == true || doc.get('permissionGroup', null) != null);
@@ -234,13 +241,13 @@ service cloud.firestore {
     match /students/{studentId}/remarks/{remarkId} {
       allow read: if isAuthenticated() && (isAdmin() || getPerm('student_directory', 'view'));
       allow create: if isAuthenticated() && (isAdmin() || getPerm('student_directory', 'view')) &&
-        isOwnEmail(request.resource.data.get('createdBy', '')) &&
+        isMe(request.resource.data.get('createdBy', '')) &&
         request.resource.data.keys().hasOnly(['date', 'kind', 'text', 'createdBy', 'createdByName', 'createdAt']) &&
         isValidRemark(request.resource.data);
-      allow update: if isAuthenticated() && (isAdmin() || isOwnEmail(resource.data.get('createdBy', ''))) &&
+      allow update: if isAuthenticated() && (isAdmin() || isMe(resource.data.get('createdBy', ''))) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['date', 'kind', 'text', 'updatedAt']) &&
         isValidRemark(request.resource.data);
-      allow delete: if isAuthenticated() && (isAdmin() || isOwnEmail(resource.data.get('createdBy', '')));
+      allow delete: if isAuthenticated() && (isAdmin() || isMe(resource.data.get('createdBy', '')));
     }
 
     match /staff/{staffId} {
@@ -536,7 +543,7 @@ service cloud.firestore {
       allow create: if isAuthenticated() &&
         request.resource.data.get('action', '') is string &&
         request.resource.data.get('action', '') != '' &&
-        isOwnEmail(request.resource.data.get('performedBy', ''));
+        isMe(request.resource.data.get('performedBy', ''));
     }
 
 
@@ -589,7 +596,7 @@ service cloud.firestore {
       let approval = request.resource.data.get('approval', {});
       let status = approval.get('status', 'draft');
       return status in ['draft', 'pending'] &&
-        (status != 'pending' || isOwnEmail(approval.get('requestedBy', '')));
+        (status != 'pending' || isMe(approval.get('requestedBy', '')));
     }
 
     // --- Weekly Menus ---

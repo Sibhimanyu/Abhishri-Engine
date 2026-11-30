@@ -18,7 +18,6 @@ const { getProvider } = require("../arattai/provider");
 const { P } = require("../arattai/store");
 
 const EVENT = "signInCode";
-const SECRET = "abhishri-teacher-sign-in-v1";
 const db = () => admin.firestore();
 const codes = () => db().collection("sign_in_codes");
 
@@ -92,13 +91,12 @@ const sender = {
 
 const signIn = () => createTeacherSignIn({
   store,
-  clock: { now: () => Date.now() },
+  clock: { now: () => Date.now(), sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) },
   random: {
     code: () => String(crypto.randomInt(0, 1000000)).padStart(6, "0"),
     salt: () => crypto.randomBytes(16).toString("hex"),
   },
   sender,
-  secret: SECRET,
   log: (...args) => logger.warn(...args),
 });
 

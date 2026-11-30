@@ -8,6 +8,7 @@ const RESEND_GAP_MS = 30 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 const MAX_CODES_PER_HOUR = 3;
 const MAX_ATTEMPTS = 5;
+const MIN_RESPONSE_MS = 1500;
 
 const digits = (v) => String(v || "").replace(/[^\d]/g, "");
 // Same as normalizePhone in ../arattai/provider.js: a bare Indian mobile gets its 91.
@@ -20,9 +21,9 @@ const normalizePhone = (v) => {
 
 const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
 
-function createTeacherSignIn({ store, clock, random, sender, secret, log = () => {} }) {
-  const phoneKey = (phone) => sha256(`${secret}:phone:${phone}`);
-  const codeHash = (code, salt) => sha256(`${secret}:${salt}:${code}`);
+function createTeacherSignIn({ store, clock, random, sender, log = () => {} }) {
+  const phoneKey = (phone) => sha256(`phone:${phone}`);
+  const codeHash = (code, salt) => sha256(`${salt}:${code}`);
 
   // Staff the admin switched on, who are never admins or PRO (those stay email-only).
   async function eligibleStaff(phone) {
@@ -36,8 +37,20 @@ function createTeacherSignIn({ store, clock, random, sender, secret, log = () =>
     return staff;
   }
 
-  /** Always { ok: true }, whether or not the number can sign in (no way to probe who can). */
+  /**
+   * Always { ok: true }, whether or not the number can sign in (no way to probe who can).
+   * It also always takes at least MIN_RESPONSE_MS, so the extra time a real send takes
+   * doesn't tell an allowed number from any other.
+   */
   async function requestCode(rawPhone) {
+    const started = clock.now();
+    const result = await issueCode(rawPhone);
+    const left = MIN_RESPONSE_MS - (clock.now() - started);
+    if (left > 0) await clock.sleep(left);
+    return result;
+  }
+
+  async function issueCode(rawPhone) {
     const generic = { ok: true };
     const phone = normalizePhone(rawPhone);
     const staff = await eligibleStaff(phone);

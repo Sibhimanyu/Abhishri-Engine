@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { identityOf } from '../utils/identity';
 import { collection, query, orderBy, onSnapshot, doc, addDoc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { firestore } from '../firebase';
 import { useAuth } from '../context/AuthContext';
@@ -26,7 +27,7 @@ const emptyForm = () => ({ id: null, date: localKey(new Date()), kind: '', text:
 
 export default function StudentRemarks({ studentId, studentName }) {
   const { currentUser, userData } = useAuth();
-  const email = (currentUser?.email || '').toLowerCase();
+  const { id: email, name: myName } = identityOf(currentUser, userData); // email, or an Arattai teacher's uid
   const isAdmin = !!(userData?.isAdmin || userData?.role === 'admin');
 
   const [remarks, setRemarks] = useState([]);
@@ -48,7 +49,7 @@ export default function StudentRemarks({ studentId, studentName }) {
     });
   }, [studentId]);
 
-  const canChange = (r) => isAdmin || (!!email && (r.createdBy || '').toLowerCase() === email);
+  const canChange = (r) => isAdmin || (!!email && (r.createdBy || '').toLowerCase() === email.toLowerCase());
 
   const save = async () => {
     const text = form.text.trim().slice(0, TEXT_MAX);
@@ -62,7 +63,7 @@ export default function StudentRemarks({ studentId, studentName }) {
         await addDoc(collection(firestore, 'students', studentId, 'remarks'), {
           ...fields,
           createdBy: email,
-          createdByName: userData?.displayName || email,
+          createdByName: myName || email,
           createdAt: serverTimestamp(),
         });
       }

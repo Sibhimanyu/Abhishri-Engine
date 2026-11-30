@@ -18,6 +18,7 @@ import HeresayIntro from './components/HeresayIntro';
 import DesktopSidebar from './components/DesktopSidebar';
 import { openHeresay } from './utils/heresay';
 import { bellEntries } from './utils/bellEntries';
+import { identityOf } from './utils/identity';
 
 // Route modules are lazy so the login screen and dashboard don't pay for the
 // entire app up front — each section downloads on first visit instead.
@@ -96,7 +97,7 @@ function App() {
   // Menus and daily reports waiting for an admin, for the bell.
   const pendingApprovals = usePendingApprovals(isAdminUser(userData));
   // The signed-in person's own requests that were decided, for the bell.
-  const myOutcomes = useMyApprovalOutcomes(currentUser?.email);
+  const myOutcomes = useMyApprovalOutcomes(identityOf(currentUser, userData).id);
   
   // Permission Checkers
   const getPerm = (module, perm) => isMaster || userData?.permissions?.[module]?.[perm];
