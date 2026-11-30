@@ -7,6 +7,7 @@ import { ArrowLeft, Edit3, MapPin, Phone, Mail, User, Briefcase, HeartPulse, Dol
 import { calculateNakshatra, TAMIL_NATCHATRAMS, TAMIL_MONTHS } from '../utils/astrologyApi';
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
+import { notify, confirm } from '../ui/dialogs';
 
 export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
   const { userData, currentUser } = useAuth();
@@ -128,7 +129,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
 
   const handleSave = async () => {
     if (!editForm.name.trim()) {
-      alert('Full Name is required.');
+      notify('Full Name is required.', 'error');
       return;
     }
     try {
@@ -196,7 +197,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
       }
     } catch (err) {
       console.error('Failed to update staff profile:', err);
-      alert('Failed to update staff profile. Please try again.');
+      notify('Failed to update staff profile. Please try again.', 'error');
     } finally {
       setSaving(false);
     }
@@ -205,7 +206,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
   const [suggestingNakshatra, setSuggestingNakshatra] = useState(false);
   const handleSuggestNakshatra = async () => {
     if (!editForm.dob || !editForm.birthTime || !editForm.birthCity) {
-      alert("Please enter Date of Birth, Time of Birth, and Birth City first.");
+      notify("Please enter Date of Birth, Time of Birth, and Birth City first.", 'error');
       return;
     }
     setSuggestingNakshatra(true);
@@ -219,18 +220,18 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
           tamilDay: result.tamilDay 
         }));
       } else {
-        alert("Could not fetch a suggestion. Please check your inputs.");
+        notify("Could not fetch a suggestion. Please check your inputs.", 'error');
       }
     } catch (err) {
       console.error(err);
-      alert("Failed to get suggestion.");
+      notify("Failed to get suggestion.", 'error');
     } finally {
       setSuggestingNakshatra(false);
     }
   };
 
   const handleDelete = async () => {
-    if (window.confirm("Are you sure you want to completely delete this staff profile? This will also revoke their login access and cannot be undone.")) {
+    if (await confirm({ message: "Are you sure you want to completely delete this staff profile? This will also revoke their login access and cannot be undone.", confirmLabel: 'Delete', danger: true })) {
       try {
         setSaving(true);
         // Delete staff profile
@@ -256,7 +257,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         onBack(); // Go back to directory
       } catch (err) {
         console.error("Failed to delete staff:", err);
-        alert("Failed to delete staff. You might not have sufficient permissions.");
+        notify("Failed to delete staff. You might not have sufficient permissions.", 'error');
       } finally {
         setSaving(false);
       }

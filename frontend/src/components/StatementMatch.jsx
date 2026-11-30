@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { INR } from '../utils/reportUtils';
 import { detectColumns, buildLines } from '../utils/statementParse';
+import { notify } from '../ui/dialogs';
 
 /**
  * Bank statement import and review.
@@ -92,7 +93,7 @@ export default function StatementMatch({ periodKey }) {
   );
 
   const runImport = async () => {
-    if (!preview?.lines.length) return alert('No usable rows with the current mapping.');
+    if (!preview?.lines.length) return notify('No usable rows with the current mapping.', 'error');
     setBusy('import');
     try {
       const res = await httpsCallable(functions, 'importStatement')({
@@ -102,7 +103,7 @@ export default function StatementMatch({ periodKey }) {
       setParsed(null);
       await loadRun();
     } catch (e) {
-      alert(e?.message || 'Import failed.');
+      notify(e?.message || 'Import failed.', 'error');
     } finally { setBusy(''); }
   };
 
@@ -111,7 +112,7 @@ export default function StatementMatch({ periodKey }) {
     try {
       await httpsCallable(functions, 'autoMatchStatement')({ runId: run.id });
       await loadRun();
-    } catch (e) { alert(e?.message || 'Matching failed.'); }
+    } catch (e) { notify(e?.message || 'Matching failed.', 'error'); }
     finally { setBusy(''); }
   };
 
@@ -120,7 +121,7 @@ export default function StatementMatch({ periodKey }) {
     try {
       await httpsCallable(functions, 'setStatementLineMatch')({ runId: run.id, lineId, action, paymentPath });
       await loadRun();
-    } catch (e) { alert(e?.message || 'Could not update that line.'); }
+    } catch (e) { notify(e?.message || 'Could not update that line.', 'error'); }
     finally { setBusy(''); }
   };
 

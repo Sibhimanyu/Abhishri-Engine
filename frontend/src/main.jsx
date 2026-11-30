@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.jsx'
 import { AuthProvider } from './context/AuthContext'
 import NativeUpdateBanner from './components/NativeUpdateBanner.jsx'
+import DialogHost from './ui/DialogHost.jsx'
 
 import { installStaleChunkReload } from './utils/staleChunk'
 import { BrowserRouter } from 'react-router-dom'
@@ -17,6 +18,7 @@ createRoot(document.getElementById('root')).render(
       <AuthProvider>
         <App />
         <NativeUpdateBanner />
+        <DialogHost />
       </AuthProvider>
     </BrowserRouter>
   </StrictMode>,

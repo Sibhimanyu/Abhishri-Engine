@@ -11,6 +11,7 @@ import { Plus, X, Upload, Wallet, Receipt, ExternalLink, Building2, Trash2, Penc
 import { logAudit } from '../utils/auditLog';
 import { useExpenseCategories } from '../utils/useExpenseCategories';
 import { withCurrent } from '../utils/expenseCategories';
+import { notify, confirm } from '../ui/dialogs';
 import imageCompression from 'browser-image-compression';
 
 // Credit/debit and display date for one expense row, shared by the table (wide
@@ -339,14 +340,14 @@ export default function FeesMyExpenses() {
       resetExpenseForm(today);
     } catch (err) {
       console.error("Error logging expense:", err);
-      alert(editingExpense ? "Failed to save changes. Please try again." : "Failed to log expense. Please try again.");
+      notify(editingExpense ? "Failed to save changes. Please try again." : "Failed to log expense. Please try again.", 'error');
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleDeleteExpense = async (expense) => {
-    if (!window.confirm(`Delete this expense${expense.details ? ` ("${expense.details}")` : ''}? This cannot be undone.`)) return;
+    if (!(await confirm({ message: `Delete this expense${expense.details ? ` ("${expense.details}")` : ''}? This cannot be undone.`, confirmLabel: 'Delete', danger: true }))) return;
     setDeletingId(expense.id);
     try {
       await deleteDoc(doc(firestore, 'expenses', expense.id));
@@ -360,7 +361,7 @@ export default function FeesMyExpenses() {
       });
     } catch (err) {
       console.error("Error deleting expense:", err);
-      alert("Failed to delete expense. You can only delete expenses you personally logged.");
+      notify("Failed to delete expense. You can only delete expenses you personally logged.", 'error');
     } finally {
       setDeletingId(null);
     }

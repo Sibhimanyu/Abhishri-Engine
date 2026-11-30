@@ -7,6 +7,7 @@ import { httpsCallable } from 'firebase/functions';
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
 import { ShieldCheck, Search, UserPlus, X, Check, AlertCircle, Clock, Loader, UserMinus, Mail } from 'lucide-react';
+import { notify, confirm } from '../ui/dialogs';
 
 // Addresses that are certainly Google accounts sign in with the Google button and need no
 // password. Anything else (e.g. @abhishriacademy.in on Zoho Mail) needs one.
@@ -110,7 +111,7 @@ export default function AdminUserPermissions() {
   };
 
   const handleSaveUser = async () => {
-    if (!editingUser?.email) return alert('Email is required');
+    if (!editingUser?.email) return notify('Email is required', 'error');
     setSaving(true);
     const emailKey = editingUser.email.toLowerCase().trim();
     const existingUser = users.find(u => u.id === emailKey || u.email?.toLowerCase() === emailKey);
@@ -156,7 +157,7 @@ export default function AdminUserPermissions() {
       }
     } catch (err) {
       console.error('Error saving user:', err);
-      alert('Failed to save user permissions.');
+      notify('Failed to save user permissions.', 'error');
     } finally {
       setSaving(false);
     }
@@ -183,7 +184,7 @@ export default function AdminUserPermissions() {
       setEditingUser(null);
     } catch (err) {
       console.error('Password setup email failed', err);
-      alert("Couldn't send the email. Try again in a few minutes.");
+      notify("Couldn't send the email. Try again in a few minutes.", 'error');
     } finally {
       setSaving(false);
     }
@@ -193,7 +194,7 @@ export default function AdminUserPermissions() {
     const user = editingUser;
     if (!canRemove(user)) return;
     const name = user.displayName || user.email;
-    if (!window.confirm(`Remove ${name}'s access?\n\nThey'll be signed out of the workspace straight away. You can add them again later.`)) return;
+    if (!(await confirm({ title: `Remove ${name}'s access?`, message: "They'll be signed out of the workspace straight away. You can add them again later.", confirmLabel: 'Remove', danger: true }))) return;
     setSaving(true);
     try {
       const emailKey = (user.email || user.id).toLowerCase();
@@ -215,7 +216,7 @@ export default function AdminUserPermissions() {
       setEditingUser(null);
     } catch (err) {
       console.error('Error removing user:', err);
-      alert("Couldn't remove this user's access.");
+      notify("Couldn't remove this user's access.", 'error');
     } finally {
       setSaving(false);
     }

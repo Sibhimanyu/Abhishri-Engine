@@ -13,6 +13,7 @@ import { studentsInClass, NO_CLASS } from '../utils/reportClasses';
 import { useReportClasses } from '../utils/useReportClasses';
 import { summarize } from '../utils/attendanceHistory';
 import AttendanceHistory from './AttendanceHistory';
+import { notify } from '../ui/dialogs';
 
 // Width of the attendance report window, in calendar days.
 const REPORT_DAYS = 30;
@@ -214,7 +215,7 @@ export default function Attendance() {
 
   const saveFailed = (err) => {
     console.error('Failed to save attendance:', err);
-    alert('Could not save attendance. Check your connection and permissions, then try again.');
+    notify('Could not save attendance. Check your connection and permissions, then try again.', 'error');
   };
 
   const markAttendance = (entityId, status, note = '') => {

@@ -5,6 +5,7 @@ import { EVENTS, DEFAULT_MESSAGES, templateProblems as staffProblems, templateNa
 import { StatusBadge } from './StaffMessageWording';
 import TemplatePreview from './TemplatePreview';
 import { variablesOf, rulesInput, insertAt, newVariableName, doubleBraces } from '../utils/templateUi';
+import { confirm } from '../ui/dialogs';
 
 // The template builder: a form on the left, the rule checklist under it, a chat preview on the
 // right. Two modes:
@@ -84,9 +85,9 @@ export default function TemplateBuilder({ form0, staff, mode, status, reason, in
     }
   };
 
-  const confirmReplace = (what) => !underReview || window.confirm(`Arattai is reviewing "${isStaff ? ev.label : form.name}". ${what} replaces it with your new wording and restarts the review. Continue?`);
-  const save = () => confirmReplace('Saving') && run(() => onSave(form, { submit: false }));
-  const submit = () => confirmReplace('Submitting') && run(() => onSubmit(form));
+  const confirmReplace = async (what) => !underReview || confirm(`Arattai is reviewing "${isStaff ? ev.label : form.name}". ${what} replaces it with your new wording and restarts the review. Continue?`);
+  const save = async () => (await confirmReplace('Saving')) && run(() => onSave(form, { submit: false }));
+  const submit = async () => (await confirmReplace('Submitting')) && run(() => onSubmit(form));
   const remove = () => run(() => onDelete());
   const reset = () => run(() => onReset());
 

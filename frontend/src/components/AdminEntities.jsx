@@ -5,6 +5,7 @@ import { rtdb } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
 import { LayoutGrid, EyeOff, Eye, Search, CheckSquare } from 'lucide-react';
+import { notify } from '../ui/dialogs';
 
 export default function AdminEntities() {
   const { currentUser } = useAuth();
@@ -69,7 +70,7 @@ export default function AdminEntities() {
       setSelectedItems(new Set());
     } catch (err) {
       console.error("Failed to update visibility", err);
-      alert("Failed to update visibility.");
+      notify("Failed to update visibility.", 'error');
     }
   };
 

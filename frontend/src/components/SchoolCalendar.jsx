@@ -4,6 +4,7 @@ import { collection, doc, onSnapshot, setDoc, deleteDoc } from 'firebase/firesto
 import { firestore } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
+import { notify, confirm } from '../ui/dialogs';
 import {
   Calendar as CalendarIcon,
   ChevronLeft, 
@@ -128,13 +129,13 @@ export default function SchoolCalendar() {
       setShowEditModal(false);
     } catch (error) {
       console.error("Error saving calendar event:", error);
-      alert("Failed to save event. Please check permissions.");
+      notify("Failed to save event. Please check permissions.", 'error');
     }
   };
 
   const handleDelete = async () => {
     if (!isStaffOrAdmin || !selectedDateStr) return;
-    if (window.confirm("Are you sure you want to clear the custom status for this day?")) {
+    if (await confirm({ message: "Are you sure you want to clear the custom status for this day?", confirmLabel: 'Clear', danger: true })) {
       try {
         const docRef = doc(firestore, 'school_calendar', selectedDateStr);
         const previous = events[selectedDateStr];
@@ -152,7 +153,7 @@ export default function SchoolCalendar() {
         setShowEditModal(false);
       } catch (error) {
         console.error("Error deleting calendar event:", error);
-        alert("Failed to delete event.");
+        notify("Failed to delete event.", 'error');
       }
     }
   };

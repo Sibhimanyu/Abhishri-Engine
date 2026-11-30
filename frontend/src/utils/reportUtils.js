@@ -1,5 +1,6 @@
 import Papa from 'papaparse';
 import { saveFile } from './native';
+import { notify } from '../ui/dialogs';
 
 /**
  * Shared vocabulary + date maths for the Reports module.
@@ -434,7 +435,7 @@ export function downloadCSV(filename, rows) {
   // The BOM keeps Excel from mangling the rupee sign and any non-ASCII student names.
   const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
   saveFile(filename.endsWith('.csv') ? filename : `${filename}.csv`, blob)
-    .catch(err => { console.error('CSV export failed', err); alert('Could not export the CSV.'); });
+    .catch(err => { console.error('CSV export failed', err); notify('Could not export the CSV.', 'error'); });
   return true;
 }
 

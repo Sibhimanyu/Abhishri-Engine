@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
 import { ArrowLeft, UserPlus, Save, X, User, Briefcase, Phone, DollarSign, HeartPulse, Loader, Star } from 'lucide-react';
 import { calculateNakshatra, TAMIL_NATCHATRAMS, TAMIL_MONTHS } from '../utils/astrologyApi';
+import { notify } from '../ui/dialogs';
 
 export default function StaffOnboardingForm({ onBack, onSuccess }) {
   const { currentUser } = useAuth();
@@ -40,11 +41,11 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name.trim()) {
-      alert('Full Name is required.');
+      notify('Full Name is required.', 'error');
       return;
     }
     if (!formData.email.trim()) {
-      alert('Staff Email Address is required.');
+      notify('Staff Email Address is required.', 'error');
       return;
     }
 
@@ -108,7 +109,7 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
         details: { designation: formData.designation, worksInPreschool: formData.worksInPreschool, worksInTuition: formData.worksInTuition }
       });
 
-      alert('Staff member registered successfully!');
+      notify('Staff member registered successfully!', 'success');
       if (onSuccess) {
         onSuccess(emailKey, formData.name);
       } else {
@@ -116,7 +117,7 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
       }
     } catch (err) {
       console.error('Error during staff onboarding:', err);
-      alert('Failed to register staff member. Please try again.');
+      notify('Failed to register staff member. Please try again.', 'error');
     } finally {
       setSaving(false);
     }
@@ -127,7 +128,7 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
     if (typeof isAuto !== 'boolean') isAuto = false;
 
     if (!formData.dob || !formData.birthTime || !formData.birthCity) {
-      if (!isAuto) alert("Please enter Date of Birth, Time of Birth, and Birth City first.");
+      if (!isAuto) notify("Please enter Date of Birth, Time of Birth, and Birth City first.", 'error');
       return;
     }
     setSuggestingNakshatra(true);
@@ -141,11 +142,11 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
           tamilDay: result.tamilDay 
         }));
       } else {
-        if (!isAuto) alert("Could not fetch a suggestion. Please check your inputs.");
+        if (!isAuto) notify("Could not fetch a suggestion. Please check your inputs.", 'error');
       }
     } catch (err) {
       console.error(err);
-      if (!isAuto) alert("Failed to get suggestion.");
+      if (!isAuto) notify("Failed to get suggestion.", 'error');
     } finally {
       setSuggestingNakshatra(false);
     }

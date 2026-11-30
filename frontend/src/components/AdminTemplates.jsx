@@ -11,6 +11,7 @@ import TemplateBuilder from './TemplateBuilder';
 import { isNotifyOff } from '../utils/staffNotifyStatus';
 import { templateStatus, formatWhen } from './StaffMessageWording';
 import { statusInfo, formFromRow, duplicateForm, emptyForm, rulesInput } from '../utils/templateUi';
+import { confirm } from '../ui/dialogs';
 
 // Settings > Templates (/settings/templates). The routes below it:
 //   /settings/templates                   the list
@@ -64,7 +65,7 @@ function StaffBuilder({ eventKey, go, flash, setFlash }) {
         setFlash({ ok: true, text: mode === 'live' ? 'Sent to Arattai for review.' : 'Approved (sandbox: nothing was really sent to Arattai).' });
       }}
       onDelete={async () => {
-        if (!window.confirm(`Delete the Arattai template for "${EVENTS[eventKey].label}"? This notification won't be sent until a new template is submitted and approved. Your wording is kept.`)) return;
+        if (!(await confirm({ message: `Delete the Arattai template for "${EVENTS[eventKey].label}"? This notification won't be sent until a new template is submitted and approved. Your wording is kept.`, confirmLabel: 'Delete', danger: true }))) return;
         await callable('deleteStaffTemplate')({ key: eventKey });
         setFlash({ ok: true, text: 'Template deleted.' });
       }}
@@ -131,7 +132,7 @@ export default function AdminTemplates() {
 
   const remove = async (t) => {
     const staff = t.staffEvent && t.staffPending ? `\n\nThis is the new wording for the "${EVENTS[t.staffEvent]?.label || t.staffEvent}" staff notification. The approved template keeps sending.` : t.staffEvent ? `\n\nThis is the template for the "${EVENTS[t.staffEvent]?.label || t.staffEvent}" staff notification. That notification stops until a new template is submitted and approved.` : '';
-    if (!window.confirm(`Delete the template "${t.name}"?${staff}`)) return;
+    if (!(await confirm({ message: `Delete the template "${t.name}"?${staff}`, confirmLabel: 'Delete', danger: true }))) return;
     setBusyId(t.id);
     try {
       await callable('deleteArattaiTemplate')({ id: t.id });

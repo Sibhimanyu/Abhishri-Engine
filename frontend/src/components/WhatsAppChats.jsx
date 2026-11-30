@@ -8,6 +8,7 @@ import { Search, Send, ArrowLeft, Clock, Check, CheckCheck, MessageSquare, Alert
 import { useAuth } from '../context/AuthContext';
 import { CHANNELS } from '../utils/messagingChannels';
 import { QUICK_EMOJIS, reactionChips, emojiToSend } from '../utils/reactions';
+import { notify } from '../ui/dialogs';
 
 const STATUS_RANK = { queued: 1, processing: 2, sent: 3, delivered: 4, read: 5, failed: 6, error: 6 };
 
@@ -137,7 +138,7 @@ export default function WhatsAppChats({ channel = CHANNELS.whatsapp }) {
       });
     } catch (err) {
       console.error('Reaction failed:', err);
-      alert(err?.message || 'Could not send the reaction.');
+      notify(err?.message || 'Could not send the reaction.', 'error');
     }
   };
 

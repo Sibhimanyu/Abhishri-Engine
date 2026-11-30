@@ -12,6 +12,7 @@ import { calculateNakshatra, TAMIL_NATCHATRAMS, TAMIL_MONTHS } from '../utils/as
 import { phonesIn, hasPortalAccess } from '../../../functions/src/shared/phone.mjs';
 import StudentRemarks from './StudentRemarks';
 import { useReportClasses } from '../utils/useReportClasses';
+import { notify, confirm } from '../ui/dialogs';
 
 const setParentPortalAccess = httpsCallable(functions, 'setParentPortalAccess');
 
@@ -27,14 +28,14 @@ function ParentPortalAccess({ student, role, isAdmin, onChange }) {
   const allowed = hasPortalAccess(student, role);
 
   const toggle = async () => {
-    if (allowed && !window.confirm(`Remove ${label.toLowerCase()}'s access to the parent portal? Their number stays on the record, but they won't be able to sign in until you allow it again.`)) return;
+    if (allowed && !(await confirm({ message: `Remove ${label.toLowerCase()}'s access to the parent portal? Their number stays on the record, but they won't be able to sign in until you allow it again.`, confirmLabel: 'Remove', danger: true }))) return;
     setBusy(true);
     try {
       const { data } = await setParentPortalAccess({ studentId: student.id, role, allowed: !allowed });
       onChange(data);
     } catch (err) {
       console.error('Failed to change parent portal access:', err);
-      alert(`Couldn't change portal access: ${err.message || 'please try again.'}`);
+      notify(`Couldn't change portal access: ${err.message || 'please try again.'}`, 'error');
     } finally {
       setBusy(false);
     }
@@ -191,7 +192,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
 
   const handleSave = async () => {
     if (!editForm.name.trim()) {
-      alert('Student Name is required.');
+      notify('Student Name is required.', 'error');
       return;
     }
     try {
@@ -225,7 +226,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
       }
     } catch (err) {
       console.error('Failed to update student profile:', err);
-      alert('Failed to update student profile. Please try again.');
+      notify('Failed to update student profile. Please try again.', 'error');
     } finally {
       setSaving(false);
     }
@@ -253,11 +254,11 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
    */
   const handleDiscontinue = async () => {
     if (!discontinueForm.effectiveDate) {
-      alert('Please set the last attending date.');
+      notify('Please set the last attending date.', 'error');
       return;
     }
     if (!discontinueForm.reason) {
-      alert('Please select a reason.');
+      notify('Please select a reason.', 'error');
       return;
     }
     try {
@@ -287,7 +288,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
       });
     } catch (err) {
       console.error('Failed to discontinue student:', err);
-      alert('Failed to discontinue this student. Please try again.');
+      notify('Failed to discontinue this student. Please try again.', 'error');
     } finally {
       setSavingEnrollment(false);
     }
@@ -296,10 +297,10 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
   const handleReEnroll = async () => {
     const today = new Date();
     const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    if (!window.confirm(
+    if (!(await confirm(
       `Re-enroll ${student?.name}? Fees start again from the current month. ` +
       `Months between their exit month and this one are not charged.`
-    )) return;
+    ))) return;
     try {
       setSavingEnrollment(true);
       const previous = student?.discontinuation || null;
@@ -335,7 +336,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
       });
     } catch (err) {
       console.error('Failed to re-enroll student:', err);
-      alert('Failed to re-enroll this student. Please try again.');
+      notify('Failed to re-enroll this student. Please try again.', 'error');
     } finally {
       setSavingEnrollment(false);
     }
@@ -345,7 +346,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
     if (typeof isAuto !== 'boolean') isAuto = false;
 
     if (!editForm.dob || !editForm.birthTime || !editForm.birthCity) {
-      if (!isAuto) alert("Please enter Date of Birth, Time of Birth, and Birth City first.");
+      if (!isAuto) notify("Please enter Date of Birth, Time of Birth, and Birth City first.", 'error');
       return;
     }
     setSuggestingNakshatra(true);
@@ -359,11 +360,11 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
           tamilDay: result.tamilDay 
         }));
       } else {
-        if (!isAuto) alert("Could not fetch a suggestion. Please check your inputs.");
+        if (!isAuto) notify("Could not fetch a suggestion. Please check your inputs.", 'error');
       }
     } catch (err) {
       console.error(err);
-      if (!isAuto) alert("Failed to get suggestion.");
+      if (!isAuto) notify("Failed to get suggestion.", 'error');
     } finally {
       setSuggestingNakshatra(false);
     }

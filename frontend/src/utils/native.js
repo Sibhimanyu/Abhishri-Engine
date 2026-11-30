@@ -2,6 +2,7 @@
 // WKWebView. On the web every helper falls straight through to the browser API,
 // so callers never branch on platform themselves.
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { notify } from '../ui/dialogs';
 
 export const isNative = Capacitor.isNativePlatform();
 
@@ -16,7 +17,7 @@ export function printPage() {
   }
   NativePrint.print({ name: document.title }).catch(err => {
     console.error('Print failed', err);
-    alert('Could not open the print dialog.');
+    notify('Could not open the print dialog.', 'error');
   });
 }
 

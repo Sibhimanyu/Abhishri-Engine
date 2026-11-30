@@ -1,0 +1,11 @@
+import { createRoot } from 'react-dom/client';
+import '../../src/index.css';
+import DialogHost from '../../src/ui/DialogHost';
+import { notify, confirm, ask } from '../../src/ui/dialogs';
+const q = new URLSearchParams(location.search);
+if (q.get('dark')) document.documentElement.classList.add('dark');
+createRoot(document.getElementById('root')).render(<div className="h-dvh bg-brand-bg text-brand-text p-6"><p>Page behind</p><DialogHost /></div>);
+notify('Transaction voided. The balancing entry has been recorded.', 'success');
+notify('Failed to record the payment: network error', 'error');
+if (q.get('k') === 'ask') ask({ title: 'Void this transaction of ₹4,500?', message: 'Please enter a reason:', required: true, confirmLabel: 'Void', danger: true });
+else confirm({ message: 'Permanently delete this payment record? This cannot be undone.', confirmLabel: 'Delete', danger: true });
