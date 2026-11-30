@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Shield, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Shield } from 'lucide-react';
+import PageTabs from './PageTabs';
+import { useActiveInView } from '../utils/useActiveInView';
 import AdminUserPermissions from './AdminUserPermissions';
 import AdminAttendanceSetup from './AdminAttendanceSetup';
 import AdminWhatsAppConfig from './AdminWhatsAppConfig';
@@ -13,7 +14,7 @@ import AdminTemplates from './AdminTemplates';
 import AdminEntities from './AdminEntities';
 import AdminAuditLog from './AdminAuditLog';
 import AdminExpenseCategories from './AdminExpenseCategories';
-import { visibleSections, resolveSettingsPath, findItem, firstItemPath } from './settings/settingsNav';
+import { visibleSections, resolveSettingsPath, findItem, firstItemPath, groupOf } from './settings/settingsNav';
 
 const SCREENS = {
   'users-and-roles': AdminUserPermissions,
@@ -29,49 +30,33 @@ const SCREENS = {
   'notification-log': AdminNotificationLog,
 };
 
-const DESKTOP = '(min-width: 768px)';
-function useIsDesktop() {
-  const [yes, setYes] = useState(() => window.matchMedia(DESKTOP).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(DESKTOP);
-    const on = () => setYes(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return yes;
-}
-
-function SettingsMenu({ sections, activePath, wide }) {
+// Second tab row: the pages inside the selected group. Hidden when the group has one page.
+function PageRow({ items, activeSlug }) {
+  const row = useActiveInView(activeSlug);
+  if (items.length < 2) return null;
   return (
-    <nav aria-label="Settings" className={`space-y-6 ${wide ? '' : 'max-w-xl'}`}>
-      {sections.map(group => (
-        <div key={group.id}>
-          <h2 className="px-3 mb-1.5 text-xs font-bold uppercase tracking-wider text-brand-text-dim">{group.label}</h2>
-          <ul className="space-y-0.5">
-            {group.items.map(item => {
-              const active = activePath === item.path;
-              const Icon = item.icon;
-              return (
-                <li key={item.slug}>
-                  <Link
-                    to={item.path}
-                    aria-current={active ? 'page' : undefined}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                      active
-                        ? 'bg-brand-primary/10 text-brand-primary'
-                        : 'text-brand-text-dim hover:text-brand-text hover:bg-black/5 dark:hover:bg-white/5'
-                    }`}
-                  >
-                    <Icon size={16} className="shrink-0" />
-                    <span className="flex-1">{item.label}</span>
-                    {!wide && <ChevronRight size={16} className="shrink-0 opacity-50" />}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+    <nav aria-label="Settings pages" className="shrink-0 border-b border-brand-card-border bg-brand-bg print:hidden">
+      <div ref={row} className="flex scroll-tabs edge-fade gap-1.5 px-2 sm:px-4 md:px-8 py-2">
+        {items.map(item => {
+          const active = item.slug === activeSlug;
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.slug}
+              to={item.path}
+              aria-current={active ? 'page' : undefined}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
+                active
+                  ? 'bg-brand-primary/10 text-brand-primary'
+                  : 'text-brand-text-dim hover:text-brand-text hover:bg-black/5 dark:hover:bg-white/5'
+              }`}
+            >
+              <Icon size={14} className="shrink-0" />
+              {item.label}
+            </Link>
+          );
+        })}
+      </div>
     </nav>
   );
 }
@@ -79,7 +64,6 @@ function SettingsMenu({ sections, activePath, wide }) {
 export default function SettingsAdmin() {
   const { userData } = useAuth();
   const { pathname, search } = useLocation();
-  const isDesktop = useIsDesktop();
 
   const sections = visibleSections(userData);
 
@@ -98,29 +82,25 @@ export default function SettingsAdmin() {
   if (renamed && renamed !== pathname.replace(/\/+$/, '')) return <Navigate to={renamed + search} replace />;
 
   const item = findItem(pathname);
-  const visibleItem = item ? sections.flatMap(g => g.items).find(i => i.slug === item.slug) ?? null : null;
+  const group = item ? groupOf(sections, item.slug) : null;
 
-  // /settings itself (or something unknown or not allowed): desktop lands on the first page, phone shows the list.
-  if (!visibleItem && isDesktop) return <Navigate to={firstItemPath(userData)} replace />;
+  // /settings itself, or a page this person can't see: open the first page they can.
+  if (!group) return <Navigate to={firstItemPath(userData)} replace />;
 
-  const Screen = visibleItem ? SCREENS[visibleItem.slug] : null;
+  const Screen = SCREENS[item.slug];
 
   return (
-    <div className="md:flex md:gap-8 md:items-start">
-      {/* Menu: always on desktop (sticky), on phones only as the landing list */}
-      <aside className={`${visibleItem ? 'hidden md:block' : ''} md:w-60 md:shrink-0 md:sticky md:top-0 md:max-h-[calc(100dvh-6rem)] md:overflow-y-auto md:border-r md:border-brand-card-border md:pr-4`}>
-        <h1 className="md:sr-only text-xl font-bold text-brand-text mb-4">Settings</h1>
-        <SettingsMenu sections={sections} activePath={visibleItem?.path} wide={isDesktop} />
-      </aside>
-
-      {visibleItem && (
-        <section className="flex-1 min-w-0 animate-in fade-in duration-300" aria-label={visibleItem.label}>
-          <Link to="/settings" className="md:hidden inline-flex items-center gap-1 mb-4 -ml-1 text-sm font-medium text-brand-primary" aria-label="Back to Settings">
-            <ChevronLeft size={18} /> Settings
-          </Link>
-          <Screen />
-        </section>
-      )}
+    <div className="h-full flex flex-col bg-brand-bg">
+      <h1 className="sr-only">Settings</h1>
+      <PageTabs
+        ariaLabel="Settings"
+        activeId={group.id}
+        tabs={sections.map(g => ({ id: g.id, label: g.label, icon: g.icon, to: g.items[0].path }))}
+      />
+      <PageRow items={group.items} activeSlug={item.slug} />
+      <section className="flex-1 overflow-y-auto p-4 md:p-8 animate-in fade-in duration-300" aria-label={item.label}>
+        <Screen />
+      </section>
     </div>
   );
 }

@@ -1,6 +1,7 @@
-import { ShieldCheck, MapPin, Tags, LayoutGrid, BellRing, FileText, MessagesSquare, MessageCircle, ScrollText, Phone, Send } from 'lucide-react';
+import { Users, School, MessageSquareText, Plug, History, ShieldCheck, MapPin, Tags, LayoutGrid, BellRing, FileText, MessagesSquare, MessageCircle, ScrollText, Phone, Send } from 'lucide-react';
 
-// The one place that says what Settings contains: groups, items, URLs and who may see them.
+// The one place that says what Settings contains: groups (the top tab row), items (the second
+// row), URLs and who may see them.
 // The layout renders from this; routes and links resolve through it. Pure and UI-free apart from icons.
 
 const BASE = '/settings';
@@ -12,25 +13,25 @@ const masterOrStaffManager = (u) => isMaster(u) || canManageStaff(u);
 
 // `slug` is the URL segment after /settings/. `legacy` lists older segments that still redirect here.
 export const SETTINGS_GROUPS = [
-  { id: 'people', label: 'People & access', items: [
+  { id: 'people', icon: Users, label: 'People & access', items: [
     { slug: 'users-and-roles', legacy: ['users'], label: 'Users & roles', icon: ShieldCheck, visible: masterOrStaffManager },
   ] },
-  { id: 'school', label: 'School', items: [
+  { id: 'school', icon: School, label: 'School', items: [
     { slug: 'attendance-location', legacy: ['attendance'], label: 'Attendance location', icon: MapPin, visible: masterOnly },
     { slug: 'expense-categories', legacy: [], label: 'Expense categories', icon: Tags, visible: masterOnly },
     { slug: 'smart-campus-devices', legacy: ['entities'], label: 'Smart campus devices', icon: LayoutGrid, visible: masterOnly },
   ] },
-  { id: 'messages', label: 'Messages', items: [
+  { id: 'messages', icon: MessageSquareText, label: 'Messages', items: [
     { slug: 'staff-notifications', legacy: [], label: 'Staff notifications', icon: BellRing, visible: masterOnly },
     { slug: 'staff-phone-numbers', legacy: [], label: 'Staff phone numbers', icon: Phone, visible: masterOnly },
     // Templates own their sub-routes (/new, /edit/<id>, /staff/<event>) under this slug.
     { slug: 'templates', legacy: [], label: 'Message templates', icon: FileText, visible: masterOnly },
   ] },
-  { id: 'connections', label: 'Connections', items: [
+  { id: 'connections', icon: Plug, label: 'Connections', items: [
     { slug: 'arattai', legacy: [], label: 'Arattai', icon: MessagesSquare, visible: masterOnly },
     { slug: 'whatsapp', legacy: [], label: 'WhatsApp', icon: MessageCircle, visible: masterOnly },
   ] },
-  { id: 'activity', label: 'Activity', items: [
+  { id: 'activity', icon: History, label: 'Activity', items: [
     { slug: 'audit-log', legacy: ['audit'], label: 'Audit log', icon: ScrollText, visible: masterOnly },
     { slug: 'notification-log', legacy: [], label: 'Notification log', icon: Send, visible: masterOnly },
   ] },
@@ -62,7 +63,12 @@ export function findItem(pathname) {
   return ALL_ITEMS.find(i => i.slug === first) || null;
 }
 
-/** Where desktop lands on /settings. */
+/** The visible group an item belongs to (for the active top tab), or null. */
+export function groupOf(sections, slug) {
+  return sections.find(g => g.items.some(i => i.slug === slug)) || null;
+}
+
+/** Where /settings lands. */
 export function firstItemPath(userData) {
   return visibleSections(userData)[0]?.items[0]?.path ?? null;
 }
