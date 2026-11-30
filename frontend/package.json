@@ -12,7 +12,8 @@
     "ios": "vite build && cap sync ios && cap open ios",
     "ios:sync": "vite build && cap sync ios",
     "ios:assets": "capacitor-assets generate --ios --iconBackgroundColor '#F1615B' --splashBackgroundColor '#F8FAFC' --splashBackgroundColorDark '#0d1117'",
-    "ios:release": "ios/release.sh"
+    "ios:release": "ios/release.sh",
+    "build:release": "vite build && node scripts/release-assets/keep-previous.mjs"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.5.2",
