@@ -2,7 +2,7 @@ import { CenteredSpinner } from './Spinner';
 import React, { useState, useEffect, useMemo } from 'react';
 import { collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { firestore } from '../firebase';
-import { ScrollText, Search, X, User, Clock, Tag, LayoutGrid } from 'lucide-react';
+import { Search, X, User, Clock, Tag, LayoutGrid } from 'lucide-react';
 
 const LOG_LIMIT = 300;
 
@@ -67,7 +67,7 @@ export default function AdminAuditLog() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-brand-card border border-brand-card-border rounded-xl shadow-sm overflow-hidden p-6 flex flex-col md:flex-row gap-4 justify-between items-center">
+      <div className="bg-brand-bg border border-brand-card-border rounded-xl p-4 flex flex-col md:flex-row gap-4 justify-between items-center">
         <div className="relative w-full md:w-auto flex-1 md:max-w-xs">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-text-dim" size={16} />
           <input
@@ -98,11 +98,8 @@ export default function AdminAuditLog() {
         </div>
       </div>
 
-      <div className="bg-brand-card border border-brand-card-border rounded-xl shadow-sm overflow-hidden">
-        <div className="p-4 md:p-6 border-b border-brand-card-border flex justify-between items-center bg-black/5 dark:bg-white/5">
-          <h2 className="text-lg font-bold text-brand-text flex items-center gap-2">
-            <ScrollText size={18} className="text-brand-primary" /> Audit Log
-          </h2>
+      <div className="border border-brand-card-border rounded-xl overflow-hidden">
+        <div className="px-4 md:px-6 py-3 border-b border-brand-card-border flex justify-end items-center bg-black/5 dark:bg-white/5">
           <span className="text-xs font-bold text-brand-text-dim uppercase tracking-wide">
             Showing {filteredLogs.length} of {logs.length} (most recent {LOG_LIMIT})
           </span>

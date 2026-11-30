@@ -10,7 +10,7 @@ const data = path.resolve('scripts/settings-harness/dataStub.js');
 const server = await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'error',
   resolve: { alias: [{ find: /^.*\/context\/AuthContext$/, replacement: stub },
     // Sample data for the pages that read Firestore / call functions (see dataStub.js).
-    { find: /^firebase\/(firestore|functions)$/, replacement: data }, { find: /^.*\/utils\/firestoreRead$/, replacement: data },
+    { find: /^firebase\/(firestore|functions|database)$/, replacement: data }, { find: /^.*\/utils\/firestoreRead$/, replacement: data },
     { find: /^\.\.\/firebase$/, replacement: data }] } });
 await server.listen();
 const base = `http://127.0.0.1:${server.httpServer.address().port}/scripts/settings-harness/index.html`;
@@ -30,6 +30,9 @@ const shots = [
   ['step2-staff-notifications-off-390', 390, 844, '/settings/staff-notifications', ''],
   ['step2-staff-phone-numbers-1440', 1440, 900, '/settings/staff-phone-numbers', ''],
   ['step2-staff-phone-numbers-390', 390, 844, '/settings/staff-phone-numbers', ''],
+  // Every page in its one card, desktop dark.
+  ...['users-and-roles', 'attendance-location', 'expense-categories', 'smart-campus-devices', 'staff-notifications', 'staff-phone-numbers',
+    'templates', 'arattai', 'whatsapp', 'audit-log', 'notification-log'].map(slug => [`page-${slug}-1440-dark`, 1440, 900, `/settings/${slug}`, '&dark=1']),
 ];
 for (const [name, w, h, p, extra] of shots) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });

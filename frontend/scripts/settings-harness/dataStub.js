@@ -73,3 +73,12 @@ export const emailLinkSettings = {};
 export const googleProvider = {};
 export const rtdb = {};
 export const storage = {};
+
+// firebase/database (Smart campus devices): a few sample devices.
+const areas = {
+  hall: { name: 'Main hall', devices: { l1: { name: 'Ceiling lights', domain: 'light' }, f1: { name: 'Fan 1', domain: 'fan' }, ac: { name: 'AC', domain: 'climate', hidden: true } } },
+  office: { name: 'Office', devices: { l2: { name: 'Desk lamp', domain: 'light' }, s1: { name: 'Door sensor', domain: 'binary_sensor' } } },
+};
+export const ref = (_db, path = '') => ({ path });
+export const onValue = (r, cb) => { cb({ val: () => (r.path === 'modules/smart_campus/areas' ? areas : null) }); return () => {}; };
+export const update = async () => {};

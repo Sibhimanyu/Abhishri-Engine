@@ -4,7 +4,7 @@ import { doc, setDoc, deleteField, onSnapshot } from 'firebase/firestore';
 import { getDoc } from '../utils/firestoreRead';
 import { httpsCallable } from 'firebase/functions';
 import { firestore, functions } from '../firebase';
-import { FileText, AlertCircle } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { EVENTS, mergeMessages } from '../../../functions/src/shared/staffMessages.mjs';
 import TemplateList from './TemplateList';
 import TemplateBuilder from './TemplateBuilder';
@@ -191,14 +191,10 @@ export default function AdminTemplates() {
   }
 
   return (
-    <div className="bg-brand-card border border-brand-card-border rounded-xl shadow-sm p-5 sm:p-6 space-y-5">
+    <div className="space-y-5">
       {view === 'list' && (
         <div>
-          <div className="flex items-center gap-2">
-            <FileText size={18} className="text-brand-primary" />
-            <h3 className="font-semibold text-brand-text text-lg">Templates</h3>
-          </div>
-          <p className="text-xs text-brand-text-dim mt-1">The Arattai message templates for the school's business. Arattai reviews every new or changed template (usually within a day) before it can be sent.</p>
+          <p className="text-xs text-brand-text-dim">The Arattai message templates for the school's business. Arattai reviews every new or changed template (usually within a day) before it can be sent.</p>
         </div>
       )}
       {view === 'list' && notifyOff && (

@@ -104,7 +104,7 @@ export default function AdminWhatsAppConfig() {
   const isConnected = !!(config.apiKey && config.wabaId);
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="space-y-6">
       
       {message && (
         <div className="p-4 rounded-md bg-brand-primary/10 text-brand-primary font-medium text-sm border border-brand-primary/20">
@@ -114,7 +114,7 @@ export default function AdminWhatsAppConfig() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Status Card */}
-        <div className="bg-brand-card border border-brand-card-border rounded-xl p-6 shadow-sm flex flex-col justify-between">
+        <div className="border border-brand-card-border rounded-xl p-5 sm:p-6 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-3 mb-4">
               <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold ${isConnected ? 'bg-green-500/10 text-green-500' : 'bg-yellow-500/10 text-yellow-500'}`}>
@@ -150,7 +150,7 @@ export default function AdminWhatsAppConfig() {
         </div>
 
         {/* Wallet Balance Card */}
-        <div className="bg-brand-card border border-brand-card-border rounded-xl p-6 shadow-sm flex flex-col justify-center items-center text-center">
+        <div className="border border-brand-card-border rounded-xl p-5 sm:p-6 flex flex-col justify-center items-center text-center">
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-secondary/10 text-brand-secondary font-bold text-xs mb-4">
             <Wallet size={14} />
             <span>Wallet Balance</span>
@@ -163,7 +163,7 @@ export default function AdminWhatsAppConfig() {
       </div>
 
       {/* Credentials Form */}
-      <div className="bg-brand-card border border-brand-card-border rounded-xl shadow-sm p-8">
+      <div className="border border-brand-card-border rounded-xl p-5 sm:p-6">
         <h3 className="font-semibold text-brand-text text-lg mb-6 border-b border-brand-card-border pb-4">API Credentials</h3>
         
         <form onSubmit={handleSave} className="space-y-6">

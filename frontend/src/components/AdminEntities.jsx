@@ -106,7 +106,7 @@ export default function AdminEntities() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-brand-card border border-brand-card-border rounded-xl shadow-sm overflow-hidden p-6 flex flex-col md:flex-row gap-4 justify-between items-center">
+      <div className="bg-brand-bg border border-brand-card-border rounded-xl p-4 flex flex-col md:flex-row gap-4 justify-between items-center">
         <div className="relative w-full md:w-auto">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-text-dim" size={16} />
           <input 

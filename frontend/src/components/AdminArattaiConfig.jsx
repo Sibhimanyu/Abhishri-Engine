@@ -99,7 +99,7 @@ export default function AdminArattaiConfig() {
   const webhookUrl = config.webhookToken ? `${WEBHOOK_URL}?token=${config.webhookToken}` : null;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="space-y-6">
       {message && (
         <div className={`p-4 rounded-md font-medium text-sm border ${message.ok ? 'bg-brand-primary/10 text-brand-primary border-brand-primary/20' : 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20'}`}>
           {message.text}
@@ -108,7 +108,7 @@ export default function AdminArattaiConfig() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Status */}
-        <div className="bg-brand-card border border-brand-card-border rounded-xl p-6 shadow-sm flex flex-col justify-between">
+        <div className="border border-brand-card-border rounded-xl p-5 sm:p-6 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-3 mb-4">
               {!account ? (
@@ -136,7 +136,7 @@ export default function AdminArattaiConfig() {
         </div>
 
         {/* Templates */}
-        <div className="bg-brand-card border border-brand-card-border rounded-xl p-6 shadow-sm">
+        <div className="border border-brand-card-border rounded-xl p-5 sm:p-6">
           <h3 className="font-bold text-brand-text mb-1">Templates</h3>
           <p className="text-xs text-brand-text-dim mb-4">What Broadcast offers. Sync after switching modes.</p>
           {templates.length === 0 ? (
@@ -155,7 +155,7 @@ export default function AdminArattaiConfig() {
       </div>
 
       {/* Settings */}
-      <div className="bg-brand-card border border-brand-card-border rounded-xl shadow-sm p-8">
+      <div className="border border-brand-card-border rounded-xl p-5 sm:p-6">
         <h3 className="font-semibold text-brand-text text-lg mb-6 border-b border-brand-card-border pb-4">Connection</h3>
         <form onSubmit={handleSave} className="space-y-6">
           <div className="space-y-2">
@@ -228,7 +228,7 @@ export default function AdminArattaiConfig() {
 
       {/* Sandbox tools */}
       {account?.mode === 'sandbox' && (
-        <div className="bg-brand-card border border-amber-500/30 rounded-xl shadow-sm p-8">
+        <div className="border border-amber-500/30 rounded-xl p-5 sm:p-6">
           <h3 className="font-semibold text-brand-text text-lg mb-1 flex items-center gap-2"><FlaskConical size={18} className="text-amber-500" /> Simulate an incoming message</h3>
           <p className="text-xs text-brand-text-dim mb-6">Pretend a parent messaged the school on Arattai, to try Live Chats and the unread badge. In Sandbox, numbers ending in 0000 always fail to send, and numbers ending in an even digit show as read.</p>
           <form onSubmit={handleSimulate} className="grid grid-cols-1 md:grid-cols-3 gap-4">

@@ -3,7 +3,7 @@ import { doc, setDoc, updateDoc, deleteField } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { firestore, functions } from '../firebase';
 import { planPhoneChange, phoneSourceLabel } from '../utils/staffPhones';
-import { Phone, RefreshCw, AlertCircle } from 'lucide-react';
+import { RefreshCw, AlertCircle } from 'lucide-react';
 
 // Settings > Staff phone numbers: the Arattai number of every staff member and app user.
 // The server (functions/src/arattai/notify.js listRecipients) says which number it would use
@@ -81,15 +81,13 @@ export default function AdminStaffPhones() {
   const missing = (rows || []).filter(r => !r.phone).length;
 
   return (
-    <div className="bg-brand-card border border-brand-card-border rounded-xl shadow-sm p-5 sm:p-6 space-y-4">
-      <div className="flex items-center gap-2">
-        <Phone size={18} className="text-brand-primary" />
-        <h3 className="font-semibold text-brand-text text-lg">Staff phone numbers</h3>
-        <button type="button" onClick={load} disabled={loading} className="ml-auto flex items-center gap-1.5 bg-brand-bg border border-brand-card-border hover:bg-black/5 dark:hover:bg-white/5 text-brand-text px-3 py-1.5 rounded-md font-medium text-xs transition-colors disabled:opacity-50">
+    <div className="space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-xs text-brand-text-dim">The Arattai number each person’s messages go to. Changing a number updates their staff record; the staff directory shows the same number.</p>
+        <button type="button" onClick={load} disabled={loading} className="shrink-0 flex items-center gap-1.5 bg-brand-bg border border-brand-card-border hover:bg-black/5 dark:hover:bg-white/5 text-brand-text px-3 py-1.5 rounded-md font-medium text-xs transition-colors disabled:opacity-50">
           <RefreshCw size={12} className={loading ? 'animate-spin' : ''} /> Refresh
         </button>
       </div>
-      <p className="text-xs text-brand-text-dim">The Arattai number each person’s messages go to. Changing a number updates their staff record; the staff directory shows the same number.</p>
       {error && <div className="p-3 rounded-md text-sm font-medium border bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20">Couldn’t load: {error}</div>}
       {rows === null ? <p className="text-sm text-brand-text-dim">Loading…</p> : (
         <>
