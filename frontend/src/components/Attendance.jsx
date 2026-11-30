@@ -10,6 +10,8 @@ import { Calendar, CheckCircle, XCircle, Clock, BarChart2, CheckSquare, Pencil }
 import { tapAction, cleanNote, NEEDS_NOTE, NOTE_MAX } from '../utils/attendanceMark';
 import { studentsInClass, NO_CLASS } from '../utils/reportClasses';
 import { useReportClasses } from '../utils/useReportClasses';
+import { summarize } from '../utils/attendanceHistory';
+import AttendanceHistory from './AttendanceHistory';
 
 // Width of the attendance report window, in calendar days.
 const REPORT_DAYS = 30;
@@ -35,6 +37,7 @@ export default function Attendance() {
   const [loadingReport, setLoadingReport] = useState(false);
   const classes = useReportClasses();
   const [classPicks, setClassPicks] = useState(loadClassPicks);
+  const [historyFor, setHistoryFor] = useState(null); // the person whose attendance history is open
 
   const isAdmin = userData?.isAdmin;
   const attPerms = userData?.permissions?.attendance || {};
@@ -185,20 +188,8 @@ export default function Attendance() {
   // for dates after an exit (e.g. an exit recorded late, backdated) must not drag down,
   // or pad, their percentage.
   const reportRows = useMemo(() => {
-    const dayKeys = Object.keys(reportDays);
     return classEntities
-      .map(e => {
-        const r = { present: 0, absent: 0, late: 0, total: 0 };
-        dayKeys.forEach(dk => {
-          const status = reportDays[dk]?.[e.id]?.status;
-          if (!status || !enrolledOn(e, dk)) return;
-          r.total++;
-          if (status === 'present') r.present++;
-          else if (status === 'absent') r.absent++;
-          else if (status === 'late') r.late++;
-        });
-        return { entity: e, ...r };
-      })
+      .map(e => ({ entity: e, ...summarize(reportDays, e, { staff: activeTab === 'staff' }) }))
       // Leavers stay listed while the window still covers days they were enrolled for,
       // then drop off; everyone on the rolls is always listed, even with nothing marked.
       .filter(row => row.total > 0 || enrolledOn(row.entity, todayKey));
@@ -486,7 +477,7 @@ export default function Attendance() {
                                     {(name || 'U').charAt(0).toUpperCase()}
                                   </div>
                                   <div className="min-w-0">
-                                    <span className="font-bold text-brand-text text-base">{name}</span>
+                                    <button type="button" onClick={() => setHistoryFor(entity)} title="View attendance history" className="font-bold text-brand-text text-base text-left hover:text-brand-primary hover:underline underline-offset-2">{name}</button>
                                     {!editing && renderSavedNote(entity.id)}
                                   </div>
                                 </div>
@@ -522,7 +513,7 @@ export default function Attendance() {
                             {(name || 'U').charAt(0).toUpperCase()}
                           </div>
                           <div className="min-w-0">
-                            <span className="font-bold text-brand-text text-base">{name}</span>
+                            <button type="button" onClick={() => setHistoryFor(entity)} title="View attendance history" className="font-bold text-brand-text text-base text-left hover:text-brand-primary hover:underline underline-offset-2">{name}</button>
                             {!editing && renderSavedNote(entity.id)}
                           </div>
                         </div>
@@ -571,7 +562,7 @@ export default function Attendance() {
                       <tr key={entity.id} className="border-b border-brand-card-border hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
                         <td className="px-6 py-4 font-bold text-brand-text">
                           <span className="flex items-center gap-2">
-                            {name}
+                            <button type="button" onClick={() => setHistoryFor(entity)} title="View attendance history" className="font-bold text-left hover:text-brand-primary hover:underline underline-offset-2">{name}</button>
                             {activeTab !== 'staff' && isDiscontinued(entity) && !enrolledOn(entity, todayKey) && (
                               <span className="text-[10px] uppercase tracking-wide font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded-full">Left</span>
                             )}
@@ -598,6 +589,15 @@ export default function Attendance() {
             </div>
           )}
         </div>
+      )}
+
+      {historyFor && (
+        <AttendanceHistory
+          entity={historyFor}
+          staff={activeTab === 'staff'}
+          modulePath={activeTab === 'staff' ? 'staff_directory' : 'student_directory'}
+          onClose={() => setHistoryFor(null)}
+        />
       )}
     </div>
   );
