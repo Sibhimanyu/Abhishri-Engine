@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { doc, setDoc, deleteField, collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
+import { doc, setDoc, deleteField, collection, query, orderBy, limit, where, onSnapshot } from 'firebase/firestore';
 import { getDoc } from '../utils/firestoreRead';
 import { httpsCallable } from 'firebase/functions';
 import { firestore, functions } from '../firebase';
 import { StatusBadge, templateStatus } from './StaffMessageWording';
 import { EVENTS, mergeMessages, renderMessage } from '../../../functions/src/shared/staffMessages.mjs';
+import { isNotifyOff, heldBack } from '../utils/staffNotifyStatus';
 import { BellRing, Save, Send, Users, CheckCircle, AlertCircle, RefreshCw, SquarePen } from 'lucide-react';
 
 // Settings > Staff Notifications: the approval, access-request and birthday messages staff
@@ -85,7 +86,7 @@ function Chip({ name, result }) {
   ].filter(Boolean).join('\n');
   return (
     <span title={detail || undefined} className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold ${STATUS[status] || STATUS.off}`}>
-      {name}: {status}{result?.mode === 'sandbox' ? ' (sandbox)' : ''}
+      {name}: {status === 'off' ? 'not sent (off)' : status}{result?.mode === 'sandbox' ? ' (sandbox)' : ''}
     </span>
   );
 }
@@ -129,6 +130,9 @@ export default function AdminStaffNotifications() {
   const [check, setCheck] = useState(null);
   const [message, setMessage] = useState(null);
   const [log, setLog] = useState([]);
+  const [heldLog, setHeldLog] = useState([]);
+  const [cfgLoaded, setCfgLoaded] = useState(false);
+  const switchRef = useRef(null);
   const [overrides, setOverrides] = useState(null);
   const [tab, setTab] = useState('messages');
   const [busy, setBusy] = useState(null);
@@ -175,6 +179,7 @@ export default function AdminStaffNotifications() {
 
   useEffect(() => {
     getDoc(doc(firestore, 'configs', 'arattai_notify')).then(snap => {
+      setCfgLoaded(true); // a missing document is a real answer: switched off
       if (!snap.exists()) return;
       const data = { ...snap.data() };
       delete data.template; // the old single template is no longer used
@@ -184,21 +189,26 @@ export default function AdminStaffNotifications() {
     const q = query(collection(firestore, 'notification_log'), orderBy('at', 'desc'), limit(15));
     const offLog = onSnapshot(q, snap => setLog(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
       err => console.warn('Failed to load notification log', err));
+    // Messages held back while off. No orderBy (that needs an index); the oldest is found client side.
+    const offHeld = onSnapshot(query(collection(firestore, 'notification_log'), where('results.arattai.status', '==', 'off'), limit(200)),
+      snap => setHeldLog(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
+      err => console.warn('Failed to load held-back notifications', err));
     const offWording = onSnapshot(doc(firestore, 'configs', 'staff_messages'),
       snap => setOverrides(snap.exists() ? snap.data() : {}),
       err => { console.warn('Failed to load staff message wording', err); setOverrides({}); });
     runCheck(false);
     loadPeople();
-    return () => { offLog(); offWording(); };
+    return () => { offLog(); offHeld(); offWording(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const save = async (e) => {
-    e.preventDefault();
+  const save = async (e, forceOn) => {
+    e?.preventDefault?.();
+    if (saving) return;
     setSaving(true);
     setMessage(null);
     try {
-      const next = { enabled: !!cfg.enabled, appUrl: (cfg.appUrl || '').trim().replace(/\/+$/, ''), groupId: (cfg.groupId || '').trim(), phoneMap: cfg.phoneMap || {} };
+      const next = { enabled: forceOn ? true : !!cfg.enabled, appUrl: (cfg.appUrl || '').trim().replace(/\/+$/, ''), groupId: (cfg.groupId || '').trim(), phoneMap: cfg.phoneMap || {} };
       // Not merged: this also drops the old `template` field.
       await setDoc(doc(firestore, 'configs', 'arattai_notify'), next);
       setCfg(next);
@@ -208,6 +218,13 @@ export default function AdminStaffNotifications() {
     } finally {
       setSaving(false);
     }
+  };
+
+  // The banner's Turn on. Saves through the normal save (a full overwrite of the document),
+  // so it waits until the settings have loaded: saving the defaults would wipe the phone overrides.
+  const turnOn = () => {
+    if (!cfgLoaded) { setTab('recipients'); setTimeout(() => switchRef.current?.focus(), 0); return; }
+    save(null, true);
   };
 
   const refresh = async () => {
@@ -229,6 +246,7 @@ export default function AdminStaffNotifications() {
   const adminList = (people || []).filter(p => p.isAdmin);
   const adminsWithPhone = adminList.filter(p => p.phone).length;
   const withoutPhone = (people || []).filter(p => !p.phone).length;
+  const held = heldBack(heldLog);
   const shown = (people || []).filter(p => !adminsOnly || p.isAdmin);
 
   return (
@@ -237,6 +255,17 @@ export default function AdminStaffNotifications() {
         <BellRing size={18} className="text-brand-primary" />
         <h3 className="font-semibold text-brand-text text-lg">Staff notifications</h3>
       </div>
+
+      {cfgLoaded && isNotifyOff(cfg) && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 p-4 rounded-lg bg-amber-500/10 border border-amber-500/30">
+          <AlertCircle size={20} className="text-amber-600 dark:text-amber-400 shrink-0" />
+          <div className="flex-1 min-w-[220px]">
+            <p className="text-sm font-bold text-amber-700 dark:text-amber-300">Staff notifications are off. Nothing is being sent to staff on Arattai.</p>
+            {held.count > 0 && <p className="text-xs text-amber-700/80 dark:text-amber-300/80 mt-0.5">{held.count}{held.count >= 200 ? '+' : ''} message{held.count === 1 ? '' : 's'} held back{held.since ? ` since ${held.since.toLocaleDateString()}` : ''}.</p>}
+          </div>
+          <button type="button" onClick={turnOn} disabled={saving} className="bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-md font-bold text-sm transition-colors disabled:opacity-50">{saving ? 'Turning on…' : 'Turn on'}</button>
+        </div>
+      )}
 
       {/* Status bar */}
       <div className="flex flex-wrap items-center gap-x-8 gap-y-3 p-3 rounded-lg bg-brand-bg border border-brand-card-border">
@@ -298,7 +327,7 @@ export default function AdminStaffNotifications() {
           {tab === 'recipients' && (
             <form onSubmit={save} className="space-y-5">
               <label className="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" checked={!!cfg.enabled} onChange={e => setCfg({ ...cfg, enabled: e.target.checked })} className="w-4 h-4 accent-brand-primary" />
+                <input ref={switchRef} type="checkbox" checked={!!cfg.enabled} onChange={e => setCfg({ ...cfg, enabled: e.target.checked })} className="w-4 h-4 accent-brand-primary" />
                 <span className="text-sm font-medium text-brand-text">Send staff notifications on Arattai</span>
               </label>
 
@@ -367,7 +396,7 @@ export default function AdminStaffNotifications() {
             ) : (
               <ul className="divide-y divide-brand-card-border border border-brand-card-border rounded-lg">
                 {log.map(n => {
-                  const anyBad = ['failed', 'partial', 'skipped'].includes(n.results?.arattai?.status);
+                  const anyBad = ['failed', 'partial', 'skipped', 'off'].includes(n.results?.arattai?.status);
                   return (
                     <li key={n.id} className="p-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
                       {anyBad ? <AlertCircle size={16} className="text-amber-500 shrink-0" /> : <CheckCircle size={16} className="text-green-500 shrink-0" />}

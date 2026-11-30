@@ -1,13 +1,14 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { doc, setDoc, deleteField, onSnapshot } from 'firebase/firestore';
 import { getDoc } from '../utils/firestoreRead';
 import { httpsCallable } from 'firebase/functions';
 import { firestore, functions } from '../firebase';
-import { FileText } from 'lucide-react';
+import { FileText, AlertCircle } from 'lucide-react';
 import { EVENTS, mergeMessages } from '../../../functions/src/shared/staffMessages.mjs';
 import TemplateList from './TemplateList';
 import TemplateBuilder from './TemplateBuilder';
+import { isNotifyOff } from '../utils/staffNotifyStatus';
 import { templateStatus, formatWhen } from './StaffMessageWording';
 import { statusInfo, formFromRow, duplicateForm, emptyForm, rulesInput } from '../utils/templateUi';
 
@@ -81,6 +82,7 @@ export default function AdminTemplates() {
   const [error, setError] = useState('');
   const [flash, setFlash] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [notifyOff, setNotifyOff] = useState(false);
 
   const rest = location.pathname.split('/').slice(3); // after /settings/templates
   const view = rest[0] || 'list';
@@ -98,6 +100,11 @@ export default function AdminTemplates() {
       setLoading(false);
     }
   }, []);
+
+  // Staff templates only matter while staff notifications are on, so say when they're off.
+  useEffect(() => onSnapshot(doc(firestore, 'configs', 'arattai_notify'),
+    (snap) => setNotifyOff(isNotifyOff(snap.exists() ? snap.data() : undefined)),
+    (err) => console.warn('Failed to load staff notification switch', err)), []);
 
   useEffect(() => { load(); }, [load]); // eslint-disable-line react-hooks/set-state-in-effect
 
@@ -176,6 +183,12 @@ export default function AdminTemplates() {
           </div>
           <p className="text-xs text-brand-text-dim mt-1">The Arattai message templates for the school's business. Arattai reviews every new or changed template (usually within a day) before it can be sent.</p>
         </div>
+      )}
+      {view === 'list' && notifyOff && (
+        <p role="alert" className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-md px-3 py-2">
+          <AlertCircle size={14} className="shrink-0" />
+          <span>Staff notifications are off, so staff templates aren't being sent. <Link to="/settings/staff-notifications" className="font-bold underline">Turn them on in Staff Notifications</Link>.</span>
+        </p>
       )}
       {body}
     </div>
