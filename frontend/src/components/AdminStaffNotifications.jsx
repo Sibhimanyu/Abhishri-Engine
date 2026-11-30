@@ -125,7 +125,7 @@ export default function AdminStaffNotifications() {
 
       <div className="space-y-2">
         <p className="text-[11px] text-brand-text-dim">Click a message to edit its wording. Each message is an Arattai template: Arattai reviews every change (usually within a day), and until it’s approved that message isn’t sent. Phone numbers are on <Link to="/settings/staff-phone-numbers" className="underline">Staff phone numbers</Link>.</p>
-        <StaffNotifyTable matrix={matrix} loading={overrides === null} />
+        <StaffNotifyTable matrix={matrix} loading={overrides === null} off={off} />
       </div>
 
       <div className="space-y-1.5">

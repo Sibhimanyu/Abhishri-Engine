@@ -7,7 +7,7 @@ import { StatusBadge } from './StaffMessageWording';
 
 const COLS = 'md:grid-cols-[minmax(0,1.5fr)_minmax(0,1.4fr)_minmax(0,2fr)_minmax(0,1.3fr)]';
 
-function Audience({ audience, fyi, gated }) {
+function Audience({ audience, fyi, gated, off }) {
   return (
     <div className="min-w-0 space-y-1">
       {audience.kind === 'group' && (
@@ -33,12 +33,12 @@ function Audience({ audience, fyi, gated }) {
       )}
       {(audience.kind === 'requester' || audience.kind === 'signer') && <p className="text-sm font-medium text-brand-text">{audience.text}</p>}
       {audience.kind === 'group' && fyi && <p className="text-xs text-brand-text-dim">FYI</p>}
-      {!gated && <p className="text-[11px] text-brand-text-dim">Sent even when notifications are off.</p>}
+      {!gated && off && <p className="text-[11px] text-brand-text-dim">Sent even when notifications are off.</p>}
     </div>
   );
 }
 
-export default function StaffNotifyTable({ matrix, loading }) {
+export default function StaffNotifyTable({ matrix, loading, off }) {
   if (loading) return <p className="text-sm text-brand-text-dim">Loading…</p>;
   return (
     <div className="border border-brand-card-border rounded-lg overflow-hidden">
@@ -54,7 +54,7 @@ export default function StaffNotifyTable({ matrix, loading }) {
                 <Link to={`/settings/templates/staff/${r.event}`} className="group inline-flex items-center gap-1 text-sm text-brand-primary font-medium hover:underline min-w-0" title="Open the wording and Arattai template">
                   <span className="truncate">{r.label}</span><ChevronRight size={14} className="shrink-0 opacity-60 group-hover:translate-x-0.5 transition-transform" />
                 </Link>
-                <Audience audience={r.audience} fyi={r.fyi} gated={r.gated} />
+                <Audience audience={r.audience} fyi={r.fyi} gated={r.gated} off={off} />
                 <div><StatusBadge status={r.status} /></div>
               </div>
             ))}
