@@ -174,6 +174,17 @@ export const EVENTS = {
       link: `${DEFAULT_APP_URL}/students`,
     },
   },
+  signInCode: {
+    label: 'Teacher sign-in code',
+    description: 'The one-time code a teacher gets on Arattai when signing in to the web app. Sent even when staff notifications are switched off.',
+    audience: 'The teacher signing in',
+    // Arattai's "authentication" category: for one-time codes.
+    category: 'authentication',
+    placeholders: {
+      code: 'The 6-digit code',
+    },
+    sample: { code: '482915' },
+  },
 };
 
 // Defaults are plain text for Arattai (no markdown): a title of 60 characters or fewer that
@@ -206,6 +217,11 @@ export const DEFAULT_MESSAGES = {
   birthdays: {
     title: '🎂 Tamil birthdays today',
     body: 'Today\'s Tamil birthdays: {names}.\nSee the list: {link}',
+  },
+  // No title and fixed text on both sides of the code: Arattai refuses a variable at either end.
+  signInCode: {
+    title: '',
+    body: 'Your Abhishri Academy sign-in code is {code}. It expires in 10 minutes. Don\'t share it with anyone.',
   },
 };
 
@@ -416,7 +432,7 @@ export function buildTemplatePayload(eventKey, wording) {
   const message = { body: toDouble(fixedLink(String(wording.body).trim())) };
   if (title) message.title = toDouble(fixedLink(title));
   return {
-    type: 'transaction',
+    type: ev.category || 'transaction',
     language: 'en',
     name: templateName(eventKey),
     description: templateDescription(eventKey),
@@ -471,7 +487,8 @@ const TEST_VALUES = {
  * approved event in EVENTS order.
  */
 export function testSendPlan(staffTemplates, appUrl = DEFAULT_APP_URL) {
-  const approved = (key) => staffTemplates?.[key]?.status === APPROVED && staffTemplates[key].templateId;
+  // Never the sign-in code (authentication category): a test must not look like a login code.
+  const approved = (key) => EVENTS[key]?.category !== 'authentication' && staffTemplates?.[key]?.status === APPROVED && staffTemplates[key].templateId;
   const event = approved('approvalRequested') ? 'approvalRequested' : Object.keys(EVENTS).find(approved);
   if (!event) return { error: NO_TEMPLATE_FOR_TEST };
   const link = trimUrl(appUrl) || DEFAULT_APP_URL;

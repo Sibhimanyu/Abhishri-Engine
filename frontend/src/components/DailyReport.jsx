@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, forwardRef } from 'react';
+import { identityOf } from '../utils/identity';
 import { collection, query, orderBy, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { firestore } from '../firebase';
 import { useAuth } from '../context/AuthContext';
@@ -201,7 +202,7 @@ const reportLabel = (r) => (r.className ? `${prettyDate(r.date)} · ${r.classNam
 
 export default function DailyReport() {
   const { currentUser, userData } = useAuth();
-  const email = currentUser?.email;
+  const email = identityOf(currentUser, userData).id; // email, or the uid of an Arattai teacher
   const isAdmin = isAdminUser(userData);
 
   const [date, setDate] = useState(todayIST());

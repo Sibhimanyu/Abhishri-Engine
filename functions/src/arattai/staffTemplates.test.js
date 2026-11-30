@@ -10,7 +10,7 @@ test("every default becomes a valid template payload", async () => {
   const m = await load();
   for (const key of Object.keys(m.EVENTS)) {
     const p = m.buildTemplatePayload(key, m.DEFAULT_MESSAGES[key]);
-    assert.strictEqual(p.type, "transaction");
+    assert.strictEqual(p.type, key === "signInCode" ? "authentication" : "transaction");
     assert.strictEqual(p.language, "en");
     assert.ok(p.name.length >= 10 && p.name.length <= 120, `${key} name`);
     assert.strictEqual(p.name, `abhishri_staff_${key.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase()}`);
@@ -82,4 +82,14 @@ test("template responses are read from data or the top level", () => {
   // The real shape: the status sits on the translation's draft.
   assert.deepStrictEqual(parseTemplate({ data: { id: "9", status: "enabled", translations: [{ language: "en", draft: { status: "approved" }, published: {} }] } }), { id: "9", status: "approved", reason: null, enabled: true });
   assert.strictEqual(parseTemplate({ data: { id: "9", translations: [{ language: "en", draft: { status: "rejected", rejection_reason: "Starts with a variable" } }] } }).reason, "Starts with a variable");
+});
+
+test("the sign-in code template is authentication, with fixed text around the one code variable", async () => {
+  const m = await load();
+  const p = m.buildTemplatePayload("signInCode", m.DEFAULT_MESSAGES.signInCode);
+  assert.strictEqual(p.type, "authentication");
+  assert.strictEqual(p.message.body, "Your Abhishri Academy sign-in code is {{code}}. It expires in 10 minutes. Don't share it with anyone.");
+  assert.deepStrictEqual(p.place_holders.map((x) => x.name), ["code"]);
+  assert.strictEqual(p.message.title, undefined);
+  assert.deepStrictEqual(m.templateProblems("signInCode", { title: "", body: "{code} is your code" }).length, 1);
 });

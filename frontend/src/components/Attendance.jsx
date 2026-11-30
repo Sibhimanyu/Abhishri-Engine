@@ -1,4 +1,5 @@
 import { localKey, parseISODate, isDiscontinued, isEnrolledOn } from '../utils/reportUtils';
+import { identityOf } from '../utils/identity';
 import { Spinner } from './Spinner';
 import React, { useState, useEffect, useMemo } from 'react';
 import { collection } from 'firebase/firestore';
@@ -223,7 +224,8 @@ export default function Attendance() {
       status,
       ...(note ? { note } : {}),
       timestamp: serverTimestamp(),
-      performedBy: currentUser?.email || null
+      performedBy: identityOf(currentUser, userData).id || null,
+      performedByName: identityOf(currentUser, userData).name || null
     }).then(() => true, (err) => { saveFailed(err); return false; });
   };
 

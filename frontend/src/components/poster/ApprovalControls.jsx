@@ -1,4 +1,9 @@
 // Toolbar buttons, status line and pending list for admin approval (see approval.js).
+import { useState, useEffect } from 'react';
+import { doc } from 'firebase/firestore';
+import { getDoc } from '../../utils/firestoreRead';
+import { firestore } from '../../firebase';
+import { isUidIdentity, whoLabel } from '../../utils/identity';
 import { DRAFT, PENDING, APPROVED, RETURNED, statusOf } from './approval';
 import { Download, Loader2, Send, Check, Undo2, Clock } from 'lucide-react';
 
@@ -67,7 +72,30 @@ export function ApprovalActions({ isAdmin, status, dirty, busy, exporting, onExp
   );
 }
 
-const who = (email) => (email && email !== 'unknown' ? email : 'someone');
+// A requester or reviewer is an email, or the uid of a teacher who signed in with an Arattai
+// code (no email): the uid is shown as that teacher's name, read from allowed_users/{uid}.
+const nameCache = new Map();
+function useNameOf(id) {
+  const [name, setName] = useState(() => nameCache.get(id) || null);
+  useEffect(() => {
+    if (!isUidIdentity(id) || nameCache.has(id)) return undefined;
+    let live = true;
+    getDoc(doc(firestore, 'allowed_users', id))
+      .then((snap) => {
+        const n = snap.exists() ? (snap.data().name || snap.data().displayName || null) : null;
+        nameCache.set(id, n);
+        if (live) setName(n);
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [id]);
+  return name;
+}
+
+function Who({ id }) {
+  return whoLabel(id, useNameOf(id));
+}
+const who = (id) => <Who id={id} />;
 
 /** One line under the toolbar saying where the open document stands. */
 export function ApprovalStatus({ isAdmin, saved, dirty, what }) {

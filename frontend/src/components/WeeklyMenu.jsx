@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, forwardRef } from 'react';
+import { identityOf } from '../utils/identity';
 import { collection, query, orderBy, onSnapshot, doc, setDoc, deleteDoc, addDoc, serverTimestamp } from 'firebase/firestore';
 import { firestore } from '../firebase';
 import { useAuth } from '../context/AuthContext';
@@ -143,7 +144,7 @@ const menuSignature = (m) => JSON.stringify({ startDate: m.startDate, endDate: m
 
 export default function WeeklyMenu() {
   const { currentUser, userData } = useAuth();
-  const email = currentUser?.email;
+  const email = identityOf(currentUser, userData).id; // email, or the uid of an Arattai teacher
   const isAdmin = isAdminUser(userData);
 
   const [savedMenus, setSavedMenus] = useState([]);

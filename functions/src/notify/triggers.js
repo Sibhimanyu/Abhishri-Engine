@@ -22,14 +22,20 @@ const { composeStaffMessage } = require("./wording");
 
 const messages = () => import("../shared/staffMessages.mjs");
 
-/** A person's name as the app knows it (allowed_users/{email}.displayName), else their email. */
+/**
+ * A person's name as the app knows it (allowed_users/{email}.displayName), else their email.
+ * An id without "@" is an Arattai teacher's uid: their name is on allowed_users/{uid}.
+ */
 async function displayNameOf(email) {
   if (!email) return "Someone";
+  const isUid = !String(email).includes("@");
   try {
-    const snap = await admin.firestore().collection("allowed_users").doc(String(email).toLowerCase()).get();
-    return (snap.exists && snap.data().displayName) || email;
+    const snap = await admin.firestore().collection("allowed_users").doc(isUid ? String(email) : String(email).toLowerCase()).get();
+    const data = snap.exists ? snap.data() : {};
+    const name = data.displayName || data.name;
+    return name || (isUid ? "A teacher" : email);
   } catch {
-    return email;
+    return isUid ? "A teacher" : email;
   }
 }
 
@@ -74,6 +80,7 @@ function approvalTrigger(collection) {
   });
 }
 
+exports.displayNameOf = displayNameOf;
 exports.notifyOnMenuApproval = approvalTrigger("weekly_menus");
 exports.notifyOnReportApproval = approvalTrigger("daily_reports");
 
