@@ -83,6 +83,7 @@ export default function AdminTemplates() {
   const [flash, setFlash] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [notifyOff, setNotifyOff] = useState(false);
+  const [checking, setChecking] = useState(false);
 
   const rest = location.pathname.split('/').slice(3); // after /settings/templates
   const view = rest[0] || 'list';
@@ -100,6 +101,21 @@ export default function AdminTemplates() {
       setLoading(false);
     }
   }, []);
+
+  // Asks Arattai where each staff template stands, then reloads the list.
+  const refreshStatuses = async () => {
+    setChecking(true);
+    setFlash(null);
+    try {
+      const res = await callable('refreshStaffTemplates')();
+      setFlash({ ok: true, text: res.data.mode === 'sandbox' ? 'Sandbox: templates are approved as soon as they are submitted.' : `Checked ${res.data.checked} template${res.data.checked === 1 ? '' : 's'} with Arattai.` });
+      await load();
+    } catch (err) {
+      setFlash({ ok: false, text: `Couldn't refresh statuses: ${err.message}` });
+    } finally {
+      setChecking(false);
+    }
+  };
 
   // Staff templates only matter while staff notifications are on, so say when they're off.
   useEffect(() => onSnapshot(doc(firestore, 'configs', 'arattai_notify'),
@@ -165,8 +181,8 @@ export default function AdminTemplates() {
     }
   } else {
     body = (
-      <TemplateList data={data} loading={loading} error={error} flash={flash} busyId={busyId}
-        onNew={() => go(`${BASE}/new`)} onRefresh={load}
+      <TemplateList data={data} loading={loading} error={error} flash={flash} busyId={busyId} checking={checking}
+        onNew={() => go(`${BASE}/new`)} onRefresh={load} onRefreshStatuses={refreshStatuses}
         onEdit={(t) => go(t.staffEvent ? `${BASE}/staff/${t.staffEvent}` : `${BASE}/edit/${encodeURIComponent(t.id)}`)}
         onDuplicate={(t) => go(`${BASE}/new?copy=${encodeURIComponent(t.id)}`)}
         onDelete={remove} />

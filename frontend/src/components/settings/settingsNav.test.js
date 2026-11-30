@@ -12,9 +12,9 @@ describe('visibleSections', () => {
     expect(labels(visibleSections(admin))).toEqual([
       ['People & access', ['Users & roles']],
       ['School', ['Attendance location', 'Expense categories', 'Smart campus devices']],
-      ['Messages', ['Staff notifications', 'Message templates']],
+      ['Messages', ['Staff notifications', 'Staff phone numbers', 'Message templates']],
       ['Connections', ['Arattai', 'WhatsApp']],
-      ['Activity', ['Audit log']],
+      ['Activity', ['Audit log', 'Notification log']],
     ]);
   });
   it('shows only Users & roles to someone who can manage staff, and drops empty groups', () => {
@@ -35,7 +35,7 @@ describe('resolveSettingsPath', () => {
     expect(resolveSettingsPath('/settings/audit')).toBe('/settings/audit-log');
   });
   it('leaves already-current paths alone, including template deep links', () => {
-    for (const p of ['/settings/arattai', '/settings/whatsapp', '/settings/staff-notifications', '/settings/expense-categories',
+    for (const p of ['/settings/arattai', '/settings/whatsapp', '/settings/staff-notifications', '/settings/staff-phone-numbers', '/settings/notification-log', '/settings/expense-categories',
       '/settings/templates', '/settings/templates/new', '/settings/templates/edit/abc', '/settings/templates/staff/fee_due']) {
       expect(resolveSettingsPath(p)).toBe(p);
     }

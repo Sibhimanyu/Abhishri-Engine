@@ -22,7 +22,7 @@ function Chips({ label, value, onChange, options }) {
   );
 }
 
-export default function TemplateList({ data, loading, error, flash, busyId, onNew, onRefresh, onEdit, onDuplicate, onDelete }) {
+export default function TemplateList({ data, loading, error, flash, busyId, checking, onNew, onRefresh, onRefreshStatuses, onEdit, onDuplicate, onDelete }) {
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
   const [status, setStatus] = useState('');
@@ -37,6 +37,7 @@ export default function TemplateList({ data, loading, error, flash, busyId, onNe
           <input type="search" aria-label="Search templates" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or wording" className={inputClass} />
         </div>
         <button type="button" onClick={onRefresh} disabled={loading} className={ghostBtn}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh</button>
+        <button type="button" onClick={onRefreshStatuses} disabled={checking} title="Ask Arattai where each staff template stands" className={ghostBtn}><RefreshCw size={14} className={checking ? 'animate-spin' : ''} /> Refresh statuses</button>
         <button type="button" onClick={onNew} className="flex items-center gap-2 bg-brand-primary hover:bg-brand-primary-hover text-white px-4 py-2 rounded-md font-bold text-sm transition-colors"><Plus size={14} /> New template</button>
       </div>
 
