@@ -2,9 +2,10 @@ import React, { useState, useMemo, useCallback } from 'react';
 import { ArrowDownRight, ArrowUpRight, Scale, Percent, Info } from 'lucide-react';
 import {
   resolveRange, previousRange, effectiveGranularity, buildBuckets, bucketOf, summarize,
-  downloadCSV, GRANULARITY_ADVERB, INR, fmtPct, pct, slugDate, PAYMENT_METHODS, EXPENSE_CATEGORIES, WINGS,
+  downloadCSV, GRANULARITY_ADVERB, INR, fmtPct, pct, slugDate, PAYMENT_METHODS, WINGS,
   isLiveReceipt
 } from '../utils/reportUtils';
+import { useExpenseCategories } from '../utils/useExpenseCategories';
 import ReportToolbar from './ReportToolbar';
 import {
   SectionCard, StatCard, Delta, DualTrendChart, MultiSelect, Toggle, Field, TextInput, EmptyState
@@ -60,13 +61,14 @@ export default function ReportCashFlow({ data }) {
   const prev = useMemo(() => previousRange(range, f.preset), [range, f.preset]);
   const grain = effectiveGranularity(f.granularity, range.start, range.end);
 
+  const usedCategories = useMemo(() => data.expenses.map(r => r.category).filter(Boolean), [data.expenses]);
+  const { all: knownCategories } = useExpenseCategories(usedCategories);
+
   const facets = useMemo(() => {
     const methods = new Set(PAYMENT_METHODS);
-    const categories = new Set(EXPENSE_CATEGORIES);
     data.income.forEach(r => r.method && methods.add(r.method));
-    data.expenses.forEach(r => r.category && categories.add(r.category));
-    return { methods: Array.from(methods).sort(), categories: Array.from(categories).sort() };
-  }, [data.income, data.expenses]);
+    return { methods: Array.from(methods).sort(), categories: [...knownCategories].sort() };
+  }, [data.income, knownCategories]);
 
   const q = f.search.trim().toLowerCase();
 

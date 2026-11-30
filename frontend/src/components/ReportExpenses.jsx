@@ -2,8 +2,9 @@ import React, { useState, useMemo, useCallback } from 'react';
 import { IndianRupee, Receipt, TrendingDown, Wallet, FileWarning, ExternalLink, Filter, Info } from 'lucide-react';
 import {
   resolveRange, previousRange, effectiveGranularity, timeSeries, groupBy, summarize,
-  downloadCSV, GRANULARITY_ADVERB, INR, fmtDate, slugDate, colorAt, EXPENSE_CATEGORIES
+  downloadCSV, GRANULARITY_ADVERB, INR, fmtDate, slugDate, colorAt
 } from '../utils/reportUtils';
+import { useExpenseCategories } from '../utils/useExpenseCategories';
 import ReportToolbar from './ReportToolbar';
 import {
   SectionCard, StatCard, Delta, TrendChart, BreakdownTable, DataTable, DonutChart,
@@ -65,12 +66,14 @@ export default function ReportExpenses({ data }) {
   const prev = useMemo(() => previousRange(range, f.preset), [range, f.preset]);
   const grain = effectiveGranularity(f.granularity, range.start, range.end);
 
+  const usedCategories = useMemo(() => data.expenses.map(r => r.category).filter(Boolean), [data.expenses]);
+  const { all: knownCategories } = useExpenseCategories(usedCategories);
+
   const facets = useMemo(() => {
-    const categories = new Set(EXPENSE_CATEGORIES);
+    const categories = new Set(knownCategories);
     const recorders = new Set();
     const staffSeen = new Map();
     data.expenses.forEach(r => {
-      if (r.category) categories.add(r.category);
       if (r.recordedBy) recorders.add(r.recordedBy);
       const key = r.staffId || r.staffEmail;
       if (key && !staffSeen.has(key)) staffSeen.set(key, r.staffName);
@@ -81,7 +84,7 @@ export default function ReportExpenses({ data }) {
       recorders: Array.from(recorders).sort(),
       staff: Array.from(staffSeen.entries()).map(([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label))
     };
-  }, [data.expenses, data.staff]);
+  }, [data.expenses, data.staff, knownCategories]);
 
   const matches = useMemo(() => {
     const min = f.minAmount === '' ? null : Number(f.minAmount);

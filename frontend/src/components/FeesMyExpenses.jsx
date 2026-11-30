@@ -1,7 +1,7 @@
 import { localKey, parseISODate, toDate } from '../utils/reportUtils';
 import { CenteredSpinner } from './Spinner';
 import React, { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, Link } from 'react-router-dom';
 import { collection, query, where, onSnapshot, doc, addDoc, updateDoc, deleteDoc, serverTimestamp, getDoc } from 'firebase/firestore';
 import { getDocs } from '../utils/firestoreRead';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -9,6 +9,8 @@ import { firestore, storage } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { Plus, X, Upload, Wallet, Receipt, ExternalLink, Building2, Trash2, Pencil } from 'lucide-react';
 import { logAudit } from '../utils/auditLog';
+import { useExpenseCategories } from '../utils/useExpenseCategories';
+import { withCurrent } from '../utils/expenseCategories';
 import imageCompression from 'browser-image-compression';
 
 // Credit/debit and display date for one expense row, shared by the table (wide
@@ -20,7 +22,8 @@ function describeExpense(t) {
 }
 
 export default function FeesMyExpenses() {
-  const { currentUser } = useAuth();
+  const { currentUser, userData } = useAuth();
+  const { pickable: categoryChoices } = useExpenseCategories();
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [accessError, setAccessError] = useState(null);
@@ -44,7 +47,7 @@ export default function FeesMyExpenses() {
   const [expenseData, setExpenseData] = useState({ 
     source: 'office', // 'office' or 'staff_wallet'
     amount: '', 
-    category: 'Office Supplies', 
+    category: '', // blank = the first category on the list
     details: '', 
     date: localKey(new Date()), 
     file: null 
@@ -200,8 +203,10 @@ export default function FeesMyExpenses() {
     };
   }, [email]);
 
+  const chosenCategory = chosenCategory || categoryChoices[0] || '';
+
   const resetExpenseForm = (dateStr) => {
-    setExpenseData({ source: 'office', amount: '', category: 'Office Supplies', details: '', date: dateStr, file: null });
+    setExpenseData({ source: 'office', amount: '', category: '', details: '', date: dateStr, file: null });
     setEditingExpense(null);
   };
 
@@ -219,7 +224,7 @@ export default function FeesMyExpenses() {
     setExpenseData({
       source: expense.source || 'office',
       amount: String(expense.amount ?? ''),
-      category: expense.category || 'Office Supplies',
+      category: expense.category || '',
       details: expense.details || '',
       date: dateStr,
       file: null // keep the existing attachment unless the user picks a new one
@@ -265,7 +270,7 @@ export default function FeesMyExpenses() {
         const newAmount = parseFloat(expenseData.amount);
         const update = {
           amount: newAmount,
-          category: expenseData.category,
+          category: chosenCategory,
           details: expenseData.details,
           attachmentUrl
         };
@@ -292,11 +297,11 @@ export default function FeesMyExpenses() {
           action: 'EXPENSE_EDITED',
           module: 'fees_accounting',
           targetId: editingExpense.id,
-          targetName: expenseData.details || expenseData.category,
+          targetName: expenseData.details || chosenCategory,
           performedBy: email,
           details: {
             amount: { from: editingExpense.amount ?? null, to: newAmount },
-            category: { from: editingExpense.category ?? null, to: expenseData.category },
+            category: { from: editingExpense.category ?? null, to: chosenCategory },
             details: { from: editingExpense.details ?? null, to: expenseData.details }
           }
         });
@@ -305,7 +310,7 @@ export default function FeesMyExpenses() {
           source: expenseData.source,
           type: expenseData.source === 'office' ? 'spend' : 'expense',
           amount: parseFloat(expenseData.amount),
-          category: expenseData.category,
+          category: chosenCategory,
           details: expenseData.details,
           attachmentUrl: attachmentUrl,
           createdBy: email,
@@ -324,9 +329,9 @@ export default function FeesMyExpenses() {
           action: 'EXPENSE_LOGGED',
           module: 'fees_accounting',
           targetId: newExpenseRef.id,
-          targetName: expenseData.details || expenseData.category,
+          targetName: expenseData.details || chosenCategory,
           performedBy: email,
-          details: { source: expenseData.source, amount: payload.amount, category: expenseData.category }
+          details: { source: expenseData.source, amount: payload.amount, category: chosenCategory }
         });
       }
 
@@ -623,19 +628,18 @@ export default function FeesMyExpenses() {
                 </div>
                 
                 <div>
-                  <label className="block text-sm font-bold text-brand-text mb-1.5">Category *</label>
+                  <div className="flex items-baseline justify-between">
+                    <label className="block text-sm font-bold text-brand-text mb-1.5">Category *</label>
+                    {userData?.isAdmin && (
+                      <Link to="/settings/expense-categories" className="text-xs font-bold text-brand-primary hover:underline">Manage categories</Link>
+                    )}
+                  </div>
                   <select
                     required
                     className="w-full bg-black/5 dark:bg-white/5 border border-brand-card-border rounded-lg px-4 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
-                    value={expenseData.category} onChange={(e) => setExpenseData({...expenseData, category: e.target.value})}
+                    value={chosenCategory} onChange={(e) => setExpenseData({...expenseData, category: e.target.value})}
                   >
-                    <option value="Office Supplies">Office Supplies</option>
-                    <option value="Maintenance">Maintenance & Repairs</option>
-                    <option value="Utility Bills">Utility Bills</option>
-                    <option value="Transport">Transport & Travel</option>
-                    <option value="Meals/Entertainment">Meals/Entertainment</option>
-                    <option value="Refreshments">Refreshments</option>
-                    <option value="Miscellaneous">Miscellaneous</option>
+                    {withCurrent(categoryChoices, editingExpense?.category).map(n => <option key={n} value={n}>{n}</option>)}
                   </select>
                 </div>
                 

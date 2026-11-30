@@ -15,11 +15,6 @@ import { saveFile } from './native';
 // filter facets because those are unioned with live data values.
 export const PAYMENT_METHODS = ['Cash', 'GPay/UPI', 'Bank Transfer', 'Cheque', 'Card'];
 
-export const EXPENSE_CATEGORIES = [
-  'Office Supplies', 'Maintenance', 'Utility Bills', 'Transport',
-  'Meals/Entertainment', 'Refreshments', 'Miscellaneous'
-];
-
 /** Categorical series colours, legible on both the light (#F8FAFC) and dark (#0d1117) canvas. */
 export const SERIES_COLORS = [
   '#F1615B', '#66C8C8', '#6366F1', '#F59E0B', '#10B981',
