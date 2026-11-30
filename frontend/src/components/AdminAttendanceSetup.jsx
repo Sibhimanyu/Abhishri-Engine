@@ -4,7 +4,7 @@ import { doc } from 'firebase/firestore';
 import { getDoc } from '../utils/firestoreRead';
 import { httpsCallable } from 'firebase/functions';
 import { firestore, functions } from '../firebase';
-import { MapPin, Crosshair, Save } from 'lucide-react';
+import { Crosshair, Save } from 'lucide-react';
 
 export default function AdminAttendanceSetup() {
   const [config, setConfig] = useState({
@@ -92,12 +92,8 @@ export default function AdminAttendanceSetup() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      <div className="bg-brand-card border border-brand-card-border rounded-xl shadow-sm overflow-hidden p-8">
-        <h3 className="font-semibold text-brand-text flex items-center gap-2 text-xl mb-2">
-          <MapPin size={24} className="text-brand-primary" />
-          School Attendance Setup
-        </h3>
+    <div className="space-y-6">
+      <div>
         <p className="text-brand-text-dim mb-8">
           Teachers can check in only when they are within the configured school location radius.
         </p>

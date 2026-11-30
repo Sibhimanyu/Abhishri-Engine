@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { firestore } from '../firebase';
-import { Send, CheckCircle, AlertCircle } from 'lucide-react';
+import { CheckCircle, AlertCircle } from 'lucide-react';
 
 // Settings > Notification log: the last staff notifications and what happened to each
 // (written by functions/src/notify/dispatch.js to notification_log).
@@ -39,11 +39,7 @@ export default function AdminNotificationLog() {
   }, []);
 
   return (
-    <div className="bg-brand-card border border-brand-card-border rounded-xl shadow-sm p-5 sm:p-6 space-y-5">
-      <div className="flex items-center gap-2">
-        <Send size={18} className="text-brand-primary" />
-        <h3 className="font-semibold text-brand-text text-lg">Notification log</h3>
-      </div>
+    <div className="space-y-5">
       {log.length === 0 ? (
         <p className="text-xs text-brand-text-dim">None yet. Notifications appear here once one is sent.</p>
       ) : (

@@ -30,13 +30,21 @@ const SCREENS = {
   'notification-log': AdminNotificationLog,
 };
 
-// Second tab row: the pages inside the selected group. Hidden when the group has one page.
-function PageRow({ items, activeSlug }) {
+// The page card's header: the selected group's pages as pills, so switching between sibling pages
+// happens inside the card. A one-page group shows that page's title instead.
+function PageCardHeader({ items, activeSlug }) {
   const row = useActiveInView(activeSlug);
-  if (items.length < 2) return null;
+  if (items.length < 2) {
+    const Icon = items[0].icon;
+    return (
+      <h2 className="flex items-center gap-2 text-lg font-semibold text-brand-text">
+        <Icon size={18} className="text-brand-primary shrink-0" /> {items[0].label}
+      </h2>
+    );
+  }
   return (
-    <nav aria-label="Settings pages" className="shrink-0 border-b border-brand-card-border bg-brand-bg print:hidden">
-      <div ref={row} className="flex scroll-tabs edge-fade gap-1.5 px-2 sm:px-4 md:px-8 py-2">
+    <nav aria-label="Settings pages" className="print:hidden">
+      <div ref={row} className="flex scroll-tabs edge-fade gap-1.5 -mx-1 px-1">
         {items.map(item => {
           const active = item.slug === activeSlug;
           const Icon = item.icon;
@@ -97,9 +105,16 @@ export default function SettingsAdmin() {
         activeId={group.id}
         tabs={sections.map(g => ({ id: g.id, label: g.label, icon: g.icon, to: g.items[0].path }))}
       />
-      <PageRow items={group.items} activeSlug={item.slug} />
-      <section className="flex-1 overflow-y-auto p-4 md:p-8 animate-in fade-in duration-300" aria-label={item.label}>
-        <Screen />
+      <section className="flex-1 overflow-y-auto p-4 md:p-8" aria-label={item.label}>
+        {/* One card per page; each screen fills its body (screens don't draw their own outer card or title). */}
+        <div className="bg-brand-card border border-brand-card-border rounded-2xl shadow-sm">
+          <div className="px-4 sm:px-6 py-3 border-b border-brand-card-border">
+            <PageCardHeader items={group.items} activeSlug={item.slug} />
+          </div>
+          <div key={item.slug} className="p-4 sm:p-6 animate-in fade-in duration-300">
+            <Screen />
+          </div>
+        </div>
       </section>
     </div>
   );

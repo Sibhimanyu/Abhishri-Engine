@@ -8,7 +8,7 @@ import StaffNotifyTable from './StaffNotifyTable';
 import { EVENTS, testSendPlan } from '../../../functions/src/shared/staffMessages.mjs';
 import { isNotifyOff, heldBack } from '../utils/staffNotifyStatus';
 import { staffNotifyMatrix } from '../utils/staffNotifyMatrix';
-import { BellRing, Send, AlertCircle, ChevronDown } from 'lucide-react';
+import { Send, AlertCircle, ChevronDown } from 'lucide-react';
 
 // Settings > Staff notifications: one on/off switch, then who gets which message.
 // Settings live in configs/arattai_notify (read by functions/src/arattai/notify.js); each
@@ -98,12 +98,7 @@ export default function AdminStaffNotifications() {
   const matrix = staffNotifyMatrix({ people, groupId: cfg.groupId, overrides });
 
   return (
-    <div className="bg-brand-card border border-brand-card-border rounded-xl shadow-sm p-5 sm:p-6 space-y-5">
-      <div className="flex items-center gap-2">
-        <BellRing size={18} className="text-brand-primary" />
-        <h3 className="font-semibold text-brand-text text-lg">Staff notifications</h3>
-      </div>
-
+    <div className="space-y-5">
       <div className={`flex flex-wrap items-center gap-3 p-4 rounded-lg border ${cfgLoaded && off ? 'bg-amber-500/10 border-amber-500/30' : 'bg-brand-bg border-brand-card-border'}`}>
         <div className="flex-1 min-w-[220px]" role={cfgLoaded && off ? 'alert' : undefined}>
           <p className="text-sm font-bold text-brand-text">Send staff notifications on Arattai</p>

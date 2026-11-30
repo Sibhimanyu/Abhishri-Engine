@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Tags, Plus, Eye, EyeOff } from 'lucide-react';
+import { Plus, Eye, EyeOff } from 'lucide-react';
 import { useExpenseCategories, saveExpenseCategories } from '../utils/useExpenseCategories';
 import { addCategory, setCategoryHidden, MAX_CATEGORY_LENGTH } from '../utils/expenseCategories';
 import { useAuth } from '../context/AuthContext';
@@ -39,15 +39,9 @@ export default function AdminExpenseCategories() {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <div className="flex items-center gap-3">
-        <div className="p-2.5 rounded-lg bg-brand-primary/10 text-brand-primary"><Tags size={20} /></div>
-        <div>
-          <h2 className="text-lg font-bold text-brand-text">Expense Categories</h2>
-          <p className="text-sm text-brand-text-dim">The choices staff see when logging an expense. Hiding one keeps it on past expenses and reports.</p>
-        </div>
-      </div>
+      <p className="text-sm text-brand-text-dim">The choices staff see when logging an expense. Hiding one keeps it on past expenses and reports.</p>
 
-      <form onSubmit={onAdd} className="bg-brand-card border border-brand-card-border rounded-xl p-4 flex flex-col sm:flex-row gap-3">
+      <form onSubmit={onAdd} className="bg-brand-bg border border-brand-card-border rounded-xl p-4 flex flex-col sm:flex-row gap-3">
         <input
           value={name} onChange={e => { setName(e.target.value); setError(''); }}
           maxLength={MAX_CATEGORY_LENGTH + 10} placeholder="New category, e.g. Festival Decor"
@@ -59,7 +53,7 @@ export default function AdminExpenseCategories() {
       </form>
       {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
 
-      <ul className="bg-brand-card border border-brand-card-border rounded-xl divide-y divide-brand-card-border">
+      <ul className="border border-brand-card-border rounded-xl divide-y divide-brand-card-border">
         {all.map(n => {
           const shown = visible.has(n);
           return (

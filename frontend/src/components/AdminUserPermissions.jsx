@@ -309,15 +309,10 @@ export default function AdminUserPermissions() {
         </div>
       )}
 
-      <div className="bg-brand-card border border-brand-card-border rounded-xl shadow-sm overflow-hidden">
+      <div className="border border-brand-card-border rounded-xl overflow-hidden">
         
         {/* Header Actions */}
-        <div className="p-6 border-b border-brand-card-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <h3 className="font-semibold text-brand-text flex items-center gap-2 text-lg">
-            <ShieldCheck size={20} className="text-brand-primary" />
-            Staff & Access Management
-          </h3>
-          
+        <div className="p-4 border-b border-brand-card-border flex flex-col sm:flex-row sm:items-center justify-end gap-4">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-text-dim" size={16} />
