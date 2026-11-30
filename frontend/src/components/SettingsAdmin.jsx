@@ -7,6 +7,8 @@ import AdminAttendanceSetup from './AdminAttendanceSetup';
 import AdminWhatsAppConfig from './AdminWhatsAppConfig';
 import AdminArattaiConfig from './AdminArattaiConfig';
 import AdminStaffNotifications from './AdminStaffNotifications';
+import AdminStaffPhones from './AdminStaffPhones';
+import AdminNotificationLog from './AdminNotificationLog';
 import AdminTemplates from './AdminTemplates';
 import AdminEntities from './AdminEntities';
 import AdminAuditLog from './AdminAuditLog';
@@ -19,10 +21,12 @@ const SCREENS = {
   'expense-categories': AdminExpenseCategories,
   'smart-campus-devices': AdminEntities,
   'staff-notifications': AdminStaffNotifications,
+  'staff-phone-numbers': AdminStaffPhones,
   templates: AdminTemplates,
   arattai: AdminArattaiConfig,
   whatsapp: AdminWhatsAppConfig,
   'audit-log': AdminAuditLog,
+  'notification-log': AdminNotificationLog,
 };
 
 const DESKTOP = '(min-width: 768px)';

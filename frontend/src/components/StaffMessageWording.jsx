@@ -28,7 +28,7 @@ export function templateStatus(wording, state) {
   if (p?.templateId && state.status === 'approved') {
     // The old wording keeps sending until the new version is approved.
     const base = 'Approved (old wording still sending)';
-    const since = formatWhen(p.submittedAt);
+    const since = p.submittedAt?.toDate ? p.submittedAt.toDate().toLocaleDateString() : '';
     if (p.status === 'rejected') return { label: `${base} · new wording rejected${p.rejectedReason ? `: ${p.rejectedReason}` : ''}`, tone: 'red', edited };
     return { label: `${base} · new wording under review${since ? ` since ${since}` : ''}`, tone: 'amber', edited };
   }

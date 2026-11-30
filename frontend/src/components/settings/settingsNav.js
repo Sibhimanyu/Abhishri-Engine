@@ -1,4 +1,4 @@
-import { ShieldCheck, MapPin, Tags, LayoutGrid, BellRing, FileText, MessagesSquare, MessageCircle, ScrollText } from 'lucide-react';
+import { ShieldCheck, MapPin, Tags, LayoutGrid, BellRing, FileText, MessagesSquare, MessageCircle, ScrollText, Phone, Send } from 'lucide-react';
 
 // The one place that says what Settings contains: groups, items, URLs and who may see them.
 // The layout renders from this; routes and links resolve through it. Pure and UI-free apart from icons.
@@ -22,6 +22,7 @@ export const SETTINGS_GROUPS = [
   ] },
   { id: 'messages', label: 'Messages', items: [
     { slug: 'staff-notifications', legacy: [], label: 'Staff notifications', icon: BellRing, visible: masterOnly },
+    { slug: 'staff-phone-numbers', legacy: [], label: 'Staff phone numbers', icon: Phone, visible: masterOnly },
     // Templates own their sub-routes (/new, /edit/<id>, /staff/<event>) under this slug.
     { slug: 'templates', legacy: [], label: 'Message templates', icon: FileText, visible: masterOnly },
   ] },
@@ -31,6 +32,7 @@ export const SETTINGS_GROUPS = [
   ] },
   { id: 'activity', label: 'Activity', items: [
     { slug: 'audit-log', legacy: ['audit'], label: 'Audit log', icon: ScrollText, visible: masterOnly },
+    { slug: 'notification-log', legacy: [], label: 'Notification log', icon: Send, visible: masterOnly },
   ] },
 ].map(g => ({ ...g, items: g.items.map(i => ({ ...i, path: `${BASE}/${i.slug}` })) }));
 

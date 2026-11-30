@@ -54,39 +54,41 @@ async function loadNotifyConfig() {
 
 /**
  * A person's mobile for Arattai and where it came from:
- * { phone|null, source: 'override'|'staff record'|'user account'|null, staffName }.
+ * { phone|null, source: 'override'|'staff record'|'user account'|null, staffName, staffId|null }.
  */
 async function resolvePhone(cfg, email) {
   const raw = String(email || "").trim();
-  if (!raw) return { phone: null, source: null, staffName: "" };
+  if (!raw) return { phone: null, source: null, staffName: "", staffId: null };
   const db = admin.firestore();
   // No "@": the identity is an Arattai teacher's uid (teacher_<staffId>), which has no email.
   // Use the phone stored on their account at sign-in, else the staff record's.
   if (!raw.includes("@")) {
     const acct = await db.collection("allowed_users").doc(raw).get();
     const data = acct.exists ? acct.data() : {};
+    const staffId = data.staffId ? String(data.staffId) : null;
     let staffName = String(data.name || data.displayName || "").trim();
     const own = normalizePhone(data.phone);
-    if (own.length >= 10) return { phone: own, source: "user account", staffName };
-    if (data.staffId) {
-      const st = await db.collection("staff").doc(String(data.staffId)).get();
+    if (own.length >= 10) return { phone: own, source: "user account", staffName, staffId };
+    if (staffId) {
+      const st = await db.collection("staff").doc(staffId).get();
       const sd = st.exists ? st.data() : {};
       staffName = staffName || String(sd.name || "").trim();
       const fromStaff = normalizePhone(sd.phone);
-      if (fromStaff.length >= 10) return { phone: fromStaff, source: "staff record", staffName };
+      if (fromStaff.length >= 10) return { phone: fromStaff, source: "staff record", staffName, staffId };
     }
-    return { phone: null, source: null, staffName };
+    return { phone: null, source: null, staffName, staffId };
   }
   const e = raw.toLowerCase();
   const staff = await db.collection("staff").where("email", "==", e).limit(1).get();
   const staffData = staff.empty ? {} : staff.docs[0].data();
+  const staffId = staff.empty ? null : staff.docs[0].id;
   const staffName = String(staffData.name || "").trim();
-  if (cfg.phoneMap[e]) return { phone: cfg.phoneMap[e], source: "override", staffName };
+  if (cfg.phoneMap[e]) return { phone: cfg.phoneMap[e], source: "override", staffName, staffId };
   const fromStaff = normalizePhone(staffData.phone);
-  if (fromStaff.length >= 10) return { phone: fromStaff, source: "staff record", staffName };
+  if (fromStaff.length >= 10) return { phone: fromStaff, source: "staff record", staffName, staffId };
   const user = await db.collection("allowed_users").doc(e).get();
   const fromUser = user.exists ? normalizePhone(user.data().phone) : "";
-  return fromUser.length >= 10 ? { phone: fromUser, source: "user account", staffName } : { phone: null, source: null, staffName };
+  return fromUser.length >= 10 ? { phone: fromUser, source: "user account", staffName, staffId } : { phone: null, source: null, staffName, staffId };
 }
 
 /** A staff member's mobile for Arattai, or null. */
@@ -171,13 +173,23 @@ const checkArattaiNotify = onCall(async (request) => {
 const ADMIN_GETS = ["Approval requested", "Approval decided", "Access requests", "Tamil birthdays"];
 const EVERYONE_GETS = ["Your approvals (approved or sent back)"];
 
-/** Every app user with their resolved Arattai phone and what they get; admins first, then A-Z. */
+/**
+ * Everyone who can be messaged: every app user, then every staff member with no app account
+ * (a teacher_<id> sign-in account counts as theirs). Each row has the phone the server
+ * would use and its source, `staffId` when there is a staff record (where an edit belongs), and
+ * `overridePhone` when a phoneMap override exists (it wins over the staff record).
+ * Admins first, then A-Z.
+ */
 async function listRecipients(cfg) {
-  const snap = await admin.firestore().collection("allowed_users").get();
+  const db = admin.firestore();
+  const [usersSnap, staffSnap] = await Promise.all([db.collection("allowed_users").get(), db.collection("staff").get()]);
   const seen = new Set();
   const users = [];
-  snap.docs.forEach((d) => {
+  const covered = new Set(); // staff ids already shown through an app user
+  const uidByStaff = {}; // staff id -> its teacher_<id> account (an Arattai sign-in, no email)
+  usersSnap.docs.forEach((d) => {
     const data = d.data();
+    if (data.staffId && !d.id.includes("@")) uidByStaff[String(data.staffId)] = d.id;
     const email = String(data.email || (d.id.includes("@") ? d.id : "")).trim().toLowerCase();
     if (!email || seen.has(email)) return;
     seen.add(email);
@@ -185,6 +197,7 @@ async function listRecipients(cfg) {
   });
   const rows = await Promise.all(users.map(async ({ email, data }) => {
     const r = await resolvePhone(cfg, email);
+    if (r.staffId) covered.add(r.staffId);
     const isAdmin = data.isAdmin === true || data.role === "admin";
     return {
       email,
@@ -193,14 +206,34 @@ async function listRecipients(cfg) {
       isAdmin,
       phone: r.phone,
       phoneSource: r.source,
+      staffId: r.staffId,
+      overridePhone: cfg.phoneMap[email] || null,
       gets: isAdmin ? [...ADMIN_GETS, ...EVERYONE_GETS] : [...EVERYONE_GETS],
     };
   }));
+  for (const d of staffSnap.docs) {
+    if (covered.has(d.id)) continue;
+    const sd = d.data();
+    const email = String(sd.email || "").trim().toLowerCase();
+    const own = normalizePhone(sd.phone);
+    const r = email ? await resolvePhone(cfg, email) : uidByStaff[d.id] ? await resolvePhone(cfg, uidByStaff[d.id]) : { phone: own.length >= 10 ? own : null, source: own.length >= 10 ? "staff record" : null };
+    rows.push({
+      email,
+      name: String(sd.name || "").trim(),
+      role: "staff",
+      isAdmin: false,
+      phone: r.phone,
+      phoneSource: r.source,
+      staffId: d.id,
+      overridePhone: (email && cfg.phoneMap[email]) || null,
+      gets: [...EVERYONE_GETS],
+    });
+  }
   rows.sort((a, b) => (b.isAdmin - a.isAdmin) || (a.name || a.email).localeCompare(b.name || b.email, undefined, { sensitivity: "base" }));
   return rows;
 }
 
-/** Admin-only: the table in Settings > Staff Notifications > Recipients. */
+/** Admin-only: the lists in Settings > Staff Notifications and Settings > Staff phone numbers. */
 const listStaffNotificationRecipients = onCall(async (request) => {
   const access = await resolveAccess(request.auth);
   if (!access?.isAdmin) throw new HttpsError("permission-denied", "Only admins can see staff notification recipients.");
