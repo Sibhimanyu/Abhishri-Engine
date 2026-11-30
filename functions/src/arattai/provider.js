@@ -43,7 +43,8 @@ function parseNeutral(body) {
 
 const digits = (v) => String(v || "").replace(/[^\d]/g, "");
 // One key per person: a bare Indian mobile (98765 43210, 098765 43210) gets its 91, so it
-// matches the same number written with the country code.
+// matches the same number written with the country code. CommonJS copy of arattaiNumber in
+// ../shared/phone.mjs (the web app uses that one); arattaiNumber.test.js keeps them identical.
 const normalizePhone = (v) => {
   const d = digits(v);
   if (d.length === 10) return `91${d}`;

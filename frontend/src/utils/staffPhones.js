@@ -4,13 +4,10 @@
 // record when the person has one; an override is only for people without a staff record, and an
 // existing override must be dropped when the staff record is written, or it would keep winning.
 
-// Same as the server's normalizePhone (functions/src/arattai/provider.js).
-export const normalizePhone = (v) => {
-  const d = String(v || '').replace(/\D/g, '');
-  if (d.length === 10) return `91${d}`;
-  if (d.length === 11 && d.startsWith('0')) return `91${d.slice(1)}`;
-  return d;
-};
+// The server's rule for an Arattai number, shared so the two can't drift.
+import { arattaiNumber as normalizePhone } from '../../../functions/src/shared/phone.mjs';
+
+export { normalizePhone };
 
 const SOURCES = { override: 'set here', 'staff record': 'staff record', 'user account': 'user account' };
 export const phoneSourceLabel = (source) => SOURCES[source] || '';

@@ -10,14 +10,8 @@ const MAX_CODES_PER_HOUR = 3;
 const MAX_ATTEMPTS = 5;
 const MIN_RESPONSE_MS = 1500;
 
-const digits = (v) => String(v || "").replace(/[^\d]/g, "");
-// Same as normalizePhone in ../arattai/provider.js: a bare Indian mobile gets its 91.
-const normalizePhone = (v) => {
-  const d = digits(v);
-  if (d.length === 10) return `91${d}`;
-  if (d.length === 11 && d.startsWith("0")) return `91${d.slice(1)}`;
-  return d;
-};
+// One copy of the rule, shared with the rest of the Arattai code.
+const { normalizePhone } = require("../arattai/provider");
 
 const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
 
