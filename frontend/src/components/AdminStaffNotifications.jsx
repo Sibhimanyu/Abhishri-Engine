@@ -5,7 +5,7 @@ import { getDoc } from '../utils/firestoreRead';
 import { httpsCallable } from 'firebase/functions';
 import { firestore, functions } from '../firebase';
 import { StatusBadge, templateStatus } from './StaffMessageWording';
-import { EVENTS, mergeMessages, renderMessage } from '../../../functions/src/shared/staffMessages.mjs';
+import { EVENTS, testSendPlan, mergeMessages, renderMessage } from '../../../functions/src/shared/staffMessages.mjs';
 import { isNotifyOff, heldBack } from '../utils/staffNotifyStatus';
 import { BellRing, Save, Send, Users, CheckCircle, AlertCircle, RefreshCw, SquarePen } from 'lucide-react';
 
@@ -149,7 +149,7 @@ export default function AdminStaffNotifications() {
       if (send) {
         const r = res.data.results;
         const ok = ['admins', 'me'].every(k => r[k].status === 'sent');
-        say(ok ? `Test sent${res.data.mode === 'sandbox' ? ' (sandbox, so nothing really went out)' : ''}. See the Log tab.` : 'The test didn’t fully go through (a missing phone, or its template isn’t approved yet). See the Log and Recipients tabs.', ok);
+        say(ok ? `Test sent${res.data.mode === 'sandbox' ? ' (sandbox, so nothing really went out)' : ''}. See the Log tab.` : 'The test didn’t fully go through (probably a missing phone). See the Log and Recipients tabs.', ok);
       }
     } catch (err) {
       say('Check failed: ' + err.message, false);
@@ -246,6 +246,7 @@ export default function AdminStaffNotifications() {
   const adminList = (people || []).filter(p => p.isAdmin);
   const adminsWithPhone = adminList.filter(p => p.phone).length;
   const withoutPhone = (people || []).filter(p => !p.phone).length;
+  const testPlan = testSendPlan(Object.fromEntries(keys.map(k => [k, overrides?.[k]?.arattai]).filter(([, v]) => v)));
   const held = heldBack(heldLog);
   const shown = (people || []).filter(p => !adminsOnly || p.isAdmin);
 
@@ -281,6 +282,10 @@ export default function AdminStaffNotifications() {
           </button>
         </div>
       </div>
+
+      <p className={`text-xs -mt-3 ${testPlan.error ? 'text-amber-700 dark:text-amber-300' : 'text-brand-text-dim'}`}>
+        {testPlan.error ? testPlan.error : `“Send a test” uses the “${testPlan.label}” template with sample values.`}
+      </p>
 
       {message && (
         <div className={`p-3 rounded-md text-sm font-medium border ${message.ok ? 'bg-brand-primary/10 text-brand-primary border-brand-primary/20' : 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20'}`}>{message.text}</div>

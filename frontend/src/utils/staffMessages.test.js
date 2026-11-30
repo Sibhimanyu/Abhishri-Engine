@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { approvalEvent, prettyDate, requestVars, outcomeVars, decidedVars, accessRequestVars, birthdayVars, outcomeKey, decidedKey, templateProblems, buildTemplatePayload, renderMessage, renderStaffMessage, mergeMessages, placeholdersIn, DEFAULT_MESSAGES, EVENTS } from '../../../functions/src/shared/staffMessages.mjs';
+import { approvalEvent, prettyDate, requestVars, outcomeVars, decidedVars, accessRequestVars, birthdayVars, outcomeKey, decidedKey, templateProblems, buildTemplatePayload, renderMessage, renderStaffMessage, mergeMessages, placeholdersIn, DEFAULT_MESSAGES, EVENTS, testSendPlan } from '../../../functions/src/shared/staffMessages.mjs';
 
 const ts = (ms) => ({ toMillis: () => ms });
 const doc = (approval) => (approval ? { weekLabel: '28 Sep – 02 Oct 2026', approval } : { weekLabel: 'x' });
@@ -120,9 +120,9 @@ describe('renderMessage', () => {
 
   it('lists placeholders and merges saved wording over the defaults', () => {
     expect(placeholdersIn('{a} {b} {a}')).toEqual(['a', 'b']);
-    const merged = mergeMessages({ accessRequest: { title: 'Hey', body: '  ' }, test: { title: 'T', body: 'B' }, other: { title: 'x' } });
+    const merged = mergeMessages({ accessRequest: { title: 'Hey', body: '  ' }, other: { title: 'x' } });
     expect(merged.accessRequest).toEqual({ title: 'Hey', body: DEFAULT_MESSAGES.accessRequest.body });
-    expect(merged.test).toEqual({ title: 'T', body: 'B' });
+    expect(merged.test).toBeUndefined();
     expect(merged.approvalRequested).toEqual(DEFAULT_MESSAGES.approvalRequested);
     expect(mergeMessages(null).birthdays).toEqual(DEFAULT_MESSAGES.birthdays);
   });
@@ -147,5 +147,52 @@ describe('default wording', () => {
       expect(title + text, key).not.toMatch(/\*/);
       expect(text.split('\n').length, key).toBeLessThanOrEqual(4);
     }
+  });
+});
+
+describe('the test event is gone', () => {
+  it('is neither an event nor a default message', () => {
+    expect(EVENTS.test).toBeUndefined();
+    expect(DEFAULT_MESSAGES.test).toBeUndefined();
+  });
+});
+
+describe('testSendPlan', () => {
+  const ok = (extra = {}) => ({ status: 'approved', templateId: 't1', ...extra });
+  const url = 'https://app.example';
+
+  it('prefers approvalRequested when it is approved', () => {
+    const plan = testSendPlan({ accessRequest: ok(), approvalRequested: ok() }, url);
+    expect(plan.event).toBe('approvalRequested');
+    expect(plan.label).toBe('Approval requested');
+    expect(plan.vars.requester).toBe('Test');
+    expect(plan.vars.link).toBe(url);
+  });
+
+  it('otherwise takes the first approved event, ignoring unsubmitted, unapproved and unknown keys', () => {
+    const plan = testSendPlan({ test: {}, approvalRequested: { status: 'under_review', templateId: 'x' }, approvalDecidedApproved: { status: 'approved' }, birthdays: ok(), accessRequest: ok() }, url);
+    expect(plan.event).toBe('accessRequest');
+  });
+
+  it('errors clearly when nothing is approved', () => {
+    for (const t of [{}, null, undefined, { test: {}, approvalRequested: { status: 'rejected', templateId: 'x' } }]) {
+      expect(testSendPlan(t, url)).toEqual({ error: "No staff template is approved yet, so a test can't be sent. Submit one in Settings › Templates." });
+    }
+  });
+
+  it('gives every placeholder of every event (and of the submitted wording) a test value', () => {
+    for (const key of Object.keys(EVENTS)) {
+      const submittedText = { title: DEFAULT_MESSAGES[key].title, body: `${DEFAULT_MESSAGES[key].body}\n${Object.keys(EVENTS[key].placeholders).map(n => `{${n}}`).join(' ')}` };
+      const plan = testSendPlan({ [key]: ok({ submittedText }) }, url);
+      expect(plan.event).toBe(key);
+      for (const n of Object.keys(EVENTS[key].placeholders)) expect(String(plan.vars[n] ?? '').trim(), `${key}.${n}`).not.toBe('');
+      const rendered = renderMessage(submittedText.body, plan.vars);
+      expect(rendered).not.toMatch(/\{[A-Za-z]/);
+    }
+  });
+
+  it('reads as a test', () => {
+    const plan = testSendPlan({ approvalRequested: ok() }, url);
+    expect(plan.vars.itemTitle).toBe('a test message from Abhishri Engine');
   });
 });
