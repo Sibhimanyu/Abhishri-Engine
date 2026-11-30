@@ -174,6 +174,10 @@ describe('testSendPlan', () => {
     expect(plan.event).toBe('accessRequest');
   });
 
+  it('never uses the sign-in code template for a test', () => {
+    expect(testSendPlan({ signInCode: ok() }, url).error).toBeTruthy();
+  });
+
   it('errors clearly when nothing is approved', () => {
     for (const t of [{}, null, undefined, { test: {}, approvalRequested: { status: 'rejected', templateId: 'x' } }]) {
       expect(testSendPlan(t, url)).toEqual({ error: "No staff template is approved yet, so a test can't be sent. Submit one in Settings › Templates." });

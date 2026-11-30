@@ -28,7 +28,27 @@ change a role, update this file in the same PR.
    person's role and Super Admin flag, and shows a summary. Change
    `permission_groups/{role}` in Firestore (console or a script). The
    `onPermissionGroupWrite` function then mirrors the change.
-7. **Parents** are not staff roles. They sign in only through the Arattai mini app
+7. **Teachers with their own sign-in (Arattai code).** Besides the shared `staff@` email
+   login, an admin can let an individual teacher sign in on the web with a one-time code sent
+   on Arattai. In Staff Directory, open the teacher, press Edit, and tick "Allow sign-in with
+   an Arattai code" (admins only; shown only when the staff record has a phone number). On
+   the Login screen the teacher presses "Teacher? Sign in with Arattai", enters that number
+   and then the 6-digit code. The first successful sign-in creates `allowed_users/teacher_<staffId>`
+   (`role: 'teacher'`, `staffId`, `phone`, `via: 'arattai'`), so permissions come from
+   `permission_groups/teacher` like any teacher, but the account has no email: it can't use
+   features keyed on an email (approval notifications, audit-log entries, own-expense lookups).
+   - **Never for admins or PRO:** a staff member whose app account is `admin`, Super Admin or
+     `pro` never gets a code; they stay email-only.
+   - **Turning it off:** untick the box. New codes stop, and saving also deletes
+     `allowed_users/teacher_<staffId>`, which ends an open session's access.
+   - **Switching one teacher off without touching the staff record:** set `disabled: true`
+     (or `revoked: true`) on `allowed_users/teacher_<staffId>`; the code is refused. Don't
+     just delete the document while the box is still ticked: the next sign-in recreates it.
+   - **Needs the "Teacher sign-in code" Arattai template** approved (Settings > Templates).
+     It is sent even when staff notifications are switched off.
+   - Codes last 10 minutes, 5 wrong tries kill a code, at most 3 codes an hour per number,
+     30 seconds between codes. Only a hash is stored (`sign_in_codes`, no client access).
+8. **Parents** are not staff roles. They sign in only through the Arattai mini app
    (see `parent-portal.md`).
 
 ## Roles in plain words

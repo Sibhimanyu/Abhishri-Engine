@@ -128,7 +128,7 @@ export default function TemplateBuilder({ form0, staff, mode, status, reason, in
           {/* Name, category, language, description */}
           {isStaff ? (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {[['Name', templateName(staff.key)], ['Category', CATEGORIES.transaction.label], ['Language', LANGUAGES.en]].map(([l, v]) => (
+              {[['Name', templateName(staff.key)], ['Category', CATEGORIES[ev?.category || 'transaction'].label], ['Language', LANGUAGES.en]].map(([l, v]) => (
                 <div key={l}>
                   <span className={labelClass}>{l}</span>
                   <p className="flex items-center gap-1.5 text-sm text-brand-text-dim bg-black/5 dark:bg-white/5 rounded-md py-2 px-3 truncate"><Lock size={12} className="shrink-0" /> <span className="truncate">{v}</span></p>

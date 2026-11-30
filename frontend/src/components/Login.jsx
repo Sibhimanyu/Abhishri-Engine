@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { auth, googleProvider, functions, emailLinkSettings } from '../firebase';
-import { signInWithEmailAndPassword, signInWithPopup, signInWithCredential, GoogleAuthProvider, sendPasswordResetEmail } from 'firebase/auth';
+import { signInWithEmailAndPassword, signInWithCustomToken, signInWithPopup, signInWithCredential, GoogleAuthProvider, sendPasswordResetEmail } from 'firebase/auth';
 import { httpsCallable } from 'firebase/functions';
 import { isNative } from '../utils/native';
-import { Mail, Lock, AlertCircle } from 'lucide-react';
+import { Mail, Lock, AlertCircle, Phone, KeyRound } from 'lucide-react';
 
 // Firebase's email/password errors, in words staff can act on. Firebase reports a wrong
 // password, an unknown email and an account with no password alike as invalid-credential,
@@ -22,13 +22,73 @@ function passwordErrorMessage(err) {
   }
 }
 
+const RESEND_SECONDS = 30;
+const SENT_NOTE = 'If this number is set up for sign-in, a code is on its way on Arattai.';
+
 export default function Login() {
+  // Teachers can sign in with a code sent on Arattai (requestTeacherCode / verifyTeacherCode).
+  const [teacherMode, setTeacherMode] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [code, setCode] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
+  const [wait, setWait] = useState(0);
+  const [busy, setBusy] = useState(false);
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [resetSentTo, setResetSentTo] = useState('');
   const [resetting, setResetting] = useState(false);
+
+  useEffect(() => {
+    if (wait <= 0) return undefined;
+    const t = setTimeout(() => setWait(w => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  const sendCode = async (e) => {
+    e?.preventDefault();
+    if (!phone.trim() || busy || wait > 0) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await httpsCallable(functions, 'requestTeacherCode')({ phone: phone.trim() });
+      setCodeSent(true);
+      setCode('');
+      setWait(RESEND_SECONDS);
+    } catch (err) {
+      console.error('Requesting a sign-in code failed', err);
+      setError("Couldn't send the code. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verifyCode = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const { data } = await httpsCallable(functions, 'verifyTeacherCode')({ phone: phone.trim(), code: code.trim() });
+      await signInWithCustomToken(auth, data.token);
+    } catch (err) {
+      setError(err?.code === 'functions/permission-denied'
+        ? 'This account has been switched off. Contact the school office.'
+        : err?.code === 'functions/invalid-argument'
+          ? "That code didn't work. Check it, or press \"Send a new code\"."
+          : "Couldn't sign you in. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const leaveTeacherMode = () => {
+    setTeacherMode(false);
+    setCodeSent(false);
+    setCode('');
+    setError(null);
+  };
 
   const handleEmailLogin = async (e) => {
     e.preventDefault();
@@ -116,6 +176,77 @@ export default function Login() {
               </div>
             )}
 
+            {teacherMode ? (
+              <form onSubmit={codeSent ? verifyCode : sendCode} className="space-y-5">
+                <div>
+                  <label className="block text-sm font-semibold mb-2">Mobile number</label>
+                  <div className="relative">
+                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-text-dim" size={18} />
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      disabled={codeSent}
+                      autoComplete="tel"
+                      className="w-full bg-brand-bg border border-brand-card-border rounded-lg py-2.5 pl-10 pr-4 focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary transition-all text-brand-text disabled:opacity-70"
+                      placeholder="98765 43210"
+                      required
+                    />
+                  </div>
+                </div>
+                {codeSent ? (
+                  <>
+                    <div role="status" className="p-4 rounded-lg bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 text-sm border border-green-100 dark:border-green-800/50">
+                      {SENT_NOTE}
+                    </div>
+                    <div>
+                      <label className="block text-sm font-semibold mb-2">6-digit code</label>
+                      <div className="relative">
+                        <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-text-dim" size={18} />
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          maxLength={6}
+                          value={code}
+                          onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                          className="w-full bg-brand-bg border border-brand-card-border rounded-lg py-2.5 pl-10 pr-4 focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary transition-all text-brand-text tracking-widest"
+                          placeholder="123456"
+                          required
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={busy || code.length !== 6}
+                      className="w-full bg-brand-primary hover:bg-brand-primary-hover text-white font-semibold py-2.5 rounded-lg transition-colors shadow-sm disabled:opacity-70"
+                    >
+                      {busy ? 'Signing in...' : 'Sign In'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={sendCode}
+                      disabled={busy || wait > 0}
+                      className="w-full text-sm font-semibold text-brand-primary hover:text-brand-primary-hover disabled:opacity-70"
+                    >
+                      {wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="w-full bg-brand-primary hover:bg-brand-primary-hover text-white font-semibold py-2.5 rounded-lg transition-colors shadow-sm disabled:opacity-70"
+                  >
+                    {busy ? 'Sending...' : 'Send code'}
+                  </button>
+                )}
+                <button type="button" onClick={leaveTeacherMode} className="w-full text-sm font-semibold text-brand-text-dim hover:text-brand-text">
+                  Back to email sign-in
+                </button>
+              </form>
+            ) : (
+            <>
             <form onSubmit={handleEmailLogin} className="space-y-5">
               <div>
                 <label className="block text-sm font-semibold mb-2">Email Address</label>
@@ -182,6 +313,15 @@ export default function Login() {
               </svg>
               Google
             </button>
+            <button
+              type="button"
+              onClick={() => { setTeacherMode(true); setError(null); }}
+              className="mt-4 w-full text-sm font-semibold text-brand-primary hover:text-brand-primary-hover"
+            >
+              Teacher? Sign in with Arattai
+            </button>
+            </>
+            )}
           <p className="mt-6 text-center text-xs text-brand-text-dim">Parents: open the Abhishri Academy mini app in Arattai.</p>
         </>
       </div>

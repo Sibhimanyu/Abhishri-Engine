@@ -120,7 +120,8 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         tamilMonth: profile.tamilMonth || '',
         tamilDay: profile.tamilDay || '',
         address: profile.address || '',
-        emergencyContact: profile.emergencyContact || ''
+        emergencyContact: profile.emergencyContact || '',
+        arattaiSignIn: profile.arattaiSignIn === true
       });
     }
   }, [profile, isEditing]);
@@ -133,6 +134,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
     try {
       setSaving(true);
       const emailLower = editForm.email.toLowerCase();
+      const signInAllowed = editForm.arattaiSignIn === true && !!(editForm.phone || '').trim();
       
       const staffRef = doc(firestore, 'staff', uid);
       await setDoc(staffRef, {
@@ -152,8 +154,16 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         bloodGroup: editForm.bloodGroup || '',
         address: editForm.address || '',
         emergencyContact: editForm.emergencyContact || '',
+        // Admin-only, and only for someone with a phone to send the code to.
+        ...(isAdmin ? { arattaiSignIn: signInAllowed } : {}),
         updatedAt: serverTimestamp(),
       }, { merge: true });
+
+      // Switching it off also removes the teacher's own account record, so a session that is
+      // already signed in loses access straight away. Nothing recreates it while it is off.
+      if (isAdmin && !signInAllowed && profile?.arattaiSignIn === true) {
+        await deleteDoc(doc(firestore, 'allowed_users', `teacher_${uid}`)).catch(err => console.warn('Could not remove the Arattai account record', err));
+      }
 
       // Save financial data separately if authorized
       if (canEditFinancials) {
@@ -171,7 +181,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         }
       });
 
-      setProfile({ ...editForm, id: uid });
+      setProfile({ ...editForm, ...(isAdmin ? { arattaiSignIn: signInAllowed } : { arattaiSignIn: profile?.arattaiSignIn === true }), id: uid });
       setIsEditing(false);
 
       if (Object.keys(changedFields).length > 0) {
@@ -435,6 +445,27 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
                     placeholder="Phone Number"
                   />
                 </div>
+                {isAdmin && (
+                  <div className="sm:col-span-2">
+                    <label className="flex items-start gap-2 text-brand-text cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={editForm.arattaiSignIn === true && !!(editForm.phone || '').trim()}
+                        disabled={!(editForm.phone || '').trim()}
+                        onChange={e => setEditForm({...editForm, arattaiSignIn: e.target.checked})}
+                        className="mt-0.5 w-4 h-4 accent-brand-primary"
+                      />
+                      <span>
+                        <span className="font-semibold">Allow sign-in with an Arattai code</span>
+                        <span className="block text-xs text-brand-text-dim">
+                          {(editForm.phone || '').trim()
+                            ? 'This teacher can sign in with a code sent on Arattai to the phone number above, as their own account (teacher access).'
+                            : 'Add a phone number first. The code is sent to it.'}
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+                )}
                 <div>
                   <label className="text-brand-text-dim text-xs block mb-1">Blood Group</label>
                   <input 
@@ -490,6 +521,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
                   <div>
                     <p className="text-brand-text-dim text-[11px] uppercase tracking-wider">Phone</p>
                     <p className="font-semibold text-brand-text">{profile.phone || 'N/A'}</p>
+                    {isAdmin && profile.arattaiSignIn === true && <p className="text-[11px] text-brand-text-dim">Can sign in with an Arattai code</p>}
                   </div>
                 </div>
                 <div className="flex items-center gap-3">

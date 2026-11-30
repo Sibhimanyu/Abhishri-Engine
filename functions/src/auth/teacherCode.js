@@ -1,0 +1,102 @@
+// Teacher sign-in with a one-time code on Arattai. Pure logic with injected dependencies
+// (store, clock, random, sender) so it is tested without Firebase; the callables that wire
+// it up are in ./teacherSignIn.js.
+const crypto = require("crypto");
+
+const CODE_TTL_MS = 10 * 60 * 1000;
+const RESEND_GAP_MS = 30 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const MAX_CODES_PER_HOUR = 3;
+const MAX_ATTEMPTS = 5;
+
+const digits = (v) => String(v || "").replace(/[^\d]/g, "");
+// Same as normalizePhone in ../arattai/provider.js: a bare Indian mobile gets its 91.
+const normalizePhone = (v) => {
+  const d = digits(v);
+  if (d.length === 10) return `91${d}`;
+  if (d.length === 11 && d.startsWith("0")) return `91${d.slice(1)}`;
+  return d;
+};
+
+const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
+
+function createTeacherSignIn({ store, clock, random, sender, secret, log = () => {} }) {
+  const phoneKey = (phone) => sha256(`${secret}:phone:${phone}`);
+  const codeHash = (code, salt) => sha256(`${secret}:${salt}:${code}`);
+
+  // Staff the admin switched on, who are never admins or PRO (those stay email-only).
+  async function eligibleStaff(phone) {
+    if (phone.length < 10) return null;
+    const staff = await store.findStaffByPhone(phone);
+    if (!staff || staff.arattaiSignIn !== true) return null;
+    if (staff.email) {
+      const access = await store.roleForEmail(String(staff.email).toLowerCase());
+      if (access && (access.isAdmin === true || access.role === "admin" || access.role === "pro")) return null;
+    }
+    return staff;
+  }
+
+  /** Always { ok: true }, whether or not the number can sign in (no way to probe who can). */
+  async function requestCode(rawPhone) {
+    const generic = { ok: true };
+    const phone = normalizePhone(rawPhone);
+    const staff = await eligibleStaff(phone);
+    if (!staff) return generic;
+
+    const key = phoneKey(phone);
+    const now = clock.now();
+    const existing = await store.getCode(key);
+    const recent = (existing?.sentAt || []).filter((t) => now - t < HOUR_MS);
+    if (recent.length && now - Math.max(...recent) < RESEND_GAP_MS) return generic;
+    if (recent.length >= MAX_CODES_PER_HOUR) return generic;
+
+    const code = random.code();
+    const salt = random.salt();
+    await store.setCode(key, { hash: codeHash(code, salt), salt, expiresAt: now + CODE_TTL_MS, attempts: 0, sentAt: [...recent, now] });
+    try {
+      await sender.send({ phone, code });
+    } catch (err) {
+      log("Teacher sign-in: couldn't send the code", err?.message || String(err));
+    }
+    return generic;
+  }
+
+  /**
+   * { ok: true, uid, name, claims } for the right code, otherwise { ok: false, reason }.
+   * Every failure before the code is proven is the same "invalid", so nothing leaks about
+   * which numbers can sign in. "disabled" is only said to someone who held a valid code.
+   */
+  async function verifyCode(rawPhone, rawCode) {
+    const invalid = { ok: false, reason: "invalid" };
+    const phone = normalizePhone(rawPhone);
+    const code = String(rawCode || "").trim();
+    if (!/^\d{6}$/.test(code) || phone.length < 10) return invalid;
+
+    const key = phoneKey(phone);
+    // Counts this guess atomically before looking at it, so parallel guesses can't beat the limit.
+    const rec = await store.takeAttempt(key, MAX_ATTEMPTS);
+    if (!rec) return invalid;
+    if (clock.now() > rec.expiresAt) {
+      await store.deleteCode(key);
+      return invalid;
+    }
+    const a = Buffer.from(codeHash(code, rec.salt), "hex");
+    const b = Buffer.from(rec.hash, "hex");
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return invalid;
+
+    await store.deleteCode(key); // single use
+    const staff = await eligibleStaff(phone);
+    if (!staff) return invalid;
+
+    const uid = `teacher_${staff.id}`;
+    const account = await store.getAccount(uid);
+    if (account && (account.disabled === true || account.revoked === true)) return { ok: false, reason: "disabled" };
+    if (account && account.role !== "teacher") return invalid;
+    await store.upsertAccount(uid, { role: "teacher", name: staff.name || "", staffId: staff.id, phone, via: "arattai" });
+    return { ok: true, uid, name: staff.name || "", claims: { via: "arattai-teacher", staffId: staff.id } };
+  }
+
+  return { requestCode, verifyCode };
+}
+
+module.exports = { createTeacherSignIn, normalizePhone, CODE_TTL_MS, RESEND_GAP_MS, MAX_CODES_PER_HOUR, MAX_ATTEMPTS };

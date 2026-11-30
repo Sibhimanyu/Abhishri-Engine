@@ -93,6 +93,8 @@ exports.updateStaffAttendanceConfig = staffAttendance.updateStaffAttendanceConfi
 const authTriggers = require("./src/auth/triggers");
 exports.onUserDeleted = authTriggers.onUserDeleted;
 exports.prepareStaffPasswordSetup = require("./src/auth/passwordSetup").prepareStaffPasswordSetup;
+exports.requestTeacherCode = require("./src/auth/teacherSignIn").requestTeacherCode;
+exports.verifyTeacherCode = require("./src/auth/teacherSignIn").verifyTeacherCode;
 
 const permissionsMirror = require("./src/auth/permissionsMirror");
 exports.onAllowedUserWrite = permissionsMirror.onAllowedUserWrite;

@@ -607,6 +607,12 @@ service cloud.firestore {
       allow delete: if isAuthenticated() && (isAdmin() || isInternalStaff());
     }
 
+    // One-time teacher sign-in codes (functions/src/auth/teacherSignIn.js): hashes only, read and
+    // written by the Admin SDK. Without this the default fallback below would let admins read them.
+    match /sign_in_codes/{id} {
+      allow read, write: if false;
+    }
+
     // Default fallback
     match /{document=**} {
       allow read, write: if isAdmin();
