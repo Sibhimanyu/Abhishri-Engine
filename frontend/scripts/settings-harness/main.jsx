@@ -11,7 +11,7 @@ createRoot(document.getElementById('root')).render(
     <div className="flex h-dvh w-full overflow-hidden text-brand-text bg-brand-bg font-sans">
       <main className="flex-1 flex flex-col overflow-hidden">
         <header className="h-14 shrink-0 border-b border-brand-card-border bg-brand-sidebar px-4 flex items-center font-bold">Top bar</header>
-        <div className="flex-1 overflow-y-auto p-4 md:p-8 relative"><SettingsAdmin /></div>
+        <div className="flex-1 min-h-0 overflow-hidden flex flex-col relative"><SettingsAdmin /></div>
       </main>
     </div>
   </MemoryRouter>

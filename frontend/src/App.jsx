@@ -70,7 +70,7 @@ function App() {
   const location = useLocation();
   const activeTab = location.pathname === '/' ? 'dashboard' : location.pathname.split('/')[1];
   // These pages put their tab bar flush under the top bar and manage their own scrolling.
-  const fullBleed = ['/whatsapp', '/reports', '/accounting', '/fee-collection'].some(p => location.pathname.startsWith(p));
+  const fullBleed = ['/whatsapp', '/reports', '/accounting', '/fee-collection', '/settings'].some(p => location.pathname.startsWith(p));
   const [isDarkMode, setIsDarkMode] = useState(() => {
     if (typeof window !== 'undefined' && window.matchMedia) {
       return window.matchMedia('(prefers-color-scheme: dark)').matches;

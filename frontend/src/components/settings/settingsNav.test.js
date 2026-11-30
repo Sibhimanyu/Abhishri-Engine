@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { visibleSections, resolveSettingsPath, findItem, firstItemPath } from './settingsNav';
+import { visibleSections, resolveSettingsPath, findItem, firstItemPath, groupOf } from './settingsNav';
 
 const admin = { isAdmin: true };
 const staffManager = { permissions: { staff_directory: { manage: true } } };
@@ -60,5 +60,18 @@ describe('findItem / firstItemPath', () => {
   it('picks the first visible item as the desktop landing page', () => {
     expect(firstItemPath(admin)).toBe('/settings/users-and-roles');
     expect(firstItemPath(teacher)).toBeNull();
+  });
+});
+
+describe('groupOf', () => {
+  it('finds the top tab for a page, among the groups this person can see', () => {
+    const sections = visibleSections(admin);
+    expect(groupOf(sections, 'staff-phone-numbers').id).toBe('messages');
+    expect(groupOf(sections, 'users-and-roles').id).toBe('people');
+    expect(groupOf(sections, 'nope')).toBeNull();
+  });
+
+  it('every group has an icon for its tab', () => {
+    for (const g of visibleSections(admin)) expect(g.icon).toBeTruthy();
   });
 });

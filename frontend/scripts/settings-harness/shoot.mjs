@@ -22,7 +22,7 @@ const browser = await chromium.launch({ executablePath });
 const shots = [
   ['desktop-light', 1440, 900, '/settings/arattai', ''], ['desktop-dark', 1440, 900, '/settings/arattai', '&dark=1'],
   ['desktop-old-url-redirect', 1440, 900, '/settings/users', ''],
-  ['phone-menu-light', 390, 844, '/settings', ''], ['phone-menu-dark', 390, 844, '/settings', '&dark=1'],
+  ['phone-landing-light', 390, 844, '/settings', ''], ['desktop-messages-dark', 1440, 900, '/settings/staff-phone-numbers', '&dark=1'], ['phone-messages-dark', 390, 844, '/settings/templates', '&dark=1'],
   ['phone-item-light', 390, 844, '/settings/arattai', ''],
   // Step 2: who gets what, and phone numbers (sample data from dataStub.js)
   ['step2-staff-notifications-off-1440', 1440, 900, '/settings/staff-notifications', ''],

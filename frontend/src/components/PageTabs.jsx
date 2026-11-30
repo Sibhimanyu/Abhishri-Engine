@@ -1,4 +1,4 @@
-import React from 'react';
+import { useActiveInView } from '../utils/useActiveInView';
 import { Link } from 'react-router-dom';
 
 /**
@@ -8,13 +8,14 @@ import { Link } from 'react-router-dom';
  * of the same row (it does not scroll away).
  */
 export default function PageTabs({ tabs, activeId, onSelect, ariaLabel = 'Sections', className = '', trailing = null }) {
+  const row = useActiveInView(activeId);
   return (
     <nav
       aria-label={ariaLabel}
       className={`bg-brand-sidebar shrink-0 border-b border-brand-card-border print:hidden ${className}`}
     >
       <div className="flex items-center pr-2 sm:pr-4 md:pr-8">
-      <div className="flex scroll-tabs edge-fade gap-0.5 px-2 sm:px-4 md:px-8 flex-1 min-w-0">
+      <div ref={row} className="flex scroll-tabs edge-fade gap-0.5 px-2 sm:px-4 md:px-8 flex-1 min-w-0">
         {tabs.map(tab => {
           const active = activeId === tab.id;
           const cls = `flex items-center gap-2 px-3 py-2.5 border-b-2 font-medium text-sm whitespace-nowrap transition-colors ${
