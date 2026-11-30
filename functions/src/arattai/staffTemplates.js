@@ -3,11 +3,14 @@
 // configs/staff_messages); this file creates, submits, edits, tracks and deletes the
 // matching Arattai templates and records the state at
 //   configs/staff_messages -> { [eventKey]: { title, body, arattai: {
-//     templateId, status, rejectedReason?, submittedAt, approvedAt?, submittedText: { title, body }, lastError } } }
+//     templateId, status, rejectedReason?, submittedAt, approvedAt?, submittedText: { title, body }, version,
+//     pending?: { templateId, status, submittedAt, submittedText, version, rejectedReason? }, lastError } } }
 // status: draft | under_review | approved | rejected | update_required (no state = not submitted).
 // Only the server writes `arattai` (Admin SDK); the doc is admin-only in firestore.rules.
 // Submitting again while a template is under review deletes it at Arattai and creates a
 // fresh one (Arattai refuses edits during review), which restarts the review.
+// Resubmitting an APPROVED template creates `{name}_v{n}` as `pending` (Arattai refuses edits to
+// approved ones); the old one keeps sending until the new one is approved. See ./templateLifecycle.js.
 // Sandbox mode simulates: submitting marks the template approved straight away.
 const admin = require("firebase-admin");
 const logger = require("firebase-functions/logger");
@@ -17,6 +20,7 @@ const { resolveAccess } = require("../shared/access");
 const { getProvider } = require("./provider");
 const live = require("./live");
 const { P } = require("./store");
+const { planSubmit, applyStatus, matchTemplate, DELETE, NOW } = require("./templateLifecycle");
 
 const messages = () => import("../shared/staffMessages.mjs");
 const messagesRef = () => admin.firestore().collection("configs").doc("staff_messages");
@@ -47,10 +51,30 @@ function liveReady(config) {
   if (missing.length) throw new HttpsError("failed-precondition", `Arattai Live is missing: ${missing.join(", ")}. Fill them in Settings → Arattai Config.`);
 }
 
-const setState = (key, arattai) => messagesRef().set({ [key]: { arattai } }, { merge: true });
+/** Turn the lifecycle's DELETE/NOW sentinels into Firestore values, at any depth. */
+function resolve(v) {
+  if (v === DELETE) return FieldValue.delete();
+  if (v === NOW) return Timestamp.now();
+  if (v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Timestamp) && Object.getPrototypeOf(v) === Object.prototype) {
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)]));
+  }
+  return v;
+}
+
+const setState = (key, arattai) => messagesRef().set({ [key]: { arattai: resolve(arattai) } }, { merge: true });
 
 /** Record a failure on the event without losing the rest of its state. */
 const recordError = (key, err) => messagesRef().set({ [key]: { arattai: { lastError: String(err?.message || err).slice(0, 500) } } }, { merge: true });
+
+/** Run one Arattai call; on failure log it (event, operation, Arattai's message) and rethrow. */
+async function step(key, operation, fn) {
+  try {
+    return await fn();
+  } catch (err) {
+    logger.error(`Staff templates: ${operation} failed for ${key}`, { event: key, operation, error: String(err?.message || err), code: err?.code });
+    throw err;
+  }
+}
 
 /** Create (or edit) the event's template, then send it for review. */
 const submitStaffTemplate = onCall(async (request) => {
@@ -70,36 +94,51 @@ const submitStaffTemplate = onCall(async (request) => {
 
   if (provider.mode !== "live") {
     await setState(key, {
-      templateId: state.templateId || `sandbox_${payload.name}`, status: "approved", rejectedReason: FieldValue.delete(),
-      submittedAt: Timestamp.now(), approvedAt: Timestamp.now(), submittedText, lastError: null,
+      templateId: state.templateId || `sandbox_${payload.name}`, status: "approved", rejectedReason: DELETE,
+      submittedAt: NOW, approvedAt: NOW, submittedText, lastError: null,
     });
     return { ok: true, status: "approved", mode: "sandbox" };
   }
 
   liveReady(config);
   try {
-    let id = state.templateId;
-    if (id && state.status === "under_review") {
+    const plan = planSubmit(state, payload.name);
+    const pending = plan.target === "pending";
+    // A pending template is its own object inside `arattai`; the live fields stay as they are.
+    const record = (fields) => setState(key, pending ? { pending: fields } : fields);
+    if (plan.deleteId) {
       // Arattai refuses edits while a template is under review, but allows deleting it
       // and creating a new one with the same name: replace it and restart the review.
-      await live.deleteTemplate(config, id);
+      await step(key, "delete template", () => live.deleteTemplate(config, plan.deleteId));
       // Forget the deleted ID straight away, so a failed create is retried as a create.
-      await setState(key, { templateId: FieldValue.delete(), status: "draft" });
-      id = null;
+      await (pending ? setState(key, { pending: DELETE }) : record({ templateId: DELETE, status: "draft" }));
     }
-    if (id) await live.updateTemplate(config, id, payload);
-    else id = (await live.createTemplate(config, payload)).id;
+    const body = { ...payload, name: plan.name };
+    let id = plan.editId;
+    if (id) await step(key, "update template", () => live.updateTemplate(config, id, body));
+    else id = (await step(key, "create template", () => live.createTemplate(config, body))).id;
     if (!id) throw new HttpsError("internal", "Arattai didn't return a template ID.");
-    // Remember the ID before submitting, so a failed submit can be retried as an edit.
-    await setState(key, { templateId: id, status: "draft", submittedText, lastError: null });
-    await live.submitTemplate(config, id);
-    await setState(key, { templateId: id, status: "under_review", rejectedReason: FieldValue.delete(), submittedAt: Timestamp.now(), approvedAt: FieldValue.delete(), submittedText, lastError: null });
-    return { ok: true, status: "under_review", mode: "live" };
+    // Remember the ID before submitting, so a failed submit can be retried.
+    await record({ templateId: id, status: "draft", submittedText, version: plan.version, ...(pending ? {} : { lastError: null }) });
+    await step(key, "submit template", () => live.submitTemplate(config, id));
+    await record({ status: "under_review", rejectedReason: DELETE, submittedAt: NOW, ...(pending ? {} : { approvedAt: DELETE }) });
+    await setState(key, { lastError: null });
+    return { ok: true, status: "under_review", mode: "live", pending };
   } catch (err) {
     await recordError(key, err).catch(() => {});
     throw err;
   }
 });
+
+/** Carry out an applyStatus result: record it, and delete the template a promotion replaced (best effort). */
+async function recordStatus(key, config, result) {
+  await setState(key, result.update);
+  if (result.oldIdToDelete && config) {
+    await live.deleteTemplate(config, result.oldIdToDelete).catch((err) => {
+      logger.error(`Staff templates: couldn't delete the replaced template for ${key}`, { event: key, operation: "delete old template", templateId: result.oldIdToDelete, error: String(err?.message || err) });
+    });
+  }
+}
 
 /** Ask Arattai for the current status of every template that has been created. */
 const refreshStaffTemplates = onCall(async (request) => {
@@ -110,23 +149,23 @@ const refreshStaffTemplates = onCall(async (request) => {
   let checked = 0;
   for (const key of Object.keys(m.EVENTS)) {
     const state = doc[key]?.arattai;
-    if (!state?.templateId) continue;
-    try {
-      const t = await live.getTemplate(config, state.templateId);
-      const update = { status: t.status, lastError: null };
-      update.rejectedReason = t.status === "rejected" && t.reason ? t.reason : FieldValue.delete();
-      if (t.status === "approved" && state.status !== "approved") update.approvedAt = Timestamp.now();
-      await setState(key, update);
-      checked++;
-    } catch (err) {
-      logger.warn(`Staff templates: couldn't refresh ${key}`, err.message);
-      await recordError(key, err).catch(() => {});
+    // The pending one last: if it is approved it replaces the live one.
+    for (const id of [state?.templateId, state?.pending?.templateId].filter(Boolean)) {
+      try {
+        const t = await step(key, "read template status", () => live.getTemplate(config, id));
+        const result = applyStatus(state, id, t.status, t.reason);
+        if (!result) continue;
+        await recordStatus(key, config, result);
+        checked++;
+      } catch (err) {
+        await recordError(key, err).catch(() => {});
+      }
     }
   }
   return { ok: true, mode: "live", checked };
 });
 
-/** Delete the event's template at Arattai and forget it here. The wording is kept. */
+/** Delete the event's template (and any pending one) at Arattai and forget them here. The wording is kept. */
 const deleteStaffTemplate = onCall(async (request) => {
   await requireAdmin(request.auth);
   const key = String(request.data?.key || "");
@@ -134,9 +173,10 @@ const deleteStaffTemplate = onCall(async (request) => {
   checkKey(m, key);
   const state = doc[key]?.arattai;
   if (!state) return { ok: true };
-  if (provider.mode === "live" && state.templateId) {
-    liveReady(config);
-    await live.deleteTemplate(config, state.templateId);
+  if (provider.mode === "live") {
+    const ids = [state.templateId, state.pending?.templateId].filter(Boolean);
+    if (ids.length) liveReady(config);
+    for (const id of ids) await step(key, "delete template", () => live.deleteTemplate(config, id));
   }
   await messagesRef().set({ [key]: { arattai: FieldValue.delete() } }, { merge: true });
   return { ok: true };
@@ -146,19 +186,15 @@ const deleteStaffTemplate = onCall(async (request) => {
 async function applyTemplateApproval({ templateId, status, reason }) {
   const snap = await messagesRef().get();
   const data = snap.exists ? snap.data() : {};
-  const key = Object.keys(data).find((k) => data[k]?.arattai?.templateId === templateId);
-  if (!key) {
+  const found = matchTemplate(data, templateId);
+  if (!found) {
     logger.info("Staff templates: approval for an unknown template", { templateId });
     return false;
   }
-  const update = { [`${key}.arattai.status`]: status, [`${key}.arattai.lastError`]: null };
-  if (status === "approved") {
-    update[`${key}.arattai.approvedAt`] = Timestamp.now();
-    update[`${key}.arattai.rejectedReason`] = FieldValue.delete();
-  } else {
-    update[`${key}.arattai.rejectedReason`] = reason || FieldValue.delete();
-  }
-  await messagesRef().update(update);
+  const result = applyStatus(data[found.key].arattai, templateId, status, reason);
+  const main = await admin.firestore().collection("configs").doc(P.config).get();
+  const config = main.exists ? main.data() : {};
+  await recordStatus(found.key, getProvider(config).mode === "live" ? config : null, result);
   return true;
 }
 

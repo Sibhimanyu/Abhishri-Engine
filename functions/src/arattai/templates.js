@@ -13,6 +13,7 @@ const { resolveAccess } = require("../shared/access");
 const { getProvider } = require("./provider");
 const live = require("./live");
 const { P } = require("./store");
+const { matchTemplate } = require("./templateLifecycle");
 
 const rules = () => import("../shared/templateRules.mjs");
 const messagesRef = () => admin.firestore().collection("configs").doc("staff_messages");
@@ -83,8 +84,7 @@ function parseRow(res) {
 
 /** The event key whose recorded template ID is `id`, or null. `doc` is configs/staff_messages. */
 function staffEventOf(doc, id) {
-  if (!id) return null;
-  return Object.keys(doc || {}).find((k) => doc[k]?.arattai?.templateId === id) || null;
+  return matchTemplate(doc, id)?.key || null;
 }
 
 /** Run `fn` over `items` with at most `n` at a time, keeping the order. */
@@ -142,7 +142,7 @@ const listArattaiTemplates = onCall(async (request) => {
     rows = await fetchSandboxRows();
   }
   const templates = rows
-    .map((r) => ({ ...r, staffEvent: staffEventOf(doc, r.id) }))
+    .map((r) => ({ ...r, staffEvent: staffEventOf(doc, r.id), staffPending: matchTemplate(doc, r.id)?.slot === "pending" }))
     .sort((a, b) => (b.modifiedAt || 0) - (a.modifiedAt || 0) || a.name.localeCompare(b.name));
   return { mode, templates };
 });
@@ -230,8 +230,9 @@ const deleteArattaiTemplate = onCall(async (request) => {
     await sandboxCol().doc(id).delete();
   }
   const snap = await messagesRef().get();
-  const key = staffEventOf(snap.exists ? snap.data() : {}, id);
-  if (key) await messagesRef().set({ [key]: { arattai: FieldValue.delete() } }, { merge: true });
+  const found = matchTemplate(snap.exists ? snap.data() : {}, id);
+  // Deleting a pending template leaves the live one sending.
+  if (found) await messagesRef().set({ [found.key]: { arattai: found.slot === "pending" ? { pending: FieldValue.delete() } : FieldValue.delete() } }, { merge: true });
   return { ok: true };
 });
 

@@ -20,6 +20,7 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { resolveAccess } = require("../shared/access");
 const { getProvider, normalizePhone } = require("./provider");
 const { P } = require("./store");
+const { sendable } = require("./templateLifecycle");
 
 const DEFAULT_APP_URL = "https://abhishri-academy.web.app";
 
@@ -127,8 +128,8 @@ async function sendArattaiNotification(audience, message, cfgIn) {
   const cfg = cfgIn || await loadNotifyConfig();
   if (!cfg.enabled) return { status: "off" };
   // Each event is sent with its own template, and only once Arattai has approved it.
-  const state = cfg.staffTemplates?.[message.event];
-  if (!state || state.status !== "approved" || !state.templateId) {
+  const state = sendable(cfg.staffTemplates?.[message.event]);
+  if (!state) {
     return { status: "skipped", reason: "template not approved", mode: cfg.provider.mode, sent: 0, failed: [], skipped: [] };
   }
   try {

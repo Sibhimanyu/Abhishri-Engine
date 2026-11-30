@@ -64,7 +64,7 @@ export default function TemplateList({ data, loading, error, flash, busyId, onNe
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-brand-primary/10 text-brand-primary text-[11px] font-bold"><Tag size={10} /> {categoryLabel(t.type)}</span>
                   <span className="text-[11px] text-brand-text-dim">{LANGUAGES[t.language] || t.language}</span>
                   <StatusBadge status={statusInfo(t.status)} />
-                  {t.staffEvent && <span className="px-2 py-0.5 rounded bg-black/5 dark:bg-white/5 text-brand-text-dim text-[11px] font-medium">Staff: {EVENTS[t.staffEvent]?.label || t.staffEvent}</span>}
+                  {t.staffEvent && <span className="px-2 py-0.5 rounded bg-black/5 dark:bg-white/5 text-brand-text-dim text-[11px] font-medium">Staff: {EVENTS[t.staffEvent]?.label || t.staffEvent}{t.staffPending ? ' (new wording, not sending yet)' : ''}</span>}
                 </div>
                 {t.status === 'rejected' && t.reason && <p className="text-xs text-red-600 dark:text-red-400">Arattai rejected it: {t.reason}</p>}
                 <p className="text-xs text-brand-text-dim truncate">{t.title ? `${t.title}. ` : ''}{t.body.replace(/\s*\n\s*/g, ' ')}</p>

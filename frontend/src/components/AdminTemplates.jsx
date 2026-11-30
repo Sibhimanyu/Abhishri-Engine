@@ -56,7 +56,7 @@ function StaffBuilder({ eventKey, go, flash, setFlash }) {
       key={`${merged.title}\n${merged.body}`}
       form0={form0} staff={{ key: eventKey, custom }} mode={mode} status={status} reason={status.reason}
       info={info} lastError={state?.lastError} flash={flash}
-      underReview={state?.status === 'under_review'} canDelete={!!state?.templateId}
+      underReview={state?.status === 'under_review' || state?.pending?.status === 'under_review'} canDelete={!!(state?.templateId || state?.pending?.templateId)}
       onSave={async (f) => { await saveWording(wording(f)); setFlash({ ok: true, text: 'Wording saved.' }); }}
       onSubmit={async (f) => {
         if (dirty(f)) await saveWording(wording(f));
@@ -114,7 +114,7 @@ export default function AdminTemplates() {
   };
 
   const remove = async (t) => {
-    const staff = t.staffEvent ? `\n\nThis is the template for the "${EVENTS[t.staffEvent]?.label || t.staffEvent}" staff notification. That notification stops until a new template is submitted and approved.` : '';
+    const staff = t.staffEvent && t.staffPending ? `\n\nThis is the new wording for the "${EVENTS[t.staffEvent]?.label || t.staffEvent}" staff notification. The approved template keeps sending.` : t.staffEvent ? `\n\nThis is the template for the "${EVENTS[t.staffEvent]?.label || t.staffEvent}" staff notification. That notification stops until a new template is submitted and approved.` : '';
     if (!window.confirm(`Delete the template "${t.name}"?${staff}`)) return;
     setBusyId(t.id);
     try {
