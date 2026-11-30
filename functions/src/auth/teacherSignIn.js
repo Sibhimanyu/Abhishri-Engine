@@ -16,6 +16,7 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { createTeacherSignIn, normalizePhone, MAX_ATTEMPTS } = require("./teacherCode");
 const { getProvider } = require("../arattai/provider");
 const { P } = require("../arattai/store");
+const { sendable } = require("../arattai/templateLifecycle");
 
 const EVENT = "signInCode";
 const db = () => admin.firestore();
@@ -79,8 +80,8 @@ const sender = {
       db().collection("configs").doc("staff_messages").get(),
     ]);
     const provider = getProvider(main.exists ? main.data() : {});
-    const state = msgs.exists ? msgs.data()[EVENT]?.arattai : null;
-    if (!state || state.status !== "approved" || !state.templateId) throw new Error("the sign-in code template isn't approved yet (Settings > Templates)");
+    const state = sendable(msgs.exists ? msgs.data()[EVENT]?.arattai : null);
+    if (!state) throw new Error("the sign-in code template isn't approved yet (Settings > Templates)");
     const { templateValues, mergeMessages } = await import("../shared/staffMessages.mjs");
     const wording = state.submittedText || mergeMessages(msgs.data())[EVENT];
     const message = { event: EVENT, values: templateValues(wording, { code }) };

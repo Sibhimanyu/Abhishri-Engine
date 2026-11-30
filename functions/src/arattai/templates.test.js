@@ -59,3 +59,8 @@ test("toMillis", () => {
   assert.equal(toMillis("2026-11-01T00:00:00Z"), Date.parse("2026-11-01T00:00:00Z"));
   assert.equal(toMillis(null), null);
 });
+
+test("staffEventOf also matches a pending template id", () => {
+  const doc = { birthdays: { arattai: { templateId: "77", pending: { templateId: "88" } } } };
+  assert.equal(staffEventOf(doc, "88"), "birthdays");
+});
