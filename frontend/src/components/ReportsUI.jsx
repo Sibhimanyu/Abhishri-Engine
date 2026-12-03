@@ -1,6 +1,9 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { ChevronDown, Check, Search, ArrowUp, ArrowDown, Inbox, ChevronLeft, ChevronRight, ArrowUpDown, Bookmark, Trash2, Plus } from 'lucide-react';
+import { useState, useRef, useEffect, useMemo } from 'react';
+import { ChevronDown, Check, Search, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, ArrowUpDown, Bookmark, Trash2, Plus } from 'lucide-react';
 import { INR, INRShort, pct, fmtPct, colorAt } from '../utils/reportUtils';
+import { EmptyState } from '../ui/Layout';
+import { Field } from '../ui/Field';
+import { controlClass } from '../ui/styles';
 
 /**
  * Presentational building blocks shared by every report view. Nothing here talks to
@@ -16,37 +19,15 @@ const TONES = {
   amber: 'text-amber-600 dark:text-amber-400 bg-amber-500/10',
   neutral: 'text-brand-text-dim bg-black/5 dark:bg-white/5'
 };
+// The Alert tone names work on Pills too.
+TONES.error = TONES.red; TONES.warning = TONES.amber; TONES.info = TONES.blue; TONES.success = TONES.green;
 
 /* ------------------------------------------------------------------ layout */
 
-export function SectionCard({ title, subtitle, actions, children, className = '' }) {
-  return (
-    <div className={`bg-brand-card border border-brand-card-border rounded-xl shadow-sm overflow-hidden ${className}`}>
-      {(title || actions) && (
-        <div className="px-4 md:px-6 py-4 border-b border-brand-card-border flex flex-wrap items-center justify-between gap-3 bg-black/[0.02] dark:bg-white/[0.02]">
-          <div>
-            {title && <h3 className="font-bold text-brand-text">{title}</h3>}
-            {subtitle && <p className="text-xs text-brand-text-dim mt-0.5">{subtitle}</p>}
-          </div>
-          {actions && <div className="flex items-center gap-2">{actions}</div>}
-        </div>
-      )}
-      {children}
-    </div>
-  );
-}
-
-export function EmptyState({ title = 'Nothing to report', hint, icon: Icon = Inbox }) {
-  return (
-    <div className="py-16 flex flex-col items-center justify-center text-center px-6">
-      <div className="w-12 h-12 rounded-full bg-black/5 dark:bg-white/5 flex items-center justify-center mb-3">
-        <Icon size={22} className="text-brand-text-dim" />
-      </div>
-      <p className="font-bold text-brand-text">{title}</p>
-      {hint && <p className="text-sm text-brand-text-dim mt-1 max-w-sm">{hint}</p>}
-    </div>
-  );
-}
+// SectionCard, EmptyState, Field, Select and TextInput live in ../ui now; re-exported here so
+// existing imports keep working.
+export { SectionCard, EmptyState } from '../ui/Layout';
+export { Field, Select, TextInput } from '../ui/Field';
 
 /* ------------------------------------------------------------------ stats */
 
@@ -109,34 +90,7 @@ function useDismiss(ref, onDismiss, active) {
   }, [ref, onDismiss, active]);
 }
 
-const CONTROL = 'bg-brand-bg border border-brand-card-border rounded-lg px-3 py-2 text-sm text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary transition-colors';
-
-export function Field({ label, children, className = '' }) {
-  return (
-    <div className={`flex flex-col gap-1 ${className}`}>
-      <label className="text-[10px] font-bold uppercase tracking-wider text-brand-text-dim">{label}</label>
-      {children}
-    </div>
-  );
-}
-
-export function Select({ value, onChange, options, className = '', ...rest }) {
-  return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className={`${className.includes('bg-transparent') ? '' : CONTROL} ${className}`} {...rest}>
-      {options.map(o => <option key={o.id ?? o.value} value={o.id ?? o.value}>{o.label}</option>)}
-    </select>
-  );
-}
-
-export function TextInput({ value, onChange, placeholder, type = 'text', className = '' }) {
-  return (
-    <input
-      type={type} value={value} placeholder={placeholder}
-      onChange={(e) => onChange(e.target.value)}
-      className={`${CONTROL} ${className}`}
-    />
-  );
-}
+const CONTROL = controlClass;
 
 /**
  * Checkbox dropdown. An EMPTY selection means "no filter applied" (everything passes) —
