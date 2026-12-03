@@ -25,13 +25,7 @@ for (const [name, w, h, p, extra] of shots) {
   page.on('pageerror', e => console.log('pageerror', e.message));
   await page.goto(`${base}?path=${p}${extra}`);
   await page.waitForTimeout(1000);
-  const tels = page.locator('input[type=tel]');
-  console.log(name, 'phone inputs:', await tels.count());
-  await tels.nth(0).fill('09566562440'); await tels.nth(0).blur();
-  await tels.nth(1).fill('9842689913, 865502456'); await tels.nth(1).blur();
-  await tels.nth(1).scrollIntoViewIfNeeded();
-  await page.waitForTimeout(300);
-  console.log(' first now:', await tels.nth(0).inputValue());
+  await page.locator('input[type=tel]').first().fill('09566562440'); await page.locator('input[type=tel]').first().blur();
   await page.screenshot({ path: `${out}/${name}.png` });
 }
 await browser.close(); await server.close();
