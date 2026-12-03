@@ -19,6 +19,7 @@ export default function StaffDirectory() {
   const [selectedStaffId, setSelectedStaffId] = useState(null);
   const [selectedStaffDefaultName, setSelectedStaffDefaultName] = useState('');
   const [isAddingStaff, setIsAddingStaff] = useState(false);
+  const [showLeft, setShowLeft] = useState(false);
 
   const handleCreateStaff = async (e) => {
     // Migrated to StaffOnboardingForm
@@ -146,7 +147,10 @@ export default function StaffDirectory() {
     }
   });
 
-  const staffList = Array.from(staffByEmail.values()).map(({ uid, data, profile }) => {
+  // status 'left' = has left (a missing status means active). A teacher_<id> sign-in account
+  // points at its staff record by staffId.
+  const leftStaffIds = new Set(Object.values(staff).filter(s => s.status === 'left').map(s => s.id));
+  const allStaff = Array.from(staffByEmail.values()).map(({ uid, data, profile }) => {
     const userEmail = data.email || profile.email || uid;
     return {
       id: uid,
@@ -161,10 +165,13 @@ export default function StaffDirectory() {
         bloodGroup: profile.bloodGroup || '',
         address: profile.address || '',
         emergencyContact: profile.emergencyContact || '',
-        walletEnabled: !!profile.walletEnabled,
-        hasProfile: !!profile.name
+        hasProfile: !!profile.name,
+        hasLeft: profile.status === 'left' || (!!data.staffId && leftStaffIds.has(String(data.staffId)))
       };
-    })
+    });
+  const leftCount = allStaff.filter(s => s.hasLeft).length;
+  const staffList = allStaff
+    .filter(s => showLeft || !s.hasLeft)
     .filter(s => 
       (s.name || '').toLowerCase().includes(search.toLowerCase()) || 
       (s.designation || '').toLowerCase().includes(search.toLowerCase()) ||
@@ -177,8 +184,21 @@ export default function StaffDirectory() {
       
       {/* Controls */}
       <div className="bg-brand-card border border-brand-card-border rounded-xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="text-sm font-medium text-brand-text-dim px-2">
-          {staffList.length} Staff Profiles
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-2">
+          <div className="text-sm font-medium text-brand-text-dim">
+            {staffList.length} Staff Profiles
+          </div>
+          {leftCount > 0 && (
+            <label className="flex items-center gap-2 text-sm text-brand-text-dim cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={showLeft}
+                onChange={e => setShowLeft(e.target.checked)}
+                className="w-4 h-4 accent-brand-primary"
+              />
+              Show people who left ({leftCount})
+            </label>
+          )}
         </div>
         
         <div className="flex flex-1 md:justify-end items-center gap-3 min-w-0">
@@ -227,6 +247,11 @@ export default function StaffDirectory() {
                     </div>
                     <div>
                       <h4 className="font-bold text-brand-text transition-colors">{member.name || 'Unnamed'}</h4>
+                      {member.hasLeft && (
+                        <span className="text-[10px] uppercase tracking-wide font-bold px-2 py-0.5 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 mr-1">
+                          Left
+                        </span>
+                      )}
                       {member.wing && (
                         <span className="text-[10px] uppercase tracking-wide font-bold px-2 py-0.5 rounded-full bg-brand-primary/10 text-brand-primary border border-brand-primary/20">
                           {member.wing}

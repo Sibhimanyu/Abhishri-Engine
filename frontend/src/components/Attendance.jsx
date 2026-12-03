@@ -73,7 +73,8 @@ export default function Attendance() {
           if (!canViewStaff) return;
           const snap = await getDocs(collection(firestore, 'staff'));
           const data = [];
-          snap.forEach(doc => data.push({ id: doc.id, ...doc.data() }));
+          // People marked as left (status 'left') aren't on the roll; a missing status means active.
+          snap.forEach(doc => { if (doc.data().status !== 'left') data.push({ id: doc.id, ...doc.data() }); });
           data.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
           if (!cancelled) setEntities(data);
         } else {

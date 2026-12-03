@@ -50,6 +50,7 @@ test("unknown, switched-off, admin and pro numbers get the same answer and no co
     ["unknown number", setup({ staff: [] })],
     ["switched off", setup({ staff: [{ ...TEACHER, arattaiSignIn: false }] })],
     ["no flag", setup({ staff: [{ ...TEACHER, arattaiSignIn: undefined }] })],
+    ["marked as left", setup({ staff: [{ ...TEACHER, status: "left" }] })],
     ["admin", setup({ staff: [{ ...TEACHER, email: "a@x.in" }], roles: { "a@x.in": { role: "admin" } } })],
     ["super admin flag", setup({ staff: [{ ...TEACHER, email: "a@x.in" }], roles: { "a@x.in": { role: "teacher", isAdmin: true } } })],
     ["pro", setup({ staff: [{ ...TEACHER, email: "p@x.in" }], roles: { "p@x.in": { role: "pro" } } })],

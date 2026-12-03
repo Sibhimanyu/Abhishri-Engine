@@ -163,7 +163,10 @@ export default function FeesStaffWallets() {
     }
   };
 
+  // People marked as left (status 'left'; a missing status means active) drop out of the list
+  // once their wallet is settled. Until then they stay, so money still owed isn't hidden.
   const filteredStaff = staff.filter(s => {
+    if (s.status === 'left' && getStaffWalletTotals(s.id).balance === 0) return false;
     return (s.name || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
            (s.designation || '').toLowerCase().includes(searchTerm.toLowerCase());
   }).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
@@ -248,7 +251,7 @@ export default function FeesStaffWallets() {
                   return (
                     <tr key={s.id} className="border-b border-brand-card-border hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
                       <td className="px-6 py-4 font-bold text-brand-text">
-                        {s.name}
+                        {s.name}{s.status === 'left' && <span className="ml-2 text-[10px] uppercase tracking-wide font-bold text-red-600 dark:text-red-400">Left</span>}
                       </td>
                       <td className="px-6 py-4">{s.designation || 'N/A'}</td>
                       <td className="px-6 py-4 text-green-600 dark:text-green-500 font-medium">₹{totals.credits.toLocaleString('en-IN')}</td>
@@ -289,7 +292,7 @@ export default function FeesStaffWallets() {
               <div key={s.id} className="px-4 py-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="font-bold text-brand-text text-sm break-words">{s.name}</div>
+                    <div className="font-bold text-brand-text text-sm break-words">{s.name}{s.status === 'left' && <span className="ml-2 text-[10px] uppercase tracking-wide font-bold text-red-600 dark:text-red-400">Left</span>}</div>
                     <div className="text-xs text-brand-text-dim break-words">{s.designation || 'N/A'}</div>
                   </div>
                   <div className="text-right shrink-0">

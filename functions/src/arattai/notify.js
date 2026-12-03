@@ -21,6 +21,7 @@ const { resolveAccess } = require("../shared/access");
 const { getProvider, normalizePhone } = require("./provider");
 const { P } = require("./store");
 const { sendable } = require("./templateLifecycle");
+const {isLeft} = require("../auth/staffAccess");
 
 const DEFAULT_APP_URL = "https://abhishri-academy.web.app";
 
@@ -183,6 +184,9 @@ const EVERYONE_GETS = ["Your approvals (approved or sent back)"];
 async function listRecipients(cfg) {
   const db = admin.firestore();
   const [usersSnap, staffSnap] = await Promise.all([db.collection("allowed_users").get(), db.collection("staff").get()]);
+  // People marked as left aren't messaged (a missing status means active). An admin keeps
+  // their row: their own access is never removed for leaving (see ../auth/staffAccess.js).
+  const leftIds = new Set(staffSnap.docs.filter((d) => isLeft(d.data())).map((d) => d.id));
   const seen = new Set();
   const users = [];
   const covered = new Set(); // staff ids already shown through an app user
@@ -210,9 +214,9 @@ async function listRecipients(cfg) {
       overridePhone: cfg.phoneMap[email] || null,
       gets: isAdmin ? [...ADMIN_GETS, ...EVERYONE_GETS] : [...EVERYONE_GETS],
     };
-  }));
+  })).then((all) => all.filter((row) => row.isAdmin || !leftIds.has(row.staffId)));
   for (const d of staffSnap.docs) {
-    if (covered.has(d.id)) continue;
+    if (covered.has(d.id) || leftIds.has(d.id)) continue;
     const sd = d.data();
     const email = String(sd.email || "").trim().toLowerCase();
     const own = normalizePhone(sd.phone);

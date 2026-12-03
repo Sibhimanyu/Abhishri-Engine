@@ -14,6 +14,7 @@ const crypto = require("crypto");
 const logger = require("firebase-functions/logger");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { createTeacherSignIn, normalizePhone, MAX_ATTEMPTS } = require("./teacherCode");
+const {isLeft} = require("./staffAccess");
 const { getProvider } = require("../arattai/provider");
 const { P } = require("../arattai/store");
 const { sendable } = require("../arattai/templateLifecycle");
@@ -27,7 +28,7 @@ const store = {
     // Phones are stored as typed ("98765 43210"), so compare them normalised, over the few
     // staff an admin has switched on.
     const snap = await db().collection("staff").where("arattaiSignIn", "==", true).get();
-    const hit = snap.docs.find((d) => normalizePhone(d.data().phone) === phone);
+    const hit = snap.docs.find((d) => !isLeft(d.data()) && normalizePhone(d.data().phone) === phone);
     return hit ? { id: hit.id, ...hit.data() } : null;
   },
   async roleForEmail(email) {
@@ -119,7 +120,10 @@ const verifyTeacherCode = onCall(async (request) => {
   }
   const auth = admin.auth();
   try {
-    await auth.getUser(result.uid);
+    const user = await auth.getUser(result.uid);
+    // Disabled by revokeStaffAccess when sign-in was switched off or they left. They passed
+    // the eligibility check just now, so an admin has switched it back on.
+    if (user.disabled) await auth.updateUser(result.uid, {disabled: false});
   } catch (err) {
     if (err.code !== "auth/user-not-found") throw err;
     await auth.createUser({ uid: result.uid, displayName: result.name || undefined });
