@@ -108,9 +108,10 @@ exports.getParentAttendance = onCall(async (request) => {
   }
 
   const db = admin.database();
+  const {attendancePath} = await import("../shared/attendanceKey.mjs");
   const statuses = {};
   await Promise.all(days.map(async (key) => {
-    const snap = await db.ref(`modules/student_directory/attendance/${key}/${studentId}/status`).get();
+    const snap = await db.ref(`${attendancePath("students", key, studentId)}/status`).get();
     const status = snap.val();
     if (["present", "absent", "late"].includes(status)) statuses[key] = status;
   }));

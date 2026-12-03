@@ -7,6 +7,7 @@ import Alert from '../ui/Alert';
 import { controlClass } from '../ui/styles';
 import { localKey, parseISODate, startOfMonth, endOfMonth, addDays } from '../utils/reportUtils';
 import { summarize } from '../utils/attendanceHistory';
+import { attendancePath, byPerson } from '../../../functions/src/shared/attendanceKey.mjs';
 
 const RANGES = [
   { id: '30', label: 'Last 30 days' },
@@ -46,18 +47,18 @@ const BADGE_STYLE = {
 const fmtDate = (dk) => parseISODate(dk).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
 // One person's attendance: counts, a day-by-day strip, and every absent / late day with its reason.
-export default function AttendanceHistory({ entity, modulePath, staff, initialRange = '30', onClose }) {
+export default function AttendanceHistory({ entity, kind, staff, initialRange = '30', onClose }) {
   const [rangeId, setRangeId] = useState(initialRange);
   const [loaded, setLoaded] = useState({ key: '', days: {} });
   const keys = useMemo(() => rangeKeys(rangeId), [rangeId]);
-  const loadKey = `${modulePath}|${rangeId}`;
+  const loadKey = `${kind}|${rangeId}`;
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all(keys.map(dk => get(ref(rtdb, `modules/${modulePath}/attendance/${dk}`))))
+    Promise.all(keys.map(dk => get(ref(rtdb, attendancePath(kind, dk)))))
       .then(snaps => {
         const days = {};
-        snaps.forEach((snap, i) => { if (snap.exists()) days[keys[i]] = snap.val() || {}; });
+        snaps.forEach((snap, i) => { if (snap.exists()) days[keys[i]] = byPerson(snap.val()); });
         if (!cancelled) setLoaded({ key: loadKey, days });
       })
       .catch(err => {
@@ -65,7 +66,7 @@ export default function AttendanceHistory({ entity, modulePath, staff, initialRa
         if (!cancelled) setLoaded({ key: loadKey, days: {}, failed: true });
       });
     return () => { cancelled = true; };
-  }, [keys, modulePath, loadKey]);
+  }, [keys, kind, loadKey]);
 
   const ready = loaded.key === loadKey;
   const summary = useMemo(() => (ready ? summarize(loaded.days, entity, { staff }) : null), [ready, loaded, entity, staff]);

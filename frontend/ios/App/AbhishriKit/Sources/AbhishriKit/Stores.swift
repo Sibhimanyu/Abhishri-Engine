@@ -68,10 +68,13 @@ public final class StaffStore {
 /// Attendance lives in the Realtime Database, one node per local day:
 ///   modules/student_directory/attendance/{YYYY-MM-DD}/{studentId}  (preschool + tuition)
 ///   modules/staff_directory/attendance/{YYYY-MM-DD}/{staffId}
-/// exactly the paths Attendance.jsx and the nightly aggregate use.
+/// Ids are stored encoded (staff ids are often emails, which can't be RTDB keys), so every
+/// path and key goes through AttendanceKey, the same rule the web and functions use.
 public enum AttendanceModule: String {
     case students = "student_directory"
     case staff = "staff_directory"
+
+    var kind: AttendanceKey.Kind { self == .staff ? .staff : .students }
 }
 
 @MainActor
@@ -91,15 +94,15 @@ public final class AttendanceDay {
     /// Follow one day live, so two teachers marking the same sheet see each other.
     public func observe(_ module: AttendanceModule, day: String) {
         stop()
-        let ref = Database.database().reference(withPath: "modules/\(module.rawValue)/attendance/\(day)")
+        let ref = Database.database().reference(withPath: AttendanceKey.path(module.kind, day: day))
         self.ref = ref
         let current = generation
         handle = ref.observe(.value, with: { [weak self] snap in
             let value = snap.value as? [String: Any] ?? [:]
             var out: [String: AttendanceStatus] = [:]
-            for (id, rec) in value {
+            for (key, rec) in value {
                 if let s = (rec as? [String: Any])?["status"] as? String, let status = AttendanceStatus(rawValue: s) {
-                    out[id] = status
+                    out[AttendanceKey.personId(key)] = status
                 }
             }
             Task { @MainActor in
@@ -129,7 +132,7 @@ public final class AttendanceDay {
     /// Same record shape the web writes. The database rules check the caller's mirrored
     /// permissions (rtdb_permissions/{uid}), so a user without `mark` is refused there too.
     public static func mark(_ module: AttendanceModule, day: String, id: String, status: AttendanceStatus, by email: String) async throws {
-        try await Database.database().reference(withPath: "modules/\(module.rawValue)/attendance/\(day)/\(id)").setValue([
+        try await Database.database().reference(withPath: AttendanceKey.path(module.kind, day: day, personId: id)).setValue([
             "status": status.rawValue,
             "timestamp": ServerValue.timestamp(),
             "performedBy": email,
@@ -144,11 +147,11 @@ public final class AttendanceDay {
         return try await withThrowingTaskGroup(of: (String, [String: AttendanceStatus]).self) { group in
             for key in keys {
                 group.addTask {
-                    let snap = try await Database.database().reference(withPath: "modules/\(module.rawValue)/attendance/\(key)").getData()
+                    let snap = try await Database.database().reference(withPath: AttendanceKey.path(module.kind, day: key)).getData()
                     var out: [String: AttendanceStatus] = [:]
-                    for (id, rec) in snap.value as? [String: Any] ?? [:] {
+                    for (stored, rec) in snap.value as? [String: Any] ?? [:] {
                         if let s = (rec as? [String: Any])?["status"] as? String, let status = AttendanceStatus(rawValue: s) {
-                            out[id] = status
+                            out[AttendanceKey.personId(stored)] = status
                         }
                     }
                     return (key, out)

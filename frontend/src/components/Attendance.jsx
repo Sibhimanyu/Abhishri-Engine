@@ -12,6 +12,7 @@ import { tapAction, cleanNote, NEEDS_NOTE, NOTE_MAX } from '../utils/attendanceM
 import { studentsInClass, NO_CLASS } from '../utils/reportClasses';
 import { useReportClasses } from '../utils/useReportClasses';
 import { summarize } from '../utils/attendanceHistory';
+import { attendancePath, byPerson } from '../../../functions/src/shared/attendanceKey.mjs';
 import AttendanceHistory from './AttendanceHistory';
 import { notify } from '../ui/dialogs';
 import Segmented from '../ui/Segmented';
@@ -19,6 +20,9 @@ import Alert from '../ui/Alert';
 import Button from '../ui/Button';
 import { EmptyState } from '../ui/Layout';
 import { controlClass } from '../ui/styles';
+
+// Which attendance node a tab reads: staff, or students (preschool and tuition share one).
+const kindOf = (tab) => (tab === 'staff' ? 'staff' : 'students');
 
 // Width of the attendance report window, in calendar days.
 const REPORT_DAYS = 30;
@@ -110,11 +114,11 @@ export default function Attendance() {
   useEffect(() => {
     if (mode !== 'mark' || !selectedDate) return;
     const key = `${activeTab}|${selectedDate}`;
-    let modulePath = activeTab === 'staff' ? 'staff_directory' : 'student_directory';
-    const dbRef = ref(rtdb, `modules/${modulePath}/attendance/${selectedDate}`);
-    
+    const dbRef = ref(rtdb, attendancePath(kindOf(activeTab), selectedDate));
+
+    // Stored keys are encoded (emails can't be RTDB keys); the sheet works in person ids.
     const unsubscribe = onValue(dbRef, (snap) => {
-      setAttendanceSnap({ key, data: snap.val() || {} });
+      setAttendanceSnap({ key, data: byPerson(snap.val()) });
     }, (err) => {
       console.error('Failed to load attendance for', selectedDate, err);
     });
@@ -135,7 +139,7 @@ export default function Attendance() {
 
     async function fetchReport() {
       setLoadingReport(true);
-      const modulePath = activeTab === 'staff' ? 'staff_directory' : 'student_directory';
+      const kind = kindOf(activeTab);
       const days = [];
       for (let i = 0; i < REPORT_DAYS; i++) {
         const d = new Date();
@@ -144,9 +148,9 @@ export default function Attendance() {
       }
 
       try {
-        const snaps = await Promise.all(days.map(dk => get(ref(rtdb, `modules/${modulePath}/attendance/${dk}`))));
+        const snaps = await Promise.all(days.map(dk => get(ref(rtdb, attendancePath(kind, dk)))));
         const byDay = {};
-        snaps.forEach((snap, i) => { if (snap.exists()) byDay[days[i]] = snap.val() || {}; });
+        snaps.forEach((snap, i) => { if (snap.exists()) byDay[days[i]] = byPerson(snap.val()); });
         if (!cancelled) setReportDays(byDay);
       } catch (err) {
         console.error("Failed to fetch attendance report:", err);
@@ -215,8 +219,7 @@ export default function Attendance() {
     // Only people on that day's roster: never a student who had left by then.
     if (!roster.some(e => e.id === entityId)) return null;
 
-    let modulePath = activeTab === 'staff' ? 'staff_directory' : 'student_directory';
-    return ref(rtdb, `modules/${modulePath}/attendance/${selectedDate}/${entityId}`);
+    return ref(rtdb, attendancePath(kindOf(activeTab), selectedDate, entityId));
   };
 
   const saveFailed = (err) => {
@@ -601,7 +604,7 @@ export default function Attendance() {
         <AttendanceHistory
           entity={historyFor}
           staff={activeTab === 'staff'}
-          modulePath={activeTab === 'staff' ? 'staff_directory' : 'student_directory'}
+          kind={kindOf(activeTab)}
           onClose={() => setHistoryFor(null)}
         />
       )}
