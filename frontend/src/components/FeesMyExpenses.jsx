@@ -21,6 +21,11 @@ import { controlClass, buttonClass } from '../ui/styles';
 import { walletTotals } from '../../../functions/src/shared/wallet.mjs';
 import imageCompression from 'browser-image-compression';
 
+// A new expense: paid by the school, blank category (= the first on the list), on `dateStr`.
+const blankExpense = (dateStr) => ({ source: 'office', amount: '', category: '', details: '', date: dateStr, file: null });
+// The form compared for unsaved changes (a picked file is checked on its own).
+const formKey = (data) => JSON.stringify({ ...data, file: null });
+
 // Labels in the Log Expense dialog.
 const LABEL = 'block text-sm font-bold text-brand-text mb-1.5';
 
@@ -45,24 +50,18 @@ export default function FeesMyExpenses() {
   const [walletBalance, setWalletBalance] = useState(0);
 
   // Modal
-  const [isLogExpenseOpen, setIsLogExpenseOpen] = useState(false);
   const location = useLocation();
+  // Opened straight to Log Expense when another screen navigates here with { action: 'add' }.
+  const [isLogExpenseOpen, setIsLogExpenseOpen] = useState(() => location.state?.action === 'add');
 
   useEffect(() => {
-    if (location.state?.action === 'add') {
-      setIsLogExpenseOpen(true);
-      window.history.replaceState({}, document.title);
-    }
+    if (location.state?.action === 'add') window.history.replaceState({}, document.title);
   }, [location.state]);
 
-  const [expenseData, setExpenseData] = useState({ 
-    source: 'office', // 'office' or 'staff_wallet'
-    amount: '', 
-    category: '', // blank = the first category on the list
-    details: '', 
-    date: localKey(new Date()), 
-    file: null 
-  });
+  const [expenseData, setExpenseData] = useState(() => blankExpense(localKey(new Date())));
+  // The form as it was when the dialog opened (without the picked file), to tell whether
+  // anything was changed.
+  const [expenseAtOpen, setExpenseAtOpen] = useState(() => formKey(blankExpense(localKey(new Date()))));
   const [isSaving, setIsSaving] = useState(false);
   const [previewImage, setPreviewImage] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
@@ -177,13 +176,9 @@ export default function FeesMyExpenses() {
 
   const chosenCategory = expenseData.category || categoryChoices[0] || '';
 
-  // The form as it was when the dialog opened (without the picked file), to tell whether
-  // anything was changed.
-  const [expenseAtOpen, setExpenseAtOpen] = useState('');
-  const formKey = (data) => JSON.stringify({ ...data, file: null });
-
   const resetExpenseForm = (dateStr) => {
-    setExpenseData({ source: 'office', amount: '', category: '', details: '', date: dateStr, file: null });
+    setExpenseData(blankExpense(dateStr));
+    setExpenseAtOpen(formKey(blankExpense(dateStr)));
     setEditingExpense(null);
   };
 
@@ -389,7 +384,7 @@ export default function FeesMyExpenses() {
           <h2 className="text-lg font-bold text-brand-text">Expense History</h2>
           <Button
             variant="primary" icon={Plus}
-            onClick={() => { setEditingExpense(null); setExpenseAtOpen(formKey(expenseData)); setIsLogExpenseOpen(true); }}
+            onClick={() => { setEditingExpense(null); setIsLogExpenseOpen(true); }}
           >
             Log Expense
           </Button>
