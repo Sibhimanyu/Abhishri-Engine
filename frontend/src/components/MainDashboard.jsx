@@ -6,6 +6,7 @@ import { classifyIncomeTx, localKey, isOnRolls } from '../utils/reportUtils';
 import { SkeletonBar } from './AppSkeleton';
 import { useAuth } from '../context/AuthContext';
 import { communicationsPath } from '../utils/messagingChannels';
+import { attendancePath } from '../../../functions/src/shared/attendanceKey.mjs';
 import { Link, useNavigate } from 'react-router-dom';
 import { 
   Users, CreditCard, ClipboardCheck, Briefcase, 
@@ -247,8 +248,8 @@ export default function MainDashboard() {
 
   // 4. Today's Live Attendance Counts from Realtime Database
   useEffect(() => {
-    const studentAttRef = ref(rtdb, `modules/student_directory/attendance/${todayStr}`);
-    const staffAttendanceRef = ref(rtdb, `modules/staff_directory/attendance/${todayStr}`);
+    const studentAttRef = ref(rtdb, attendancePath('students', todayStr));
+    const staffAttendanceRef = ref(rtdb, attendancePath('staff', todayStr));
 
     const unsubStudentAtt = onValue(studentAttRef, (snap) => {
       let presentCount = 0;

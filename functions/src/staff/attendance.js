@@ -2,6 +2,9 @@ const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
 const {verifiedEmail} = require("../shared/access");
 
+// Where a person's mark lives (staff ids are often emails, which can't be RTDB keys).
+const attendanceKeys = () => import("../shared/attendanceKey.mjs");
+
 const ATTENDANCE_CONFIG = admin.firestore().collection("configs").doc("attendance");
 
 function requireAuth(request) {
@@ -203,7 +206,8 @@ exports.selfMarkStaffAttendance = onCall(async (request) => {
     device: request.data.device || null,
   };
 
-  await admin.database().ref(`modules/staff_directory/attendance/${dateKey}/${staff.id}`).set(attendanceRecord);
+  const {attendancePath} = await attendanceKeys();
+  await admin.database().ref(attendancePath("staff", dateKey, staff.id)).set(attendanceRecord);
   await admin.firestore().collection("audit_logs").add({
     action: "SELF_MARK_STAFF_ATTENDANCE",
     module: "staff_directory",
