@@ -102,7 +102,7 @@ Funding adds to it; their wallet expenses take from it. The balance is worked ou
 entries.
 _Avoid_: Petty cash (check), advance
 
-**Staff left** (check: being built):
+**Staff left**:
 A staff member who no longer works at the school: marked as left instead of deleted. They
 can't sign in and drop out of lists, but their wallet and expense history is kept. A staff
 record with no status is working.

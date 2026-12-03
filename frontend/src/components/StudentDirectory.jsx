@@ -112,8 +112,8 @@ export default function StudentDirectory() {
     );
   }
 
-  // "Active" means on the rolls today, so a student serving out a notice period (exit
-  // date still ahead) stays in Active, tagged as leaving, until that date passes.
+  // "On rolls" means on the rolls today, so a student serving out a notice period (exit
+  // date still ahead) stays on rolls, tagged as leaving, until that date passes.
   const activeCount = students.filter(s => isOnRolls(s)).length;
   const discontinuedCount = students.length - activeCount;
 
@@ -142,7 +142,7 @@ export default function StudentDirectory() {
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1 lg:justify-end">
             <div className="flex bg-black/5 dark:bg-white/5 rounded-lg p-1 self-start">
               {[
-                { id: 'active', label: `Active (${activeCount})` },
+                { id: 'active', label: `On rolls (${activeCount})` },
                 { id: 'discontinued', label: `Discontinued (${discontinuedCount})` },
                 { id: 'all', label: 'All' }
               ].map(opt => (

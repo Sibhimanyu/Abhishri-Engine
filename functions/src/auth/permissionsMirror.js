@@ -4,7 +4,7 @@ const logger = require('firebase-functions/logger');
 const admin = require('firebase-admin');
 const { enforcePhoneSignIn } = require('./phoneSignIn');
 
-// Mirrors the module/action set and fallback logic defined in firestore.rules' getPerm().
+// Mirrors the module/action set of firestore.rules' getPerm(); no built-in defaults.
 const MODULE_ACTIONS = {
   staff_directory: ['view', 'manage', 'delete'],
   student_directory: ['view', 'manage', 'delete'],
@@ -15,37 +15,22 @@ const MODULE_ACTIONS = {
   smart_campus: ['view', 'control', 'scenes', 'config']
 };
 
-function fallbackPerms(role) {
-  const isPro = role === 'pro';
-  const isTeach = role === 'teacher';
-  return {
-    staff_directory: { view: !isTeach, manage: isPro, delete: false },
-    student_directory: { view: true, manage: isPro, delete: false },
-    attendance: { view: true, mark: isTeach || isPro, edit: isPro },
-    fees_accounting: { view: false, view_dashboard: false, config: false, ledger: false, trans_add: isPro, trans_void: isPro, trans_delete: false, exp_own: !isTeach, exp_all: false, wallet_view_own: !isTeach, wallet_edit_own: false },
-    whatsapp_sender: { access: false, broadcast: false, manage: false },
-    arattai_sender: { access: false, broadcast: false, manage: false },
-    smart_campus: { view: isPro, control: isPro, scenes: false, config: false }
-  };
-}
-
 async function resolvePermissions(db, userData) {
   const isAdmin = userData.isAdmin === true;
   const role = userData.role || 'staff';
   const direct = userData.permissions || {};
   const groupSnap = await db.collection('permission_groups').doc(role).get();
   const groupPerms = groupSnap.exists ? (groupSnap.data().permissions || {}) : null;
-  const fallback = fallbackPerms(role);
 
   const resolved = {};
   for (const [module, actions] of Object.entries(MODULE_ACTIONS)) {
     resolved[module] = {};
     for (const action of actions) {
       const directVal = !!(direct[module] && direct[module][action] === true);
-      const groupOrFallbackVal = groupPerms
-        ? !!(groupPerms[module] && groupPerms[module][action] === true)
-        : fallback[module][action] === true;
-      resolved[module][action] = isAdmin || directVal || groupOrFallbackVal;
+      // No built-in defaults: a role without a permission_groups doc gets only direct grants
+      // (same rule as firestore.rules permFor and shared/access.js).
+      const groupVal = !!(groupPerms && groupPerms[module] && groupPerms[module][action] === true);
+      resolved[module][action] = isAdmin || directVal || groupVal;
     }
   }
   return { isAdmin, role, permissions: resolved };
