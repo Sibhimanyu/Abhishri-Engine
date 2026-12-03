@@ -116,6 +116,8 @@ export default function FeesStaffWallets() {
         createdBy: currentUserEmail,
         timestamp: serverTimestamp()
       };
+      // Who entered it (the person funding or debiting), not whose wallet it is.
+      if (userData?.staffId) newTx.createdByStaffId = userData.staffId;
       
       const newTxRef = await addDoc(collection(firestore, 'expenses'), newTx);
       setExpenses([...expenses, { ...newTx, timestamp: new Date() }]);

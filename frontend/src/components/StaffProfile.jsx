@@ -351,7 +351,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
     try {
       setSaving(true);
       const expenses = collection(firestore, 'expenses');
-      const checks = [query(expenses, where('staffId', '==', uid), limit(1))];
+      const checks = [query(expenses, where('staffId', '==', uid), limit(1)), query(expenses, where('createdByStaffId', '==', uid), limit(1))];
       if (email) checks.push(query(expenses, where('staffEmail', '==', email), limit(1)), query(expenses, where('createdBy', '==', email), limit(1)));
       const moneyRecords = (await Promise.all(checks.map((q) => getDocs(q)))).reduce((n, snap) => n + snap.size, 0);
       const block = deletionBlock({ profile, moneyRecords, adminAccount: accessKnown && accessRoleOf(access.data) === 'admin' });

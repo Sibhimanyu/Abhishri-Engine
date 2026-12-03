@@ -77,6 +77,30 @@ service cloud.firestore {
       return field is string && (field == request.auth.uid || isOwnEmail(field));
     }
 
+    // A staff id belongs to the signed-in person (docs/adr/0008-staff-record-is-the-person.md):
+    // the `staffId` on their account `user` (getUserDoc(): allowed_users/{uid} for code sign-in,
+    // else allowed_users/{email}; the server's staff trigger sets it and only admins may change
+    // it here). Older email accounts without one fall back to the staff record keyed by their
+    // verified `email`, as shared/person.mjs does. '' when there is none (parents, unknown).
+    // The account and email are passed in so expense rules read them once per request: these
+    // rules run close to Firestore's 1000-expression limit.
+    function staffIdOf(user, email) {
+      let linked = user != null ? user.get('staffId', '') : '';
+      return (linked is string && linked != '') ? linked : (
+        (user != null && email != '' && exists(/databases/$(database)/documents/staff/$(email)))
+          ? email : ''
+      );
+    }
+
+    function isAdminDoc(user) {
+      return user != null && (user.get('isAdmin', false) == true || user.get('role', '') == 'admin');
+    }
+
+    function isInternalDoc(user) {
+      let role = user != null ? user.get('role', 'staff') : '';
+      return user != null && role != 'student' && role != 'parent' && role != 'unauthorized';
+    }
+
     function hasAnyPerm(module) {
       let doc = getUserDoc();
       return doc != null && (doc.get('isAdmin', false) == true || doc.get('permissionGroup', null) != null);
@@ -117,12 +141,93 @@ service cloud.firestore {
     // so permitting it here would let any account holding exp_own credit its own wallet by an
     // arbitrary amount. Non-wallet expenses are unaffected. staffId must be non-empty or the
     // exists() path below would be malformed.
-    function isSelfTargetedWalletWrite(data) {
+    // The caller's own staff record is `me` (staffIdOf), or, as before, the one whose email is
+    // their verified `email`.
+    function isSelfTargetedWalletWrite(data, me, email) {
       let staffId = data.get('staffId', '');
       return data.get('source', '') != 'staff_wallet' || (
         staffId != '' &&
-        authEmail() != '' && getStaffEmail(staffId) == authEmail() &&
+        ((me != '' && staffId == me) || (email != '' && getStaffEmail(staffId) == email)) &&
         data.get('type', '') != 'funding'
+      );
+    }
+
+    // --- Expenses: who entered a row ---
+    // Ownership is `createdByStaffId` == my staff id, or (rows from before it, and older
+    // clients) `createdBy` == my verified email (spec 07 Q4/Q7). Admins and exp_all holders
+    // file and edit for anyone, as before. Each function reads the account once.
+
+    function isOwnEmailIn(email, value) {
+      return email != '' && value is string && value.lower() == email;
+    }
+
+    function canLogOwnExpense(user) {
+      return permFor(user, 'fees_accounting', 'exp_own') || permFor(user, 'fees_accounting', 'wallet_edit_own');
+    }
+
+    // Rows I entered (createdByStaffId) or my wallet's rows (staffId), by staff id: works for
+    // code sign-in, which has no email.
+    function isMyExpenseByStaffId(data) {
+      let user = getUserDoc();
+      let me = staffIdOf(user, authEmail());
+      return isInternalDoc(user) && me != '' &&
+        (data.get('createdByStaffId', '') == me || data.get('staffId', '') == me);
+    }
+
+    // A new row must be attributed to me: createdBy my email, or createdBy my uid with
+    // createdByStaffId me (code sign-in). createdByStaffId, when present, can only name me.
+    function canCreateOwnExpense(user, email, me, data) {
+      return canLogOwnExpense(user) &&
+        (isOwnEmailIn(email, data.get('createdBy', '')) ||
+          (me != '' && data.get('createdByStaffId', '') == me && data.get('createdBy', '') == request.auth.uid)) &&
+        (!data.keys().hasAny(['createdByStaffId']) || (me != '' && data.createdByStaffId == me)) &&
+        isSelfTargetedWalletWrite(data, me, email);
+    }
+
+    function canCreateExpense(data) {
+      let user = getUserDoc();
+      let email = authEmail();
+      return user != null && (
+        isAdminDoc(user) ||
+        permFor(user, 'fees_accounting', 'exp_all') ||
+        canCreateOwnExpense(user, email, staffIdOf(user, email), data)
+      );
+    }
+
+    // Mine before and after the edit (by email as before, or by staff id with createdBy left as
+    // it was); who entered it can't be changed to anyone else, and a wallet row can't be
+    // re-targeted at someone else's wallet.
+    function canUpdateOwnExpense(user, email, me, before, after) {
+      return canLogOwnExpense(user) &&
+        (
+          (isOwnEmailIn(email, before.get('createdBy', '')) && isOwnEmailIn(email, after.get('createdBy', ''))) ||
+          (me != '' && before.get('createdByStaffId', '') == me && after.get('createdBy', '') == before.get('createdBy', ''))
+        ) &&
+        (after.get('createdByStaffId', '') == before.get('createdByStaffId', '') ||
+          (me != '' && after.get('createdByStaffId', '') == me)) &&
+        isSelfTargetedWalletWrite(after, me, email);
+    }
+
+    function canUpdateExpense(before, after) {
+      let user = getUserDoc();
+      let email = authEmail();
+      return user != null && (
+        isAdminDoc(user) ||
+        permFor(user, 'fees_accounting', 'exp_all') ||
+        canUpdateOwnExpense(user, email, staffIdOf(user, email), before, after)
+      );
+    }
+
+    function canDeleteExpense(before) {
+      let user = getUserDoc();
+      let email = authEmail();
+      return user != null && (
+        isAdminDoc(user) ||
+        permFor(user, 'fees_accounting', 'exp_all') ||
+        (canLogOwnExpense(user) && (
+          isOwnEmailIn(email, before.get('createdBy', '')) ||
+          (staffIdOf(user, email) != '' && before.get('createdByStaffId', '') == staffIdOf(user, email))
+        ))
       );
     }
 
@@ -393,6 +498,8 @@ service cloud.firestore {
       allow read: if isAuthenticated() && (
         isAdmin() || 
         getPerm('fees_accounting', 'exp_all') || 
+        // By staff id (ADR 0008): rows I entered and my wallet's rows.
+        (resource != null && isMyExpenseByStaffId(resource.data)) ||
         (authEmail() != '' && isInternalStaff() && (resource.data.get('createdBy', '') == authEmail() || resource.data.get('staffEmail', '') == authEmail())) ||
         (resource != null && getPerm('fees_accounting', 'exp_own') && isOwnEmail(resource.data.get('createdBy', ''))) || 
         (resource != null && isInternalStaff() && (
@@ -406,42 +513,14 @@ service cloud.firestore {
           (resource.data.get('staffId', '') != '' && authEmail() != '' && getStaffEmail(resource.data.get('staffId', '')) == authEmail())
         ))
       );
-      allow create: if isAuthenticated() && (
-        isAdmin() ||
-        getPerm('fees_accounting', 'exp_all') ||
-        (
-          // Non-"exp_all" holders may only create records attributed to themselves.
-          // Logging expenses is an accounting permission; roles without it (teachers) can't,
-          // even for themselves.
-          (getPerm('fees_accounting', 'exp_own') || getPerm('fees_accounting', 'wallet_edit_own')) &&
-          isOwnEmail(request.resource.data.get('createdBy', '')) &&
-          // A staff_wallet-sourced expense must target the caller's OWN staff record and must
-          // not be a 'funding' entry — otherwise any staff account could fund/drain another
-          // staff member's wallet, or simply credit its own. See isSelfTargetedWalletWrite.
-          isSelfTargetedWalletWrite(request.resource.data)
-        )
-      );
-      allow update: if isAuthenticated() && (
-        isAdmin() ||
-        getPerm('fees_accounting', 'exp_all') ||
-        (
-          // "exp_own"/"wallet_edit_own" holders may edit only records THEY created, and can't
-          // reassign ownership or re-target a staff_wallet expense at someone else's staffId —
-          // otherwise "edit your own expense" would reopen the wallet-spoofing hole create closes.
-          (getPerm('fees_accounting', 'exp_own') || getPerm('fees_accounting', 'wallet_edit_own')) &&
-          resource != null && isOwnEmail(resource.data.get('createdBy', '')) &&
-          isOwnEmail(request.resource.data.get('createdBy', '')) &&
-          isSelfTargetedWalletWrite(request.resource.data)
-        )
-      );
-      allow delete: if isAuthenticated() && (
-        isAdmin() ||
-        getPerm('fees_accounting', 'exp_all') ||
-        (
-          (getPerm('fees_accounting', 'exp_own') || getPerm('fees_accounting', 'wallet_edit_own')) &&
-          resource != null && isOwnEmail(resource.data.get('createdBy', ''))
-        )
-      );
+      // Non-"exp_all" holders may only create, edit and delete records they entered, and
+      // logging is an accounting permission: roles without it (teachers) can't, even for
+      // themselves. A staff_wallet row must target the caller's OWN wallet and never be a
+      // 'funding' entry (isSelfTargetedWalletWrite), or any staff account could fund or drain
+      // another's wallet, or credit its own.
+      allow create: if isAuthenticated() && canCreateExpense(request.resource.data);
+      allow update: if isAuthenticated() && resource != null && canUpdateExpense(resource.data, request.resource.data);
+      allow delete: if isAuthenticated() && resource != null && canDeleteExpense(resource.data);
     }
 
     match /fee_plans/{id} {
@@ -549,7 +628,10 @@ service cloud.firestore {
         // without ever touching the isAdmin/role fields this rule already guards.
         !request.resource.data.keys().hasAny(['permissions']) &&
         (!request.resource.data.keys().hasAll(['isAdmin']) || request.resource.data.isAdmin == false) &&
-        (!request.resource.data.keys().hasAll(['role']) || request.resource.data.role != 'admin')
+        (!request.resource.data.keys().hasAll(['role']) || request.resource.data.role != 'admin') &&
+        // staffId says whose account this is, and expense ownership rules trust it (staffIdOf):
+        // only the server (staff trigger) and admins set or change it.
+        request.resource.data.get('staffId', null) == (resource != null ? resource.data.get('staffId', null) : null)
       );
       // A non-admin "delete" holder still cannot remove an admin's own access record (lockout/DoS guard).
       allow delete: if isAdmin() || (
