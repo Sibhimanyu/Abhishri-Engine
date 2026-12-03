@@ -35,13 +35,13 @@ function ParentPortalAccess({ student, role, isAdmin, onChange }) {
   const allowed = hasPortalAccess(student, role);
 
   const toggle = async () => {
-    if (allowed && !(await confirm({ message: `Remove ${label.toLowerCase()}'s access to the parent portal? Their number stays on the record, but they won't be able to sign in until you allow it again.`, confirmLabel: 'Remove', danger: true }))) return;
+    if (allowed && !(await confirm({ message: `Remove ${label.toLowerCase()}'s access to the Abhishri Academy app? Their number stays on the record, but they won't be able to sign in until you allow it again.`, confirmLabel: 'Remove', danger: true }))) return;
     setBusy(true);
     try {
       const { data } = await setParentPortalAccess({ studentId: student.id, role, allowed: !allowed });
       onChange(data);
     } catch (err) {
-      console.error('Failed to change parent portal access:', err);
+      console.error('Failed to change parent app access:', err);
       notify(`Couldn't change portal access: ${err.message || 'please try again.'}`, 'error');
     } finally {
       setBusy(false);
@@ -51,8 +51,8 @@ function ParentPortalAccess({ student, role, isAdmin, onChange }) {
   const status = !hasNumber
     ? { text: 'No mobile number, so no portal sign-in', cls: 'text-brand-text-dim' }
     : allowed
-      ? { text: 'Can sign in to the parent portal', cls: 'text-green-600 dark:text-green-400' }
-      : { text: 'Parent portal access removed', cls: 'text-red-600 dark:text-red-400' };
+      ? { text: 'Can sign in to the Abhishri Academy app', cls: 'text-green-600 dark:text-green-400' }
+      : { text: 'App access removed', cls: 'text-red-600 dark:text-red-400' };
 
   return (
     <div className="flex items-center justify-between gap-3 mt-3 text-xs">

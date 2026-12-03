@@ -7,8 +7,8 @@ export default function TermsOfService() {
       <main className="mx-auto max-w-2xl px-4 py-8 space-y-6 text-base leading-relaxed">
         <header>
           <h1 className="text-2xl font-bold text-brand-primary">Terms of Service</h1>
-          <p className="mt-1 text-sm opacity-70">Last updated: 20 November 2026</p>
-          <p className="mt-3">These terms cover your use of the Abhishri Academy parent mini app on Arattai and the parent portal.</p>
+          <p className="mt-1 text-sm opacity-70">Last updated: 3 December 2026</p>
+          <p className="mt-3">These terms cover your use of the Abhishri Academy app on Arattai and the Abhishri Academy website.</p>
         </header>
         <section>
           <h2 className="text-lg font-bold text-brand-primary">Who this is for</h2>

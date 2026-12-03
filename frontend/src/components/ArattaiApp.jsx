@@ -153,7 +153,7 @@ function Welcome({ name }) {
       <div className="size-16 rounded-full bg-brand-primary/10 flex items-center justify-center mb-5"><Sparkles className="text-brand-primary" size={30} /></div>
       <h1 className="text-2xl font-black tracking-tight mb-2">{name ? `Welcome, ${name}!` : 'Welcome!'}</h1>
       <p className="text-brand-text-dim text-base leading-relaxed selectable">
-        This is the parent portal for families at Abhishri Academy. Once your child is enrolled, you'll see their attendance, school calendar and weekly menu right here.
+        This is the Abhishri Academy app for our families and staff. Once your child is enrolled, you'll see their attendance, school calendar and weekly menu right here. Staff: ask an admin to turn on Arattai sign-in for you.
       </p>
       <section className="mt-8 w-full rounded-3xl border border-brand-card-border bg-brand-card p-5 text-left shadow-sm">
         <h2 className="font-bold">Planning admissions?</h2>
