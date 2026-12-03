@@ -4,10 +4,10 @@
 // record when the person has one; an override is only for people without a staff record, and an
 // existing override must be dropped when the staff record is written, or it would keep winning.
 
-// The server's rule for an Arattai number, shared so the two can't drift.
-import { arattaiNumber as normalizePhone } from '../../../functions/src/shared/phone.mjs';
-
-export { normalizePhone };
+// Stored as E.164 like every other phone (functions/src/shared/phone.mjs); the server reads
+// any stored form through its own normalizePhone, so older values keep working.
+import { normalizePhone } from '../../../functions/src/shared/phone.mjs';
+import { phoneProblem } from './phoneFields';
 
 const SOURCES = { override: 'set here', 'staff record': 'staff record', 'user account': 'user account' };
 export const phoneSourceLabel = (source) => SOURCES[source] || '';
@@ -18,8 +18,10 @@ export const phoneSourceLabel = (source) => SOURCES[source] || '';
  */
 export function planPhoneChange(row, input) {
   const typed = String(input || '').trim();
+  const problem = typed ? phoneProblem(typed, { multiple: false }) : null;
+  if (problem) return { error: problem };
   const phone = typed ? normalizePhone(typed) : '';
-  if (typed && phone.length < 10) return { error: 'Enter at least 10 digits.' };
+  if (typed && !phone) return { error: 'Enter a mobile number.' };
   if (row.staffId) {
     return {
       staff: { id: row.staffId, phone },

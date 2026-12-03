@@ -3,6 +3,7 @@ import { doc, setDoc, updateDoc, deleteField } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { firestore, functions } from '../firebase';
 import { planPhoneChange, phoneSourceLabel } from '../utils/staffPhones';
+import { formatPhone } from '../../../functions/src/shared/phone.mjs';
 import { RefreshCw, AlertCircle } from 'lucide-react';
 
 // Settings > Staff phone numbers: the Arattai number of every staff member and app user.
@@ -32,7 +33,7 @@ function Row({ r, onChange }) {
     setBusy(true);
     try { await applyPlan(plan); setEditing(false); setError(''); await onChange(); } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
-  const start = () => { setValue(r.phone || ''); setError(''); setEditing(true); };
+  const start = () => { setValue(r.phone ? formatPhone(r.phone) : ''); setError(''); setEditing(true); };
   const moveable = r.staffId && r.overridePhone;
 
   return (
@@ -44,13 +45,13 @@ function Row({ r, onChange }) {
       <div className="min-w-0">
         {editing ? (
           <div className="flex items-center gap-2 flex-wrap">
-            <input aria-label={`Phone for ${r.name || r.email}`} autoFocus value={value} onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); run(planPhoneChange(r, value)); } }} placeholder="98765 43210" className={`${inputClass} max-w-[11rem]`} />
+            <input aria-label={`Phone for ${r.name || r.email}`} autoFocus value={value} onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); run(planPhoneChange(r, value)); } }} type="tel" inputMode="tel" placeholder="+91 98765 43210" className={`${inputClass} max-w-[11rem]`} />
             <button type="button" disabled={busy} onClick={() => run(planPhoneChange(r, value))} className="text-xs font-bold text-brand-primary disabled:opacity-50">Save</button>
             {r.phone && <button type="button" disabled={busy} onClick={() => run(planPhoneChange(r, ''))} className="text-xs font-medium text-red-500 disabled:opacity-50">Remove</button>}
             <button type="button" onClick={() => setEditing(false)} className="text-xs text-brand-text-dim">Cancel</button>
           </div>
         ) : r.phone ? (
-          <p className="text-sm text-brand-text"><span className="font-mono">{r.phone}</span> <span className="text-[11px] text-brand-text-dim">· {phoneSourceLabel(r.phoneSource)}</span></p>
+          <p className="text-sm text-brand-text"><span className="font-mono">{formatPhone(r.phone)}</span> <span className="text-[11px] text-brand-text-dim">· {phoneSourceLabel(r.phoneSource)}</span></p>
         ) : (
           <p className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400"><AlertCircle size={13} /> No number, won’t get messages</p>
         )}

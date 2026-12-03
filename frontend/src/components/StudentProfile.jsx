@@ -9,7 +9,9 @@ import { logAudit } from '../utils/auditLog';
 import { ArrowLeft, Edit3, MapPin, Phone, User, Users, HeartPulse, FileText, AlertTriangle, Save, X, UserCheck, Star, Loader, CircleSlash2, RotateCcw, Smartphone } from 'lucide-react';
 import { isDiscontinued, getDiscontinuationDate } from '../utils/reportUtils';
 import { calculateNakshatra, TAMIL_NATCHATRAMS, TAMIL_MONTHS } from '../utils/astrologyApi';
-import { phonesIn, hasPortalAccess } from '../../../functions/src/shared/phone.mjs';
+import { phonesIn, hasPortalAccess, formatPhones } from '../../../functions/src/shared/phone.mjs';
+import PhoneField from '../ui/PhoneField';
+import { storePhoneFields } from '../utils/phoneFields';
 import StudentRemarks from './StudentRemarks';
 import { useReportClasses } from '../utils/useReportClasses';
 import { notify, confirm } from '../ui/dialogs';
@@ -195,23 +197,34 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
       notify('Student Name is required.', 'error');
       return;
     }
+    const phones = storePhoneFields({
+      motherPhone: { label: "Mother's phone", value: editForm.motherPhone, multiple: true },
+      fatherPhone: { label: "Father's phone", value: editForm.fatherPhone, multiple: true },
+      physicianPhone: { label: 'Physician phone', value: editForm.physicianPhone, multiple: false },
+      emergencyPhone: { label: 'Emergency phone', value: editForm.emergencyPhone, multiple: true },
+    }, student || {});
+    if (phones.error) {
+      notify(phones.error, 'error');
+      return;
+    }
+    const toSave = { ...editForm, ...phones.updates };
     try {
       setSaving(true);
       const directoryPath = studentType === 'preschool' ? 'preschool_directory' : 'tuition_directory';
       const docRef = doc(firestore, 'students', studentId);
 
       const changedFields = {};
-      Object.keys(editForm).forEach(key => {
-        if ((student?.[key] ?? '') !== editForm[key]) {
-          changedFields[key] = { from: student?.[key] ?? null, to: editForm[key] };
+      Object.keys(toSave).forEach(key => {
+        if ((student?.[key] ?? '') !== toSave[key]) {
+          changedFields[key] = { from: student?.[key] ?? null, to: toSave[key] };
         }
       });
 
-      await updateDoc(docRef, editForm);
+      await updateDoc(docRef, toSave);
       // Merge rather than replace: the document carries fields this form doesn't edit
       // (enrollmentStatus, discontinuation, financialSummary) and replacing would drop
       // them from the view until the next reload.
-      setStudent(prev => ({ ...prev, id: studentId, ...editForm }));
+      setStudent(prev => ({ ...prev, id: studentId, ...toSave }));
       setIsEditing(false);
 
       if (Object.keys(changedFields).length > 0) {
@@ -219,7 +232,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
           action: 'STUDENT_UPDATED',
           module: 'student_directory',
           targetId: studentId,
-          targetName: editForm.name,
+          targetName: toSave.name,
           performedBy: currentUser?.email,
           details: { changedFields }
         });
@@ -786,10 +799,14 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                     <label className="text-brand-text-dim text-xs block mb-1">Occupation</label>
                     <input type="text" value={editForm.motherOccupation} onChange={e => setEditForm({...editForm, motherOccupation: e.target.value})} className={inputClass} />
                   </div>
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Phone</label>
-                    <input type="tel" value={editForm.motherPhone} onChange={e => setEditForm({...editForm, motherPhone: e.target.value})} className={inputClass} />
-                  </div>
+                  <PhoneField
+                    label="Phone"
+                    multiple
+                    value={editForm.motherPhone}
+                    onChange={v => setEditForm({...editForm, motherPhone: v})}
+                    labelClassName="text-brand-text-dim text-xs block mb-1"
+                    inputClassName={inputClass}
+                  />
                   <div>
                     <label className="text-brand-text-dim text-xs block mb-1">Email</label>
                     <input type="email" value={editForm.motherEmail} onChange={e => setEditForm({...editForm, motherEmail: e.target.value})} className={inputClass} />
@@ -809,10 +826,14 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                     <label className="text-brand-text-dim text-xs block mb-1">Occupation</label>
                     <input type="text" value={editForm.fatherOccupation} onChange={e => setEditForm({...editForm, fatherOccupation: e.target.value})} className={inputClass} />
                   </div>
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Phone</label>
-                    <input type="tel" value={editForm.fatherPhone} onChange={e => setEditForm({...editForm, fatherPhone: e.target.value})} className={inputClass} />
-                  </div>
+                  <PhoneField
+                    label="Phone"
+                    multiple
+                    value={editForm.fatherPhone}
+                    onChange={v => setEditForm({...editForm, fatherPhone: v})}
+                    labelClassName="text-brand-text-dim text-xs block mb-1"
+                    inputClassName={inputClass}
+                  />
                   <div>
                     <label className="text-brand-text-dim text-xs block mb-1">Email</label>
                     <input type="email" value={editForm.fatherEmail} onChange={e => setEditForm({...editForm, fatherEmail: e.target.value})} className={inputClass} />
@@ -830,7 +851,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                     <p className="text-brand-text-dim text-xs">{student.motherOccupation || 'No Occupation'}</p>
                   </div>
                   <div className="text-right space-y-1">
-                    <p className="font-medium text-brand-text flex items-center justify-end gap-1"><Phone size={12}/> {student.motherPhone || 'N/A'}</p>
+                    <p className="font-medium text-brand-text flex items-center justify-end gap-1"><Phone size={12}/> {student.motherPhone ? formatPhones(student.motherPhone) : 'N/A'}</p>
                     {student.motherEmail && <p className="text-brand-text-dim text-xs font-mono">{student.motherEmail}</p>}
                   </div>
                 </div>
@@ -845,7 +866,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                     <p className="text-brand-text-dim text-xs">{student.fatherOccupation || 'No Occupation'}</p>
                   </div>
                   <div className="text-right space-y-1">
-                    <p className="font-medium text-brand-text flex items-center justify-end gap-1"><Phone size={12}/> {student.fatherPhone || 'N/A'}</p>
+                    <p className="font-medium text-brand-text flex items-center justify-end gap-1"><Phone size={12}/> {student.fatherPhone ? formatPhones(student.fatherPhone) : 'N/A'}</p>
                     {student.fatherEmail && <p className="text-brand-text-dim text-xs font-mono">{student.fatherEmail}</p>}
                   </div>
                 </div>
@@ -877,10 +898,13 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                     <label className="text-brand-text-dim text-xs block mb-1">Physician Name</label>
                     <input type="text" value={editForm.physicianName} onChange={e => setEditForm({...editForm, physicianName: e.target.value})} className={inputClass} />
                   </div>
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Physician Phone</label>
-                    <input type="tel" value={editForm.physicianPhone} onChange={e => setEditForm({...editForm, physicianPhone: e.target.value})} className={inputClass} />
-                  </div>
+                  <PhoneField
+                    label="Physician Phone"
+                    value={editForm.physicianPhone}
+                    onChange={v => setEditForm({...editForm, physicianPhone: v})}
+                    labelClassName="text-brand-text-dim text-xs block mb-1"
+                    inputClassName={inputClass}
+                  />
                 </div>
               </div>
             ) : (
@@ -903,7 +927,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                   <div className="bg-black/5 dark:bg-white/5 p-3 rounded-lg border border-brand-card-border mt-2">
                     <p className="text-brand-text-dim text-xs">Primary Physician</p>
                     <p className="font-medium text-brand-text">{student.physicianName}</p>
-                    <p className="text-brand-text text-xs flex items-center gap-1 mt-1"><Phone size={10}/> {student.physicianPhone || 'No Phone'}</p>
+                    <p className="text-brand-text text-xs flex items-center gap-1 mt-1"><Phone size={10}/> {student.physicianPhone ? formatPhones(student.physicianPhone) : 'No Phone'}</p>
                   </div>
                 )}
               </div>
@@ -927,10 +951,14 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                     <label className="text-brand-text-dim text-xs block mb-1">Relationship</label>
                     <input type="text" value={editForm.emergencyRelationship} onChange={e => setEditForm({...editForm, emergencyRelationship: e.target.value})} className={inputClass} />
                   </div>
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Phone</label>
-                    <input type="tel" value={editForm.emergencyPhone} onChange={e => setEditForm({...editForm, emergencyPhone: e.target.value})} className={inputClass} />
-                  </div>
+                  <PhoneField
+                    label="Phone"
+                    multiple
+                    value={editForm.emergencyPhone}
+                    onChange={v => setEditForm({...editForm, emergencyPhone: v})}
+                    labelClassName="text-brand-text-dim text-xs block mb-1"
+                    inputClassName={inputClass}
+                  />
                 </div>
                 
                 <div className="h-px bg-brand-card-border my-2"></div>
@@ -953,7 +981,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                   <p className="font-bold text-brand-text text-lg">{student.emergencyContactName || 'N/A'}</p>
                   <p className="text-orange-600 dark:text-orange-400 font-medium text-sm mb-2">{student.emergencyRelationship || 'Relationship Not Set'}</p>
                   <p className="font-black text-xl text-orange-600 dark:text-orange-500 flex items-center gap-2">
-                    <Phone size={18} /> {student.emergencyPhone || 'No Phone'}
+                    <Phone size={18} /> {student.emergencyPhone ? formatPhones(student.emergencyPhone) : 'No Phone'}
                   </p>
                 </div>
                 

@@ -7,6 +7,7 @@ import { Search, Briefcase, Phone, Mail, Calendar, ChevronRight, UserPlus, Filte
 import { useNavigate } from 'react-router-dom';
 import StaffProfile from './StaffProfile';
 import StaffOnboardingForm from './StaffOnboardingForm';
+import { formatPhone } from '../../../functions/src/shared/phone.mjs';
 
 export default function StaffDirectory() {
   const { userData } = useAuth();
@@ -238,7 +239,7 @@ export default function StaffDirectory() {
                 {/* Card Body */}
                 <div className="space-y-2 text-sm text-brand-text-dim">
                   <div className="flex justify-between"><span>Designation:</span> <span className="text-brand-text truncate max-w-[140px]">{member.designation || 'Staff Member'}</span></div>
-                  <div className="flex justify-between"><span>Phone:</span> <span className="text-brand-text">{member.phone || 'N/A'}</span></div>
+                  <div className="flex justify-between"><span>Phone:</span> <span className="text-brand-text">{formatPhone(member.phone) || 'N/A'}</span></div>
                   <div className="flex justify-between"><span>Email:</span> <span className="text-brand-text truncate max-w-[140px] font-mono text-xs">{member.email || 'N/A'}</span></div>
                 </div>
 

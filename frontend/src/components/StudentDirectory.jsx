@@ -10,6 +10,7 @@ import { studentsInClass, NO_CLASS } from '../utils/reportClasses';
 import { useReportClasses } from '../utils/useReportClasses';
 import StudentProfile from './StudentProfile';
 import StudentAdmissionForm from './StudentAdmissionForm';
+import { formatPhones } from '../../../functions/src/shared/phone.mjs';
 
 export default function StudentDirectory() {
   const { userData } = useAuth();
@@ -228,7 +229,7 @@ export default function StudentDirectory() {
                 
                 <div className="space-y-2 text-sm text-brand-text-dim">
                   <div className="flex justify-between"><span>Parent:</span> <span className="text-brand-text">{student.fatherName || student.motherName || 'N/A'}</span></div>
-                  <div className="flex justify-between"><span>Phone:</span> <span className="text-brand-text">{student.fatherPhone || student.motherPhone || 'N/A'}</span></div>
+                  <div className="flex justify-between"><span>Phone:</span> <span className="text-brand-text">{formatPhones(student.fatherPhone || student.motherPhone) || 'N/A'}</span></div>
                   <div className="flex justify-between"><span>UID:</span> <span className="text-brand-text font-mono text-xs">{student.id.slice(-6).toUpperCase()}</span></div>
                 </div>
 

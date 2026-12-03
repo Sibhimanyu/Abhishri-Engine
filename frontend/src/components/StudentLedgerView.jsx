@@ -12,6 +12,7 @@ import { requiresReference, validateReference, newIdempotencyKey, buildPaymentAu
 import { ArrowLeft, PlusCircle, Printer, AlertTriangle, Layers, ListChecks, Settings2, X, Check, Trash2, CircleSlash2, Plus, IndianRupee, MessageCircle, Edit2 } from 'lucide-react';
 import PaymentReceipt from './PaymentReceipt';
 import { notify, confirm, ask } from '../ui/dialogs';
+import { phonesIn } from '../../../functions/src/shared/phone.mjs';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -1150,7 +1151,8 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
             {canLogPayment && (
               <button 
                 onClick={() => {
-                  const phone = student.phone || student.fatherPhone || student.motherPhone;
+                  // First usable number on the record (a field may hold two, or text around the number).
+                  const [phone] = [student.phone, student.fatherPhone, student.motherPhone].flatMap(phonesIn);
                   if (!phone) return notify("No phone number found for this student.", 'error');
                   
                   let msg = `Dear Parent,\nThis is a gentle reminder that fee dues of ₹${currentDuesToDisplay.toLocaleString('en-IN')} are pending for ${student.name}.\n\n`;
@@ -1163,8 +1165,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
                   msg += `\nPlease clear the dues at the earliest. Ignore if already paid.\n- Abhishri Academy`;
                   
                   const encodedMsg = encodeURIComponent(msg);
-                  const formattedPhone = phone.replace(/\D/g, '').length === 10 ? `91${phone.replace(/\D/g, '')}` : phone.replace(/\D/g, '');
-                  window.open(`https://wa.me/${formattedPhone}?text=${encodedMsg}`, '_blank');
+                  window.open(`https://wa.me/${phone.slice(1)}?text=${encodedMsg}`, '_blank');
                 }}
                 className="bg-[#25D366]/10 hover:bg-[#25D366]/20 text-[#25D366] px-4 py-2 rounded-xl font-bold transition-colors flex items-center gap-2 border border-[#25D366]/20 text-sm shrink-0"
               >

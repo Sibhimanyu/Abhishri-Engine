@@ -8,6 +8,9 @@ import { calculateNakshatra, TAMIL_NATCHATRAMS, TAMIL_MONTHS } from '../utils/as
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
 import { notify, confirm } from '../ui/dialogs';
+import PhoneField from '../ui/PhoneField';
+import { storePhoneFields } from '../utils/phoneFields';
+import { formatPhones } from '../../../functions/src/shared/phone.mjs';
 
 export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
   const { userData, currentUser } = useAuth();
@@ -132,6 +135,14 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
       notify('Full Name is required.', 'error');
       return;
     }
+    const phones = storePhoneFields({
+      phone: { label: 'Phone number', value: editForm.phone, multiple: false },
+    }, profile || {});
+    if (phones.error) {
+      notify(phones.error, 'error');
+      return;
+    }
+    const saved = { ...editForm, ...phones.updates };
     try {
       setSaving(true);
       const emailLower = editForm.email.toLowerCase();
@@ -142,7 +153,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         email: emailLower,
         name: editForm.name || '',
         designation: editForm.designation || '',
-        phone: editForm.phone || '',
+        phone: saved.phone || '',
         joiningDate: editForm.joiningDate || '',
         worksInPreschool: !!editForm.worksInPreschool,
         worksInTuition: !!editForm.worksInTuition,
@@ -176,13 +187,13 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
       }
 
       const changedFields = {};
-      Object.keys(editForm).forEach(key => {
-        if ((profile?.[key] ?? '') !== editForm[key]) {
-          changedFields[key] = { from: profile?.[key] ?? null, to: editForm[key] };
+      Object.keys(saved).forEach(key => {
+        if ((profile?.[key] ?? '') !== saved[key]) {
+          changedFields[key] = { from: profile?.[key] ?? null, to: saved[key] };
         }
       });
 
-      setProfile({ ...editForm, ...(isAdmin ? { arattaiSignIn: signInAllowed } : { arattaiSignIn: profile?.arattaiSignIn === true }), id: uid });
+      setProfile({ ...saved, ...(isAdmin ? { arattaiSignIn: signInAllowed } : { arattaiSignIn: profile?.arattaiSignIn === true }), id: uid });
       setIsEditing(false);
 
       if (Object.keys(changedFields).length > 0) {
@@ -436,16 +447,14 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
           {isEditing ? (
             <div className="space-y-4 text-sm">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-brand-text-dim text-xs block mb-1">Phone Number</label>
-                  <input 
-                    type="tel" 
-                    value={editForm.phone} 
-                    onChange={e => setEditForm({...editForm, phone: e.target.value})} 
-                    className={inputClass} 
-                    placeholder="Phone Number"
-                  />
-                </div>
+                <PhoneField
+                  label="Phone Number"
+                  value={editForm.phone}
+                  onChange={v => setEditForm({...editForm, phone: v})}
+                  labelClassName="text-brand-text-dim text-xs block mb-1"
+                  inputClassName={inputClass}
+                  placeholder="Phone Number"
+                />
                 {isAdmin && (
                   <div className="sm:col-span-2">
                     <label className="flex items-start gap-2 text-brand-text cursor-pointer">
@@ -521,7 +530,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
                   <Phone size={16} className="text-brand-text-dim shrink-0" />
                   <div>
                     <p className="text-brand-text-dim text-[11px] uppercase tracking-wider">Phone</p>
-                    <p className="font-semibold text-brand-text">{profile.phone || 'N/A'}</p>
+                    <p className="font-semibold text-brand-text">{profile.phone ? formatPhones(profile.phone) : 'N/A'}</p>
                     {isAdmin && profile.arattaiSignIn === true && <p className="text-[11px] text-brand-text-dim">Can sign in with an Arattai code</p>}
                   </div>
                 </div>
