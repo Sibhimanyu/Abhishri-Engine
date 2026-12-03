@@ -1,9 +1,9 @@
 import { Spinner } from './Spinner';
 import { useState, useEffect } from 'react';
-import { doc, setDoc, deleteField, serverTimestamp } from 'firebase/firestore';
-import { getDoc } from '../utils/firestoreRead';
+import { doc, setDoc, deleteDoc, deleteField, serverTimestamp, collection, query, where, limit } from 'firebase/firestore';
+import { getDoc, getDocs } from '../utils/firestoreRead';
 import { firestore } from '../firebase';
-import { Edit3, Save, X, UserMinus, UserCheck, UserX } from 'lucide-react';
+import { Edit3, Save, X, UserMinus, UserCheck, UserX, Trash2 } from 'lucide-react';
 import { calculateNakshatra } from '../utils/astrologyApi';
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
@@ -17,6 +17,7 @@ import { isEmailOnlyAccess } from '../../../functions/src/shared/signInRules.mjs
 import { access as accessOf } from '../utils/access';
 import { accessRoleOf, planRoleChange, effectiveAccess, appRoleFor, arattaiRoleFor } from '../utils/userAccess';
 import { saveUserAccess } from '../utils/saveUserAccess';
+import { deletionBlock } from '../utils/staffDeletion';
 
 export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
   const { userData, currentUser } = useAuth();
@@ -337,6 +338,45 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
     }
   };
 
+  // Deleting for good: only someone marked as left, with no money records and no admin
+  // account (utils/staffDeletion.js). The server (revokeStaffAccess) removes their sign-in.
+  const handleDelete = async () => {
+    const name = profile?.name || defaultName || 'this staff member';
+    const email = (profile?.email || '').toLowerCase().trim();
+    try {
+      setSaving(true);
+      const expenses = collection(firestore, 'expenses');
+      const checks = [query(expenses, where('staffId', '==', uid), limit(1))];
+      if (email) checks.push(query(expenses, where('staffEmail', '==', email), limit(1)), query(expenses, where('createdBy', '==', email), limit(1)));
+      const moneyRecords = (await Promise.all(checks.map((q) => getDocs(q)))).reduce((n, snap) => n + snap.size, 0);
+      const block = deletionBlock({ profile, moneyRecords, adminAccount: accessKnown && accessRoleOf(access.data) === 'admin' });
+      if (block) { notify(block, 'error'); return; }
+      const ok = await confirm({
+        title: `Delete ${name} permanently?`,
+        message: 'Their staff record is removed for good and can\'t be brought back. Their old attendance entries stay stored but no longer show a name.',
+        confirmLabel: 'Delete permanently',
+        danger: true,
+      });
+      if (!ok) return;
+      await deleteDoc(doc(firestore, 'staff', uid));
+      logAudit({
+        action: 'STAFF_DELETED',
+        module: 'staff_directory',
+        targetId: uid,
+        targetName: name,
+        performedBy: currentUser?.email || identityOf(currentUser, userData).id,
+        details: { email: email || null, phone: profile?.phone || null, designation: profile?.designation || null, leftAt: profile?.leftAt || null }
+      });
+      notify(`${name} was deleted.`, 'success');
+      onBack();
+    } catch (err) {
+      console.error('Failed to delete staff record:', err);
+      notify(`Couldn't delete them: ${err.message}`, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center items-center h-full min-h-[50vh]">
@@ -358,7 +398,8 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
   }
 
   const setField = (name, value) => setEditForm(prev => ({ ...prev, [name]: value }));
-  const shown = isEditing ? editForm : profile;
+  // App access isn't on the staff record: it comes from their account (accessRole), in view mode too.
+  const shown = isEditing ? editForm : { ...profile, accessRole };
 
   const actions = canEdit && (isEditing ? (
     <>
@@ -368,6 +409,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
     </>
   ) : (
     <>
+      {isAdmin && hasLeft && <Button variant="danger" icon={Trash2} onClick={handleDelete} disabled={saving}>Delete permanently</Button>}
       {isAdmin && hasLeft && <Button icon={UserCheck} onClick={handleMarkReturned} disabled={saving}>Mark as returned</Button>}
       <Button icon={Edit3} onClick={() => setIsEditing(true)}>Edit Profile</Button>
     </>
