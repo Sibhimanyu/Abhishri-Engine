@@ -5,6 +5,10 @@ import { getDoc } from '../utils/firestoreRead';
 import { httpsCallable } from 'firebase/functions';
 import { firestore, functions } from '../firebase';
 import { Crosshair, Save } from 'lucide-react';
+import Button from '../ui/Button';
+import Alert from '../ui/Alert';
+import { Field } from '../ui/Field';
+import { controlClass } from '../ui/styles';
 
 export default function AdminAttendanceSetup() {
   const [config, setConfig] = useState({
@@ -99,85 +103,68 @@ export default function AdminAttendanceSetup() {
         </p>
 
         {message && (
-          <div className="mb-6 p-4 rounded-md bg-brand-primary/10 text-brand-primary font-medium text-sm border border-brand-primary/20">
-            {message}
-          </div>
+          <Alert tone="success" className="mb-6">{message}</Alert>
         )}
 
         <form onSubmit={handleSave} className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-brand-text">School Latitude</label>
+            <Field label="School Latitude" labelClassName="text-sm font-medium text-brand-text mb-2">
               <input 
                 type="number" 
                 step="any"
                 value={config.schoolLatitude}
                 onChange={e => setConfig({...config, schoolLatitude: e.target.value})}
                 placeholder="18.5204"
-                className="w-full bg-brand-bg border border-brand-card-border rounded-md py-2 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary text-brand-text"
+                className={`w-full ${controlClass}`}
               />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-brand-text">School Longitude</label>
+            </Field>
+            <Field label="School Longitude" labelClassName="text-sm font-medium text-brand-text mb-2">
               <input 
                 type="number" 
                 step="any"
                 value={config.schoolLongitude}
                 onChange={e => setConfig({...config, schoolLongitude: e.target.value})}
                 placeholder="73.8567"
-                className="w-full bg-brand-bg border border-brand-card-border rounded-md py-2 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary text-brand-text"
+                className={`w-full ${controlClass}`}
               />
-            </div>
+            </Field>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-brand-text">Late After</label>
+            <Field label="Late After" labelClassName="text-sm font-medium text-brand-text mb-2">
               <input 
                 type="time" 
                 value={config.lateAfter}
                 onChange={e => setConfig({...config, lateAfter: e.target.value})}
-                className="w-full bg-brand-bg border border-brand-card-border rounded-md py-2 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary text-brand-text"
+                className={`w-full ${controlClass}`}
               />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-brand-text">Timezone</label>
+            </Field>
+            <Field label="Timezone" labelClassName="text-sm font-medium text-brand-text mb-2">
               <input 
                 type="text" 
                 value={config.timezone}
                 onChange={e => setConfig({...config, timezone: e.target.value})}
-                className="w-full bg-brand-bg border border-brand-card-border rounded-md py-2 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary text-brand-text"
+                className={`w-full ${controlClass}`}
               />
-            </div>
+            </Field>
           </div>
 
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-brand-text">Allowed Radius (meters)</label>
+          <Field label="Allowed Radius (meters)" labelClassName="text-sm font-medium text-brand-text mb-2">
             <input 
               type="number" 
               value={config.allowedRadiusMeters}
               onChange={e => setConfig({...config, allowedRadiusMeters: e.target.value})}
-              className="w-full bg-brand-bg border border-brand-card-border rounded-md py-2 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary text-brand-text"
+              className={`w-full ${controlClass}`}
             />
-          </div>
+          </Field>
 
           <div className="flex flex-wrap gap-4 pt-4">
-            <button 
-              type="button" 
-              onClick={fillCurrentLocation}
-              className="flex items-center gap-2 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-brand-text px-4 py-2 rounded-md font-medium text-sm transition-colors border border-brand-card-border"
-            >
-              <Crosshair size={16} />
+            <Button icon={Crosshair} onClick={fillCurrentLocation}>
               Use This Device Location
-            </button>
-            <button 
-              type="submit" 
-              disabled={saving}
-              className="flex items-center gap-2 bg-brand-primary hover:bg-brand-primary-hover text-white px-6 py-2 rounded-md font-medium text-sm transition-colors shadow-sm disabled:opacity-50"
-            >
-              <Save size={16} />
+            </Button>
+            <Button type="submit" variant="primary" icon={Save} loading={saving}>
               {saving ? 'Saving...' : 'Save Settings'}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

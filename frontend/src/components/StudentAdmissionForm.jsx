@@ -7,6 +7,9 @@ import { logAudit } from '../utils/auditLog';
 import { ArrowLeft, UserPlus, Save, X, User, Users, HeartPulse, Phone, Loader, Star } from 'lucide-react';
 import { calculateNakshatra, TAMIL_NATCHATRAMS, TAMIL_MONTHS } from '../utils/astrologyApi';
 import { notify } from '../ui/dialogs';
+import Button from '../ui/Button';
+import { Field } from '../ui/Field';
+import { controlClass } from '../ui/styles';
 import PhoneField from '../ui/PhoneField';
 import { storePhoneFields } from '../utils/phoneFields';
 
@@ -159,21 +162,16 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
     }
   }, [formData.dob, formData.birthTime, formData.birthCity]);
 
-  const inputClass = "w-full bg-brand-bg border border-brand-card-border rounded-lg px-3 py-1.5 text-brand-text text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary transition-all";
+  const inputClass = `w-full ${controlClass} py-1.5`;
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-300 max-w-4xl mx-auto">
       
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <button 
-          type="button"
-          onClick={onBack}
-          disabled={saving}
-          className="flex items-center gap-2 text-brand-text-dim hover:text-brand-text transition-colors font-medium bg-black/5 dark:bg-white/5 px-3 py-2 whitespace-nowrap rounded-lg disabled:opacity-50"
-        >
-          <ArrowLeft size={18} /> Cancel Admission
-        </button>
+        <Button icon={ArrowLeft} onClick={onBack} disabled={saving}>
+          Cancel Admission
+        </Button>
         <h2 className="text-xl font-extrabold text-brand-text flex items-center gap-2">
           <UserPlus className={studentType === 'preschool' ? 'text-brand-primary' : 'text-brand-secondary'} size={24} />
           {studentType === 'preschool' ? 'New Preschool Admission' : 'New Tuition Admission'}
@@ -192,8 +190,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
             {(formData.name || 'S').charAt(0).toUpperCase()}
           </div>
           <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs font-bold text-brand-text-dim uppercase block mb-1">Student Full Name *</label>
+            <Field label="Student Full Name" labelClassName="text-xs font-bold text-brand-text-dim uppercase block mb-1" required>
               <input 
                 type="text" 
                 name="name" 
@@ -203,9 +200,8 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                 placeholder="Enter Name"
                 required
               />
-            </div>
-            <div>
-              <label className="text-xs font-bold text-brand-text-dim uppercase block mb-1">Class / Grade *</label>
+            </Field>
+            <Field label="Class / Grade" required labelClassName="text-xs font-bold text-brand-text-dim uppercase block mb-1">
               {studentType === 'preschool' ? (
                 <select
                   name="admissionForClass"
@@ -241,7 +237,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   <option value="Class 10">Class 10</option>
                 </select>
               )}
-            </div>
+            </Field>
           </div>
         </div>
 
@@ -254,8 +250,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
               <User size={20} className="text-brand-text-dim" /> Personal Details
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="text-brand-text-dim text-xs block mb-1">Date of Birth</label>
+              <Field label="Date of Birth" labelClassName="text-brand-text-dim text-xs block mb-1">
                 <input 
                   type="date" 
                   name="dob"
@@ -263,9 +258,8 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   onChange={handleChange} 
                   className={inputClass} 
                 />
-              </div>
-              <div>
-                <label className="text-brand-text-dim text-xs block mb-1">Time of Birth</label>
+              </Field>
+              <Field label="Time of Birth" labelClassName="text-brand-text-dim text-xs block mb-1">
                 <input 
                   type="time" 
                   name="birthTime"
@@ -273,13 +267,11 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   onChange={handleChange} 
                   className={inputClass} 
                 />
-              </div>
-              <div>
-                <label className="text-brand-text-dim text-xs block mb-1">Birth City</label>
+              </Field>
+              <Field label="Birth City" labelClassName="text-brand-text-dim text-xs block mb-1">
                 <input type="text" name="birthCity" value={formData.birthCity} onChange={handleChange} className={inputClass} placeholder="e.g. Chennai"/>
-              </div>
-              <div className="col-span-1">
-                <label className="text-brand-text-dim text-xs block mb-1">Gender</label>
+              </Field>
+              <Field label="Gender" labelClassName="text-brand-text-dim text-xs block mb-1" className="col-span-1">
                 <select 
                   name="gender"
                   value={formData.gender} 
@@ -291,7 +283,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   <option value="Female">Female</option>
                   <option value="Other">Other</option>
                 </select>
-              </div>
+              </Field>
 
               {/* Astrological Details Block */}
               <div className="col-span-1 sm:col-span-2 bg-yellow-500/5 border border-yellow-500/20 rounded-xl p-4 mt-2">
@@ -311,8 +303,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                 </div>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Tamil Natchatram</label>
+                  <Field label="Tamil Natchatram" labelClassName="text-brand-text-dim text-xs block mb-1">
                     <select 
                       name="nakshatra"
                       value={formData.nakshatra} 
@@ -324,9 +315,8 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                         <option key={n} value={n}>{n}</option>
                       ))}
                     </select>
-                  </div>
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Tamil Month</label>
+                  </Field>
+                  <Field label="Tamil Month" labelClassName="text-brand-text-dim text-xs block mb-1">
                     <select 
                       name="tamilMonth"
                       value={formData.tamilMonth} 
@@ -338,9 +328,8 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                         <option key={m} value={m}>{m}</option>
                       ))}
                     </select>
-                  </div>
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Tamil Day</label>
+                  </Field>
+                  <Field label="Tamil Day" labelClassName="text-brand-text-dim text-xs block mb-1">
                     <select 
                       name="tamilDay"
                       value={formData.tamilDay} 
@@ -352,15 +341,14 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                         <option key={d} value={d.toString()}>{d}</option>
                       ))}
                     </select>
-                  </div>
+                  </Field>
                 </div>
                 <p className="text-[10px] text-yellow-600/70 mt-3 flex items-center gap-1">
                   Click 'Suggest Details' to auto-calculate based on Date, Time, and City of birth. You can manually override any dropdown if needed.
                 </p>
               </div>
               {/* End Astrological Details Block */}
-              <div>
-                <label className="text-brand-text-dim text-xs block mb-1">Aadhaar No</label>
+              <Field label="Aadhaar No" labelClassName="text-brand-text-dim text-xs block mb-1">
                 <input 
                   type="text" 
                   name="aadhaarNo"
@@ -369,9 +357,8 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   className={inputClass} 
                   placeholder="12-digit number"
                 />
-              </div>
-              <div>
-                <label className="text-brand-text-dim text-xs block mb-1">Enrollment Date</label>
+              </Field>
+              <Field label="Enrollment Date" labelClassName="text-brand-text-dim text-xs block mb-1">
                 <input 
                   type="date" 
                   name="enrollmentDate"
@@ -379,9 +366,8 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   onChange={handleChange} 
                   className={inputClass} 
                 />
-              </div>
-              <div className="sm:col-span-2 mt-2">
-                <label className="text-brand-text-dim text-xs block mb-1">Street Address</label>
+              </Field>
+              <Field label="Street Address" labelClassName="text-brand-text-dim text-xs block mb-1" className="sm:col-span-2 mt-2">
                 <input 
                   type="text" 
                   name="address"
@@ -390,9 +376,8 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   className={inputClass} 
                   placeholder="Address"
                 />
-              </div>
-              <div>
-                <label className="text-brand-text-dim text-xs block mb-1">City</label>
+              </Field>
+              <Field label="City" labelClassName="text-brand-text-dim text-xs block mb-1">
                 <input 
                   type="text" 
                   name="city"
@@ -401,9 +386,8 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   className={inputClass} 
                   placeholder="City"
                 />
-              </div>
-              <div>
-                <label className="text-brand-text-dim text-xs block mb-1">State</label>
+              </Field>
+              <Field label="State" labelClassName="text-brand-text-dim text-xs block mb-1">
                 <input 
                   type="text" 
                   name="state"
@@ -412,9 +396,8 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   className={inputClass} 
                   placeholder="State"
                 />
-              </div>
-              <div>
-                <label className="text-brand-text-dim text-xs block mb-1">Pin Code</label>
+              </Field>
+              <Field label="Pin Code" labelClassName="text-brand-text-dim text-xs block mb-1">
                 <input 
                   type="text" 
                   name="pinCode"
@@ -423,7 +406,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   className={inputClass} 
                   placeholder="Pin Code"
                 />
-              </div>
+              </Field>
             </div>
           </div>
 
@@ -437,8 +420,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
               <div className="space-y-3">
                 <p className="text-brand-secondary text-xs font-bold uppercase tracking-wider">Mother</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Mother's Name</label>
+                  <Field label="Mother's Name" labelClassName="text-brand-text-dim text-xs block mb-1">
                     <input 
                       type="text" 
                       name="motherName"
@@ -446,9 +428,8 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                       onChange={handleChange} 
                       className={inputClass} 
                     />
-                  </div>
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Occupation</label>
+                  </Field>
+                  <Field label="Occupation" labelClassName="text-brand-text-dim text-xs block mb-1">
                     <input 
                       type="text" 
                       name="motherOccupation"
@@ -456,7 +437,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                       onChange={handleChange} 
                       className={inputClass} 
                     />
-                  </div>
+                  </Field>
                   <PhoneField
                     label="Phone"
                     multiple
@@ -465,8 +446,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                     labelClassName="text-brand-text-dim text-xs block mb-1"
                     inputClassName={inputClass}
                   />
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Email</label>
+                  <Field label="Email" labelClassName="text-brand-text-dim text-xs block mb-1">
                     <input 
                       type="email" 
                       name="motherEmail"
@@ -475,7 +455,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                       className={inputClass} 
                       placeholder="mother@example.com"
                     />
-                  </div>
+                  </Field>
                 </div>
               </div>
               <div className="h-px bg-brand-card-border"></div>
@@ -483,8 +463,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
               <div className="space-y-3">
                 <p className="text-brand-secondary text-xs font-bold uppercase tracking-wider">Father</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Father's Name</label>
+                  <Field label="Father's Name" labelClassName="text-brand-text-dim text-xs block mb-1">
                     <input 
                       type="text" 
                       name="fatherName"
@@ -492,9 +471,8 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                       onChange={handleChange} 
                       className={inputClass} 
                     />
-                  </div>
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Occupation</label>
+                  </Field>
+                  <Field label="Occupation" labelClassName="text-brand-text-dim text-xs block mb-1">
                     <input 
                       type="text" 
                       name="fatherOccupation"
@@ -502,7 +480,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                       onChange={handleChange} 
                       className={inputClass} 
                     />
-                  </div>
+                  </Field>
                   <PhoneField
                     label="Phone"
                     multiple
@@ -511,8 +489,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                     labelClassName="text-brand-text-dim text-xs block mb-1"
                     inputClassName={inputClass}
                   />
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Email</label>
+                  <Field label="Email" labelClassName="text-brand-text-dim text-xs block mb-1">
                     <input 
                       type="email" 
                       name="fatherEmail"
@@ -521,7 +498,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                       className={inputClass} 
                       placeholder="father@example.com"
                     />
-                  </div>
+                  </Field>
                 </div>
               </div>
             </div>
@@ -535,8 +512,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                 <HeartPulse size={20} className="text-red-500" /> Medical Information
               </h3>
               <div className="space-y-4">
-                <div>
-                  <label className="text-brand-text-dim text-xs block mb-1">Allergies</label>
+                <Field label="Allergies" labelClassName="text-brand-text-dim text-xs block mb-1">
                   <input 
                     type="text" 
                     name="allergiesList"
@@ -545,9 +521,8 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                     className={inputClass} 
                     placeholder="e.g. Peanuts, Penicillin (leave blank if none)"
                   />
-                </div>
-                <div>
-                  <label className="text-brand-text-dim text-xs block mb-1">Medical Conditions</label>
+                </Field>
+                <Field label="Medical Conditions" labelClassName="text-brand-text-dim text-xs block mb-1">
                   <textarea 
                     name="medicalConditions"
                     value={formData.medicalConditions} 
@@ -555,7 +530,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                     className={`${inputClass} h-20 resize-none`}
                     placeholder="Describe any chronic medical conditions or notes..."
                   />
-                </div>
+                </Field>
               </div>
             </div>
             
@@ -565,8 +540,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                 <Phone size={20} className="text-orange-500" /> Emergency Contact *
               </h3>
               <div className="space-y-4">
-                <div>
-                  <label className="text-brand-text-dim text-xs block mb-1">Contact Name *</label>
+                <Field label="Contact Name" labelClassName="text-brand-text-dim text-xs block mb-1" required>
                   <input 
                     type="text" 
                     name="emergencyContactName"
@@ -575,10 +549,9 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                     className={inputClass} 
                     required
                   />
-                </div>
+                </Field>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Relationship *</label>
+                  <Field label="Relationship" labelClassName="text-brand-text-dim text-xs block mb-1" required>
                     <input 
                       type="text" 
                       name="emergencyRelationship"
@@ -588,7 +561,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                       placeholder="e.g. Uncle, Mother"
                       required
                     />
-                  </div>
+                  </Field>
                   <PhoneField
                     label="Emergency Phone"
                     multiple
@@ -607,29 +580,18 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
 
         {/* Action Buttons */}
         <div className="flex justify-end gap-3 pt-4 border-t border-brand-card-border">
-          <button 
-            type="button" 
-            onClick={onBack}
-            disabled={saving}
-            className="flex items-center gap-1.5 bg-brand-bg border border-brand-card-border hover:bg-black/5 dark:hover:bg-white/5 px-6 py-2.5 rounded-lg font-medium text-sm transition-colors text-brand-text shadow-sm disabled:opacity-50"
+          <Button icon={X} onClick={onBack} disabled={saving}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            icon={Save}
+            loading={saving}
+            className={studentType === 'preschool' ? '' : 'bg-brand-secondary! hover:brightness-95'}
           >
-            <X size={16} /> Cancel
-          </button>
-          <button 
-            type="submit" 
-            disabled={saving}
-            className={`flex items-center justify-center gap-1.5 text-white px-8 py-2.5 rounded-lg font-bold text-sm transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed ${
-              studentType === 'preschool' 
-                ? 'bg-brand-primary hover:bg-brand-primary-hover' 
-                : 'bg-brand-secondary hover:brightness-95'
-            }`}
-          >
-            {saving ? (
-              <><Loader className="animate-spin" size={16} /> Processing...</>
-            ) : (
-              <><Save size={16} /> Complete Admission</>
-            )}
-          </button>
+            {saving ? 'Processing...' : 'Complete Admission'}
+          </Button>
         </div>
 
       </form>
