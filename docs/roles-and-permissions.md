@@ -33,8 +33,8 @@ change a role, update this file in the same PR.
    login, an admin can let an individual teacher sign in on the web with a one-time code sent
    on Arattai. In Staff Directory, open the teacher, press Edit, and tick "Allow sign-in with
    an Arattai code" (admins only; shown only when the staff record has a phone number). On
-   the Login screen the teacher presses "Teacher? Sign in with Arattai", enters that number
-   and then the 6-digit code. The first successful sign-in creates `allowed_users/teacher_<staffId>`
+   the Login screen the teacher opens the Phone number tab, enters that number and then the
+   6-digit code. The first successful sign-in creates `allowed_users/teacher_<staffId>`
    (`role`, `staffId`, `phone`, `via: 'arattai'`). The role is **Teacher or Staff**, set in the
    staff form's "App access" tiles and stored as `appRole` on the staff record (missing means
    teacher). Permissions come from `permission_groups/<role>`, and the account has no email, so
@@ -55,12 +55,13 @@ change a role, update this file in the same PR.
    - **Switching one teacher off without touching the staff record:** set `disabled: true`
      (or `revoked: true`) on `allowed_users/teacher_<staffId>`; the code is refused. Don't
      just delete the document while the box is still ticked: the next sign-in recreates it.
-   - **Needs the "Teacher sign-in code" Arattai template** approved (Settings > Templates).
+   - **Needs the "Sign-in code" Arattai template** approved (Settings > Templates).
      It is sent even when staff notifications are switched off.
    - Codes last 10 minutes, 5 wrong tries kill a code, at most 3 codes an hour per number,
      30 seconds between codes. Only a hash is stored (`sign_in_codes`, no client access).
-8. **Parents** are not staff roles. They sign in only through the Arattai mini app
-   (see `parent-portal.md`).
+8. **Parents** are not staff roles. They sign in through the Arattai mini app or with a code
+   on the website's Phone number tab (see `parent-portal.md`). `whoIsThis` decides from the
+   number; a number that is both staff and parent gets the staff app.
 
 ## Roles in plain words
 
@@ -136,3 +137,4 @@ change a role, update this file in the same PR.
   person (`appRole` on the staff record). Admins and front office stay email-only.
 - 2026-12-03: teachers (Arattai-code sign-in switched on) can also open the Arattai mini app, signed in
   as their staff account; item 7.
+- 2026-12-03: one standard Login screen (Google, Email, Phone number); the "New here?", "forgot password" and "Teacher? Sign in with Arattai" links are gone. The Arattai mini app no longer asks teacher or parent: staff if `admit()` passes, else parent.

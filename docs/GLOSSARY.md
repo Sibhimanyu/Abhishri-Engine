@@ -108,8 +108,8 @@ can't sign in and drop out of lists, but their wallet and expense history is kep
 record with no status is working.
 _Avoid_: Deleted, removed, inactive
 
-**Teacher sign-in code**:
-A one-time 6-digit code sent on Arattai that lets a teacher sign in to the web app with their
+**Sign-in code**:
+A one-time 6-digit code sent on Arattai that lets a teacher (or a parent) sign in to the web app with their
 phone number instead of an email. An admin turns it on per teacher; never for admins or PRO.
 _Avoid_: OTP, PIN
 

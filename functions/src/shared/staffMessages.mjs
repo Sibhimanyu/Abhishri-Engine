@@ -176,9 +176,9 @@ export const EVENTS = {
     },
   },
   signInCode: {
-    label: 'Teacher sign-in code',
-    description: 'The one-time code a teacher gets on Arattai when signing in to the web app. Sent even when staff notifications are switched off.',
-    audience: 'The teacher signing in',
+    label: 'Sign-in code',
+    description: 'The one-time code staff and parents get on Arattai when signing in to the web app. Sent even when staff notifications are switched off.',
+    audience: 'Anyone signing in with their number',
     // Arattai's "authentication" category: for one-time codes.
     category: 'authentication',
     placeholders: {

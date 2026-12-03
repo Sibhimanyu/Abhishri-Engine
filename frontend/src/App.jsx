@@ -362,7 +362,7 @@ function App() {
   if (userData?.role === 'staff-phone') {
     return <AccessCheckFailedScreen
       title="Phone sign-in is switched off"
-      message="Parents: open the Abhishri Academy mini app in Arattai. Staff: sign out, then sign in with Google or your email and password."
+      message="Sign out, then sign in with Google, your email and password, or your phone number."
       canRetry={false}
     />;
   }

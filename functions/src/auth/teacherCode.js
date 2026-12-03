@@ -22,6 +22,8 @@ function createTeacherSignIn({ store, clock, random, sender, log = () => {} }) {
 
   // Staff the admin switched on who haven't left, and are never admins or PRO (those stay
   // email-only).
+  const parentChildCount = async (phone) => (phone.length >= 10 && store.childCountForPhone ? store.childCountForPhone(phone) : 0);
+
   async function eligibleStaff(phone) {
     if (phone.length < 10) return null;
     const staff = await store.findStaffByPhone(phone);
@@ -50,8 +52,9 @@ function createTeacherSignIn({ store, clock, random, sender, log = () => {} }) {
   async function issueCode(rawPhone) {
     const generic = { ok: true };
     const phone = normalizePhone(rawPhone);
-    const staff = await eligibleStaff(phone);
-    if (!staff) return generic;
+    // Staff the admin switched on, or a parent on a student record: anyone whoIsThis can place.
+    // Everyone else gets the same answer and no code.
+    if (!(await eligibleStaff(phone)) && !(await parentChildCount(phone))) return generic;
 
     const key = phoneKey(phone);
     const now = clock.now();
@@ -95,7 +98,10 @@ function createTeacherSignIn({ store, clock, random, sender, log = () => {} }) {
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return invalid;
 
     await store.deleteCode(key); // single use
-    return admit(phone);
+    const who = await whoIsThis(phone);
+    if (who.kind === "staff") return who.staff;
+    if (who.kind === "parent") return { ok: true, parent: true, phone };
+    return { ok: false, reason: who.kind === "disabled" ? "disabled" : "invalid" };
   }
 
   /**
@@ -119,7 +125,25 @@ function createTeacherSignIn({ store, clock, random, sender, log = () => {} }) {
     return { ok: true, uid, name: staff.name || "", claims: { via: "arattai-teacher", staffId: staff.id, ...extraClaims } };
   }
 
-  return { requestCode, verifyCode, admit };
+  /**
+   * THE decision about a phone number that is already proven (a correct code on the website,
+   * or Arattai sharing it with the mini app): who is this? One answer, one place, used by both.
+   *   { kind: "staff", staff }   admit() passes; `staff` is its { ok: true, uid, name, claims }
+   *   { kind: "parent", childCount }   the number is on a student record with portal access
+   *                              (the same check getParentPortal makes, via childrenFor)
+   *   { kind: "disabled" }       staff whose sign-in an admin switched off (and no parent match)
+   *   { kind: "none" }
+   * Staff wins when a number is both.
+   */
+  async function whoIsThis(phone, extraClaims = {}) {
+    const staff = await admit(phone, extraClaims);
+    if (staff.ok) return { kind: "staff", staff };
+    const childCount = await parentChildCount(phone);
+    if (childCount > 0) return { kind: "parent", childCount };
+    return { kind: staff.reason === "disabled" ? "disabled" : "none" };
+  }
+
+  return { requestCode, verifyCode, admit, whoIsThis };
 }
 
 module.exports = { createTeacherSignIn, normalizePhone, CODE_TTL_MS, RESEND_GAP_MS, MAX_CODES_PER_HOUR, MAX_ATTEMPTS };

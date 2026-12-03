@@ -7,7 +7,7 @@ const PHONE = "919876543210";
 const MIN = 60 * 1000;
 
 /** In-memory stand-ins for the Firestore store, clock, random source and Arattai sender. */
-function setup({ staff = [], roles = {}, accounts = {} } = {}) {
+function setup({ staff = [], roles = {}, accounts = {}, children = 0 } = {}) {
   const state = { now: 1_000_000_000_000, codes: {}, accounts: { ...accounts }, sent: [], slept: [], nextCode: "123456", failSend: false, logs: [] };
   const deps = {
     store: {
@@ -23,6 +23,7 @@ function setup({ staff = [], roles = {}, accounts = {} } = {}) {
         rec.attempts += 1;
         return before;
       },
+      childCountForPhone: async () => children,
       getAccount: async (uid) => state.accounts[uid] || null,
       upsertAccount: async (uid, data) => { state.accounts[uid] = { ...(state.accounts[uid] || {}), ...data }; },
     },
@@ -236,4 +237,32 @@ test("admit refuses switched-off, left, admin, pro and disabled-account numbers"
   }
   assert.equal((await setup({ staff: [TEACHER], accounts: { teacher_t1: { role: "teacher", disabled: true } } }).auth.admit(PHONE)).reason, "disabled");
   assert.equal((await setup({ staff: [TEACHER], accounts: { teacher_t1: { role: "admin" } } }).auth.admit(PHONE)).reason, "invalid");
+});
+
+test("whoIsThis: staff, parent, both (staff wins), switched off, neither", async () => {
+  const staff = await setup({ staff: [TEACHER] }).auth.whoIsThis(PHONE, { source: "miniapp" });
+  assert.equal(staff.kind, "staff");
+  assert.equal(staff.staff.claims.source, "miniapp");
+  assert.deepStrictEqual(await setup({ children: 2 }).auth.whoIsThis(PHONE), { kind: "parent", childCount: 2 });
+  assert.equal((await setup({ staff: [TEACHER], children: 1 }).auth.whoIsThis(PHONE)).kind, "staff");
+  assert.deepStrictEqual(await setup({ staff: [TEACHER], accounts: { teacher_t1: { role: "teacher", disabled: true } } }).auth.whoIsThis(PHONE), { kind: "disabled" });
+  assert.deepStrictEqual(await setup({}).auth.whoIsThis(PHONE), { kind: "none" });
+});
+
+test("a parent's number gets a code and, with the right code, a parent result; unknown numbers still get none", async () => {
+  const { state, auth } = setup({ children: 1 });
+  assert.deepStrictEqual(await auth.requestCode("98765 43210"), GENERIC);
+  assert.deepStrictEqual(state.sent, [{ phone: PHONE, code: "123456" }]);
+  assert.deepStrictEqual(await auth.verifyCode(PHONE, "123456"), { ok: true, parent: true, phone: PHONE });
+  const none = setup({});
+  await none.auth.requestCode(PHONE);
+  assert.deepStrictEqual(none.state.sent, []);
+});
+
+test("a number that is both staff and parent signs in as staff", async () => {
+  const { auth } = setup({ staff: [TEACHER], children: 1 });
+  await auth.requestCode(PHONE);
+  const r = await auth.verifyCode(PHONE, "123456");
+  assert.equal(r.ok, true);
+  assert.equal(r.uid, "teacher_t1");
 });

@@ -9,10 +9,11 @@ const { getMiniAppSession, closeMiniAppSession, asHttps } = require("./live");
  * key for the parent's name and phone, and if that number is a parent on a student record,
  * hands back a Firebase custom token so the existing parent portal opens without an SMS code.
  *
- * A number that is also an active staff member with Arattai sign-in on gets a teacher session
- * too (uid teacher_<staffId>, claims { via: "arattai-teacher", staffId, source: "miniapp" }),
- * the same as the website's code sign-in; a number that is both gets both tokens and the page
- * asks which to open.
+ * No chooser: the number alone decides (auth/teacherCode whoIsThis). An active staff member
+ * with Arattai sign-in on gets a staff session (uid teacher_<staffId>, claims
+ * { via: "arattai-teacher", staffId, source: "miniapp" }), the same as the website's code
+ * sign-in; otherwise a parent gets the parent session. A number that is both opens the
+ * staff app.
  *
  * The parent session is uid `arattai_<digits>` with claims { portalPhone, via: "arattai" }. It has no
  * email, so it can never match a staff account, and the rules/callables treat it like a
@@ -69,37 +70,24 @@ exports.startArattaiMiniApp = onCall(async (request) => {
   }
   const last4 = phone.slice(-4);
 
-  const { childrenFor } = require("../students/portal");
-  const { signIn, mintTeacherToken } = require("../auth/teacherSignIn");
-  const { miniAppOptions } = require("./miniappOptions");
-  const children = await childrenFor(phone);
-  // Teachers too: Arattai has verified this number, so it stands in for the one-time code.
-  // admit() is the same check the website's code sign-in makes (switched on, not left, not
-  // email-only, account not disabled).
-  const staff = await signIn().admit(phone, { source: "miniapp" });
-  const { options, staffDisabled } = miniAppOptions({ childCount: children.length, staff });
-  if (!options.length) {
-    logger.info("Arattai mini app: number not registered", { last4, staffDisabled });
+  const { signIn, mintTeacherToken, mintParentToken } = require("../auth/teacherSignIn");
+  // One decision from the number Arattai shared (it stands in for the one-time code): staff
+  // (admit() passes) opens the staff app, else a parent opens the parent view, else the
+  // welcome. A number that is both gets the staff app. No chooser.
+  const who = await signIn().whoIsThis(phone, { source: "miniapp" });
+  if (who.kind !== "staff" && who.kind !== "parent") {
+    logger.info("Arattai mini app: number not registered", { last4, kind: who.kind });
     await closeMiniAppSession(config, key);
-    return { ok: false, reason: "not-registered", name: session.name, ...(staffDisabled ? { staffDisabled: true } : {}) };
+    return { ok: false, reason: "not-registered", name: session.name, ...(who.kind === "disabled" ? { staffDisabled: true } : {}) };
   }
 
-  const tokens = {};
-  if (options.includes("staff")) tokens.staff = await mintTeacherToken(staff);
-  if (options.includes("parent")) {
-    const uid = `arattai_${phone.replace(/\D/g, "")}`;
-    const auth = admin.auth();
-    try {
-      await auth.getUser(uid);
-    } catch (err) {
-      if (err.code !== "auth/user-not-found") throw err;
-      await auth.createUser({ uid, displayName: session.name || undefined });
-    }
-    tokens.parent = await auth.createCustomToken(uid, { portalPhone: phone, via: "arattai" });
-  }
+  const token = who.kind === "staff"
+    ? await mintTeacherToken(who.staff)
+    : await mintParentToken(phone, session.name);
 
   await closeMiniAppSession(config, key);
-  logger.info("Arattai mini app: signed in", { last4, options, children: children.length });
-  // `token` (the parent's, else the teacher's) keeps an older cached page working.
-  return { ok: true, token: tokens.parent || tokens.staff, options, tokens, name: session.name };
+  logger.info("Arattai mini app: signed in", { last4, as: who.kind });
+  // `token` is the one session to sign in with; `as` says which app it opens.
+  // options/tokens only keep a page cached before this change working.
+  return { ok: true, token, as: who.kind, options: [who.kind], tokens: { [who.kind]: token }, name: session.name };
 });
