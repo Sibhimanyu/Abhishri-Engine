@@ -13,6 +13,7 @@ import Button from '../ui/Button';
 import { ProfileShell, ProfileGrid, EmptyState } from '../ui/Layout';
 import { StaffIdentity, StaffSections } from './StaffDetails';
 import { storePhoneFields } from '../utils/phoneFields';
+import { isEmailOnlyAccess } from '../../../functions/src/shared/signInRules.mjs';
 
 export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
   const { userData, currentUser } = useAuth();
@@ -93,6 +94,20 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
     fetchStaffProfile();
   }, [uid, defaultName]);
 
+  // Admins and front office sign in with email only (shared/signInRules.mjs, enforced by the
+  // server); their profile doesn't offer an Arattai code.
+  const accessEmail = (profile?.email || '').toLowerCase().trim();
+  const [access, setAccess] = useState({ email: null, data: null });
+  useEffect(() => {
+    if (!accessEmail || !isAdmin) return undefined;
+    let live = true;
+    getDoc(doc(firestore, 'allowed_users', accessEmail))
+      .then((snap) => { if (live) setAccess({ email: accessEmail, data: snap.exists() ? snap.data() : null }); })
+      .catch((err) => notify(`Couldn't read ${accessEmail}'s access: ${err.message}`, 'error'));
+    return () => { live = false; };
+  }, [accessEmail, isAdmin]);
+  const emailOnly = access.email === accessEmail && isEmailOnlyAccess(access.data);
+
   useEffect(() => {
     if (profile) {
       setEditForm({
@@ -133,7 +148,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
     try {
       setSaving(true);
       const emailLower = editForm.email.toLowerCase();
-      const signInAllowed = !hasLeft && editForm.arattaiSignIn === true && !!(editForm.phone || '').trim();
+      const signInAllowed = !hasLeft && !emailOnly && editForm.arattaiSignIn === true && !!(editForm.phone || '').trim();
       
       const staffRef = doc(firestore, 'staff', uid);
       await setDoc(staffRef, {
@@ -334,7 +349,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
       backDisabled={saving}
       actions={actions || null}
       avatarLetter={shown.name || 'S'}
-      identity={<StaffIdentity mode={isEditing ? 'edit' : 'view'} values={shown} onChange={setField} isAdmin={isAdmin} hasLeft={hasLeft} />}
+      identity={<StaffIdentity mode={isEditing ? 'edit' : 'view'} values={shown} onChange={setField} isAdmin={isAdmin} hasLeft={hasLeft} emailOnly={emailOnly} />}
     >
       <ProfileGrid>
         <StaffSections
