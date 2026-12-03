@@ -106,6 +106,7 @@ export default function GlobalSearch() {
         <input 
           type="text" 
           placeholder="Search…" 
+          aria-label="Search"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           onFocus={() => { if (searchTerm) setIsOpen(true); }}
@@ -114,7 +115,8 @@ export default function GlobalSearch() {
         {searchTerm && (
           <button 
             onClick={() => { setSearchTerm(''); setIsOpen(false); }}
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-brand-text-dim hover:text-brand-text"
+            aria-label="Clear search"
+            className="absolute right-0 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-md text-brand-text-dim hover:text-brand-text"
           >
             <X size={14} />
           </button>

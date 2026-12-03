@@ -101,7 +101,7 @@ function BroadcastDetailView({ channel, log, onBack }) {
     <div className="h-full overflow-y-auto p-4 md:p-6">
     <div className="flex min-h-full bg-brand-bg rounded-xl overflow-hidden border border-brand-card-border shadow-sm flex-col">
       <div className="p-6 border-b border-brand-card-border bg-brand-card shrink-0 flex items-center gap-4">
-        <button onClick={onBack} className="p-2 hover:bg-black/5 dark:hover:bg-white/5 rounded-lg transition-colors border border-brand-card-border">
+        <button onClick={onBack} aria-label="Back to broadcast history" className="p-2 hover:bg-black/5 dark:hover:bg-white/5 rounded-lg transition-colors border border-brand-card-border">
           <ArrowLeft size={20} className="text-brand-text" />
         </button>
         <div>

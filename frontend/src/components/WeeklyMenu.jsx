@@ -11,7 +11,11 @@ import { Flake, ScaledPreview } from './poster/PosterParts';
 import { isAdminUser, statusOf, approvalForSave, reviewDocument, APPROVED, PENDING } from './poster/approval';
 import { ApprovalActions, ApprovalStatus, ApprovalChip, PendingList } from './poster/ApprovalControls';
 import { notify, confirm, ask } from '../ui/dialogs';
-import { Coffee, Utensils, Popcorn, Plus, Trash2, Save, FolderOpen, X, Loader2, FilePlus2, ClipboardPaste } from 'lucide-react';
+import Button from '../ui/Button';
+import Alert from '../ui/Alert';
+import { EmptyState } from '../ui/Layout';
+import { controlClass } from '../ui/styles';
+import { Coffee, Utensils, Popcorn, Plus, Trash2, Save, FolderOpen, X, FilePlus2, ClipboardPaste } from 'lucide-react';
 
 const DAY_THEMES = [
   { key: 'monday', day: 'MONDAY', short: 'MON', color: POSTER.coral },
@@ -380,8 +384,8 @@ export default function WeeklyMenu() {
 
       {/* Toolbar */}
       <div className="bg-brand-card border border-brand-card-border rounded-xl shadow-sm p-4 md:p-6 flex flex-wrap gap-4 items-center justify-between">
-        <div className="w-full sm:w-auto sm:shrink-0 max-w-full">
-          <label className="block text-xs font-bold text-brand-text-dim uppercase tracking-wider mb-1.5">Menu Dates</label>
+        <div role="group" aria-labelledby="menu-dates-label" className="w-full sm:w-auto sm:shrink-0 max-w-full">
+          <p id="menu-dates-label" className="block text-xs font-bold text-brand-text-dim uppercase tracking-wider mb-1.5">Menu Dates</p>
           <div className="grid grid-cols-[1fr_auto_1fr] sm:flex sm:flex-wrap items-center gap-2">
             <input
               type="date"
@@ -392,7 +396,7 @@ export default function WeeklyMenu() {
                 // Picking a start fills in that week's Friday when no end is set yet.
                 setMenu(prev => ({ ...prev, startDate, endDate: prev.endDate || (isMenuDate(startDate) ? addDays(startDate, 4) : '') }));
               }}
-              className="min-w-0 w-full sm:w-auto bg-brand-bg border border-brand-card-border rounded-lg py-2 px-2 sm:px-3 text-sm text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
+              className={`${controlClass} min-w-0 w-full sm:w-auto px-2! sm:px-3!`}
             />
             <span className="text-brand-text-dim text-sm">to</span>
             <input
@@ -401,37 +405,18 @@ export default function WeeklyMenu() {
               value={menu.endDate}
               min={menu.startDate || undefined}
               onChange={(e) => setMenu(prev => ({ ...prev, endDate: e.target.value }))}
-              className="min-w-0 w-full sm:w-auto bg-brand-bg border border-brand-card-border rounded-lg py-2 px-2 sm:px-3 text-sm text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
+              className={`${controlClass} min-w-0 w-full sm:w-auto px-2! sm:px-3!`}
             />
           </div>
           <p className="text-xs text-brand-text-dim mt-1.5">Filled in by Import from ChatGPT. Parents see the menu on these dates.</p>
         </div>
         <div className="grid grid-cols-2 w-full gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end">
-          <button
-            onClick={() => setShowLoadPanel(v => !v)}
-            className="flex items-center justify-center gap-2 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-brand-text px-4 py-2.5 sm:py-2 rounded-lg font-medium text-sm transition-colors"
-          >
-            <FolderOpen size={16} /> Load
-          </button>
-          <button
-            onClick={() => setShowImport(true)}
-            className="flex items-center justify-center gap-2 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-brand-text px-4 py-2.5 sm:py-2 rounded-lg font-medium text-sm transition-colors"
-          >
-            <ClipboardPaste size={16} /> Import from ChatGPT
-          </button>
-          <button
-            onClick={handleNew}
-            className="flex items-center justify-center gap-2 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-brand-text px-4 py-2.5 sm:py-2 rounded-lg font-medium text-sm transition-colors"
-          >
-            <FilePlus2 size={16} /> New
-          </button>
-          <button
-            onClick={() => handleSave()}
-            disabled={saving}
-            className="flex items-center justify-center gap-2 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-brand-text px-4 py-2.5 sm:py-2 rounded-lg font-medium text-sm transition-colors disabled:opacity-50"
-          >
-            {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} {activeMenuId ? 'Save Changes' : 'Save'}
-          </button>
+          <Button icon={FolderOpen} onClick={() => setShowLoadPanel(v => !v)}>Load</Button>
+          <Button icon={ClipboardPaste} onClick={() => setShowImport(true)}>Import from ChatGPT</Button>
+          <Button icon={FilePlus2} onClick={handleNew}>New</Button>
+          <Button icon={Save} onClick={() => handleSave()} loading={saving}>
+            {activeMenuId ? 'Save Changes' : 'Save'}
+          </Button>
           <ApprovalActions
             isAdmin={isAdmin}
             status={status}
@@ -450,15 +435,11 @@ export default function WeeklyMenu() {
       <ApprovalStatus isAdmin={isAdmin} saved={savedMenu} dirty={dirty} what="menu" />
 
       {importWarnings.length > 0 && (
-        <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 flex items-start justify-between gap-4">
-          <div className="text-sm text-brand-text">
-            <div className="font-bold mb-1">Menu imported. Some parts were missing from the pasted text:</div>
-            <ul className="list-disc pl-5 text-brand-text-dim">
-              {importWarnings.map(w => <li key={w}>{w}</li>)}
-            </ul>
-          </div>
-          <button onClick={() => setImportWarnings([])} className="text-brand-text-dim hover:text-brand-text shrink-0"><X size={18} /></button>
-        </div>
+        <Alert tone="warning" title="Menu imported. Some parts were missing from the pasted text:" onDismiss={() => setImportWarnings([])}>
+          <ul className="list-disc pl-5">
+            {importWarnings.map(w => <li key={w}>{w}</li>)}
+          </ul>
+        </Alert>
       )}
 
       {showImport && (
@@ -470,13 +451,13 @@ export default function WeeklyMenu() {
         <div className="bg-brand-card border border-brand-card-border rounded-xl shadow-sm overflow-hidden">
           <div className="p-4 border-b border-brand-card-border bg-black/5 dark:bg-white/5 flex justify-between items-center">
             <h3 className="font-bold text-brand-text text-sm">Saved Menus</h3>
-            <button onClick={() => setShowLoadPanel(false)} className="text-brand-text-dim hover:text-brand-text"><X size={18} /></button>
+            <Button variant="ghost" size="icon" icon={X} aria-label="Close saved menus" onClick={() => setShowLoadPanel(false)} className="-my-2 -mr-2" />
           </div>
           <div className="max-h-64 overflow-y-auto divide-y divide-brand-card-border">
             {loadingList ? (
               <div className="p-6 text-center text-brand-text-dim text-sm">Loading...</div>
             ) : savedMenus.length === 0 ? (
-              <div className="p-6 text-center text-brand-text-dim text-sm">No saved menus yet.</div>
+              <EmptyState compact title="No saved menus yet." />
             ) : (
               savedMenus.map(m => (
                 <div key={m.id} className="p-4 flex items-center justify-between hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
@@ -487,9 +468,7 @@ export default function WeeklyMenu() {
                     </div>
                     <div className="text-xs text-brand-text-dim">Last updated by {m.updatedBy || 'unknown'}</div>
                   </button>
-                  <button onClick={() => handleDelete(m)} className="text-red-500 hover:text-red-600 p-2 shrink-0" title="Delete menu">
-                    <Trash2 size={16} />
-                  </button>
+                  <Button variant="ghost" size="icon" icon={Trash2} onClick={() => handleDelete(m)} title="Delete menu" aria-label={`Delete ${m.weekLabel || 'Untitled menu'}`} className="text-red-500! hover:text-red-600!" />
                 </div>
               ))
             )}
@@ -527,7 +506,7 @@ export default function WeeklyMenu() {
                         value={d.holidayNote || ''}
                         onChange={(e) => updateDay(dayIdx, { holidayNote: e.target.value })}
                         placeholder="Holiday name (optional), e.g. Gandhi Jayanti"
-                        className="w-full bg-brand-bg border border-brand-card-border rounded-lg py-1.5 px-2.5 text-sm text-brand-text focus:outline-none focus:border-brand-primary"
+                        className={`w-full ${controlClass} py-1.5! px-2.5!`}
                       />
                       <p className="text-xs text-brand-text-dim mt-2">The whole day shows as a holiday on the menu. Untick to bring its meals back.</p>
                     </div>
@@ -547,20 +526,20 @@ export default function WeeklyMenu() {
                                 value={item.name}
                                 onChange={(e) => updateItem(dayIdx, slot.key, itemIdx, 'name', e.target.value)}
                                 placeholder="Item name"
-                                className="min-w-0 bg-brand-bg border border-brand-card-border rounded-lg py-1.5 px-2.5 text-sm text-brand-text focus:outline-none focus:border-brand-primary"
+                                className={`min-w-0 ${controlClass} py-1.5! px-2.5!`}
                               />
                               <input
                                 value={item.description}
                                 onChange={(e) => updateItem(dayIdx, slot.key, itemIdx, 'description', e.target.value)}
                                 placeholder="Description (optional)"
-                                className="min-w-0 bg-brand-bg border border-brand-card-border rounded-lg py-1.5 px-2.5 text-sm text-brand-text focus:outline-none focus:border-brand-primary"
+                                className={`min-w-0 ${controlClass} py-1.5! px-2.5!`}
                               />
                               <input
                                 value={item.translation}
                                 onChange={(e) => updateItem(dayIdx, slot.key, itemIdx, 'translation', e.target.value)}
                                 placeholder="Tamil (optional)"
                                 lang="ta"
-                                className="col-span-2 min-w-0 bg-brand-bg border border-brand-card-border rounded-lg py-1.5 px-2.5 text-sm text-brand-text focus:outline-none focus:border-brand-primary"
+                                className={`col-span-2 min-w-0 ${controlClass} py-1.5! px-2.5!`}
                               />
                               </div>
                               <button

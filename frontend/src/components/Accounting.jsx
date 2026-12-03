@@ -7,6 +7,7 @@ import FeesStaffWallets from './FeesStaffWallets';
 import FeesMyExpenses from './FeesMyExpenses';
 import Reconciliation from './Reconciliation';
 import PageTabs from './PageTabs';
+import Alert from '../ui/Alert';
 
 export default function Accounting() {
   const { userData } = useAuth();
@@ -30,10 +31,7 @@ export default function Accounting() {
 
   if (!isMaster && !perms?.view_dashboard && !perms?.exp_all && !perms?.exp_own && !perms?.wallet_view_own) {
     return (
-      <div className="bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800 p-8 rounded-xl text-center m-6">
-        <h3 className="text-xl font-bold text-brand-text mb-2">Access Denied</h3>
-        <p className="text-brand-text-dim">You do not have permission to access the Accounting module.</p>
-      </div>
+      <Alert tone="error" title="Access Denied" className="m-6">You do not have permission to access the Accounting module.</Alert>
     );
   }
 

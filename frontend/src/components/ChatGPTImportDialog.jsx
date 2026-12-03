@@ -1,6 +1,10 @@
-import { useRef, useState } from 'react';
-import { X, Copy, Check } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { Copy, Check } from 'lucide-react';
 import { notify } from '../ui/dialogs';
+import Modal from '../ui/Modal';
+import Button from '../ui/Button';
+import Alert from '../ui/Alert';
+import { controlClass } from '../ui/styles';
 
 /**
  * "Import from ChatGPT": shows format instructions to copy into ChatGPT and a box for
@@ -16,6 +20,8 @@ export default function ChatGPTImportDialog({ prompt, what, fillLabel, onImport,
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const promptRef = useRef(null);
+  const promptId = useId();
+  const pasteId = useId();
 
   const copyPrompt = async () => {
     try {
@@ -43,16 +49,14 @@ export default function ChatGPTImportDialog({ prompt, what, fillLabel, onImport,
   const promptBox = (
     <div>
       <div className="flex items-center justify-between gap-2 mb-2">
-        <label className="text-xs font-bold text-brand-text-dim uppercase tracking-wider">{ownText ? 'Give ChatGPT these instructions with your notes' : `1. Give ChatGPT these instructions with your ${what}`}</label>
-        <button
-          onClick={copyPrompt}
-          className="flex items-center gap-1.5 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-brand-text px-3 py-1.5 rounded-lg font-medium text-xs transition-colors shrink-0"
-        >
-          {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy'}
-        </button>
+        <label htmlFor={promptId} className="text-xs font-bold text-brand-text-dim uppercase tracking-wider">{ownText ? 'Give ChatGPT these instructions with your notes' : `1. Give ChatGPT these instructions with your ${what}`}</label>
+        <Button size="sm" icon={copied ? Check : Copy} onClick={copyPrompt}>
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
       </div>
       <textarea
         ref={promptRef}
+        id={promptId}
         readOnly
         value={prompt}
         rows={6}
@@ -63,27 +67,33 @@ export default function ChatGPTImportDialog({ prompt, what, fillLabel, onImport,
 
   const pasteBox = (
     <div>
-      <label className="block text-xs font-bold text-brand-text-dim uppercase tracking-wider mb-2">{ownText ? `Paste your ${what}` : "2. Paste ChatGPT's reply"}</label>
+      <label htmlFor={pasteId} className="block text-xs font-bold text-brand-text-dim uppercase tracking-wider mb-2">{ownText ? `Paste your ${what}` : "2. Paste ChatGPT's reply"}</label>
       {ownText?.hint && <p className="text-xs text-brand-text-dim mb-2">{ownText.hint}</p>}
       <textarea
+        id={pasteId}
         value={text}
         onChange={(e) => { setText(e.target.value); setError(''); }}
         rows={ownText ? 10 : 8}
         placeholder={ownText?.placeholder || 'Paste the whole reply here'}
-        className={`w-full bg-brand-bg border border-brand-card-border rounded-lg py-2 px-3 text-sm ${ownText ? '' : 'font-mono'} text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary`}
+        className={`w-full ${controlClass} ${ownText ? '' : 'font-mono'}`}
       />
-      {error && <p className="text-sm text-red-500 mt-2">{error}</p>}
+      {error && <Alert tone="error" className="mt-2">{error}</Alert>}
     </div>
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="bg-brand-sidebar border border-brand-card-border rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl relative">
-        <button onClick={onClose} className="absolute top-4 right-4 text-brand-text-dim hover:text-brand-text">
-          <X size={20} />
-        </button>
-        <h2 className="text-xl font-bold text-brand-text mb-4">{ownText?.title || 'Import from ChatGPT'}</h2>
-
+    <Modal
+      size="lg"
+      title={ownText?.title || 'Import from ChatGPT'}
+      onClose={onClose}
+      dirty={!!text.trim()}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" onClick={submit} disabled={!text.trim()}>{fillLabel}</Button>
+        </>
+      }
+    >
         <div className="space-y-5">
           {ownText ? (
             <>
@@ -103,23 +113,7 @@ export default function ChatGPTImportDialog({ prompt, what, fillLabel, onImport,
             </>
           )}
 
-          <div className="flex justify-end gap-2">
-            <button
-              onClick={onClose}
-              className="bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-brand-text px-4 py-2 rounded-lg font-medium text-sm transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={submit}
-              disabled={!text.trim()}
-              className="bg-brand-primary hover:bg-brand-primary-hover text-white px-4 py-2 rounded-lg font-bold text-sm transition-colors shadow-sm disabled:opacity-50"
-            >
-              {fillLabel}
-            </button>
-          </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

@@ -4,6 +4,7 @@ import { ref, onValue, push, set, remove } from 'firebase/database';
 import { rtdb } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { Server, Zap, Cpu, Activity, Play, ChevronRight, Wind, Power, AlertTriangle, Fan } from 'lucide-react';
+import Alert from '../ui/Alert';
 
 // --- Room Control Sub-Component ---
 function RoomControl({ areaId, areaData, onBack, canControl, pendingStates, setPendingStates }) {
@@ -260,11 +261,7 @@ export default function SmartCampus() {
 
   if (!canView && !canTriggerScenes) {
     return (
-      <div className="bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800 p-8 rounded-xl text-center">
-        <AlertTriangle className="text-red-500 mb-4 mx-auto" size={48} />
-        <h3 className="text-xl font-bold text-brand-text mb-2">IoT Access Denied</h3>
-        <p className="text-brand-text-dim">You do not have permission to access Smart Campus telemetry.</p>
-      </div>
+      <Alert tone="error" icon={AlertTriangle} title="IoT Access Denied">You do not have permission to access Smart Campus telemetry.</Alert>
     );
   }
 

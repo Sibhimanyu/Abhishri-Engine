@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { Plus, Eye, EyeOff } from 'lucide-react';
+import Button from '../ui/Button';
+import Alert from '../ui/Alert';
+import { controlClass } from '../ui/styles';
 import { useExpenseCategories, saveExpenseCategories } from '../utils/useExpenseCategories';
 import { addCategory, setCategoryHidden, MAX_CATEGORY_LENGTH } from '../utils/expenseCategories';
 import { useAuth } from '../context/AuthContext';
@@ -45,13 +48,14 @@ export default function AdminExpenseCategories() {
         <input
           value={name} onChange={e => { setName(e.target.value); setError(''); }}
           maxLength={MAX_CATEGORY_LENGTH + 10} placeholder="New category, e.g. Festival Decor"
-          className="flex-1 bg-brand-bg border border-brand-card-border rounded-md py-2 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary text-brand-text"
+          aria-label="New category"
+          className={`flex-1 ${controlClass}`}
         />
-        <button type="submit" disabled={busy || !name.trim()} className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-bold bg-brand-primary text-white hover:bg-brand-primary-hover transition-colors disabled:opacity-50">
-          <Plus size={16} /> Add
-        </button>
+        <Button type="submit" variant="primary" icon={Plus} disabled={busy || !name.trim()}>
+          Add
+        </Button>
       </form>
-      {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
+      {error && <Alert tone="error">{error}</Alert>}
 
       <ul className="border border-brand-card-border rounded-xl divide-y divide-brand-card-border">
         {all.map(n => {
@@ -59,12 +63,9 @@ export default function AdminExpenseCategories() {
           return (
             <li key={n} className="flex items-center justify-between gap-3 px-4 py-3">
               <span className={shown ? 'text-brand-text font-medium' : 'text-brand-text-dim line-through'}>{n}</span>
-              <button
-                onClick={() => toggle(n, shown)} disabled={busy}
-                className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-text-dim hover:text-brand-primary disabled:opacity-50"
-              >
-                {shown ? <><EyeOff size={15} /> Hide</> : <><Eye size={15} /> Unhide</>}
-              </button>
+              <Button variant="ghost" size="sm" icon={shown ? EyeOff : Eye} onClick={() => toggle(n, shown)} disabled={busy}>
+                {shown ? 'Hide' : 'Unhide'}
+              </Button>
             </li>
           );
         })}

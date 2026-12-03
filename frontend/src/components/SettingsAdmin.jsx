@@ -1,8 +1,9 @@
-import { Link, Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Shield } from 'lucide-react';
 import PageTabs from './PageTabs';
-import { useActiveInView } from '../utils/useActiveInView';
+import Segmented from '../ui/Segmented';
+import Alert from '../ui/Alert';
 import AdminUserPermissions from './AdminUserPermissions';
 import AdminAttendanceSetup from './AdminAttendanceSetup';
 import AdminWhatsAppConfig from './AdminWhatsAppConfig';
@@ -33,7 +34,6 @@ const SCREENS = {
 // The page card's header: the selected group's pages as pills, so switching between sibling pages
 // happens inside the card. A one-page group shows that page's title instead.
 function PageCardHeader({ items, activeSlug }) {
-  const row = useActiveInView(activeSlug);
   if (items.length < 2) {
     const Icon = items[0].icon;
     return (
@@ -44,27 +44,10 @@ function PageCardHeader({ items, activeSlug }) {
   }
   return (
     <nav aria-label="Settings pages" className="print:hidden">
-      <div ref={row} className="flex scroll-tabs edge-fade gap-1.5 -mx-1 px-1">
-        {items.map(item => {
-          const active = item.slug === activeSlug;
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.slug}
-              to={item.path}
-              aria-current={active ? 'page' : undefined}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
-                active
-                  ? 'bg-brand-primary/10 text-brand-primary'
-                  : 'text-brand-text-dim hover:text-brand-text hover:bg-black/5 dark:hover:bg-white/5'
-              }`}
-            >
-              <Icon size={14} className="shrink-0" />
-              {item.label}
-            </Link>
-          );
-        })}
-      </div>
+      <Segmented
+        value={activeSlug}
+        options={items.map(item => ({ value: item.slug, label: item.label, icon: item.icon, to: item.path }))}
+      />
     </nav>
   );
 }
@@ -77,11 +60,7 @@ export default function SettingsAdmin() {
 
   if (sections.length === 0) {
     return (
-      <div className="bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800 p-8 rounded-xl text-center flex flex-col items-center">
-        <Shield className="text-red-500 mb-4" size={48} />
-        <h3 className="text-xl font-bold text-brand-text mb-2">Access Denied</h3>
-        <p className="text-brand-text-dim max-w-md">You do not have Administrator privileges to view or manage system settings.</p>
-      </div>
+      <Alert tone="error" icon={Shield} title="Access Denied">You do not have Administrator privileges to view or manage system settings.</Alert>
     );
   }
 

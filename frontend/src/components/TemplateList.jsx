@@ -3,13 +3,14 @@ import { Plus, RefreshCw, Search, Pencil, Copy, Trash2, Tag } from 'lucide-react
 import { CATEGORIES, LANGUAGES } from '../../../functions/src/shared/templateRules.mjs';
 import { EVENTS } from '../../../functions/src/shared/staffMessages.mjs';
 import { StatusBadge } from './StaffMessageWording';
+import Button from '../ui/Button';
+import Alert from '../ui/Alert';
+import { EmptyState } from '../ui/Layout';
+import { controlClass } from '../ui/styles';
 import { statusInfo, filterTemplates, categoryLabel, STATUS_FILTERS, formatModified } from '../utils/templateUi';
 
 // The list half of Settings > Templates: search, category and status filters, and a row per
 // Arattai template with Edit, Duplicate and Delete. AdminTemplates.jsx owns the data.
-
-const inputClass = 'w-full bg-brand-bg border border-brand-card-border rounded-md py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary text-brand-text';
-const ghostBtn = 'flex items-center gap-2 bg-brand-bg border border-brand-card-border hover:bg-black/5 dark:hover:bg-white/5 text-brand-text px-3 py-2 rounded-md font-medium text-sm transition-colors disabled:opacity-50';
 
 function Chips({ label, value, onChange, options }) {
   return (
@@ -34,11 +35,11 @@ export default function TemplateList({ data, loading, error, flash, busyId, chec
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[200px]">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-text-dim" />
-          <input type="search" aria-label="Search templates" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or wording" className={inputClass} />
+          <input type="search" aria-label="Search templates" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or wording" className={`w-full ${controlClass} pl-9`} />
         </div>
-        <button type="button" onClick={onRefresh} disabled={loading} className={ghostBtn}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh</button>
-        <button type="button" onClick={onRefreshStatuses} disabled={checking} title="Ask Arattai where each staff template stands" className={ghostBtn}><RefreshCw size={14} className={checking ? 'animate-spin' : ''} /> Refresh statuses</button>
-        <button type="button" onClick={onNew} className="flex items-center gap-2 bg-brand-primary hover:bg-brand-primary-hover text-white px-4 py-2 rounded-md font-bold text-sm transition-colors"><Plus size={14} /> New template</button>
+        <Button icon={RefreshCw} onClick={onRefresh} loading={loading}>Refresh</Button>
+        <Button icon={RefreshCw} onClick={onRefreshStatuses} loading={checking} title="Ask Arattai where each staff template stands">Refresh statuses</Button>
+        <Button variant="primary" icon={Plus} onClick={onNew}>New template</Button>
       </div>
 
       <div className="flex flex-col gap-2">
@@ -47,12 +48,12 @@ export default function TemplateList({ data, loading, error, flash, busyId, chec
       </div>
 
       {data?.mode === 'sandbox' && <p className="text-[11px] text-brand-text-dim">Sandbox mode: these templates are kept in the app only, and submitting approves them straight away.</p>}
-      {flash && <div className={`p-3 rounded-md text-sm font-medium border ${flash.ok ? 'bg-brand-primary/10 text-brand-primary border-brand-primary/20' : 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20'}`}>{flash.text}</div>}
-      {error && <div className="p-3 rounded-md text-sm font-medium border bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20">Couldn't load templates: {error}</div>}
+      {flash && <Alert tone={flash.ok ? 'success' : 'error'}>{flash.text}</Alert>}
+      {error && <Alert tone="error">Couldn't load templates: {error}</Alert>}
 
       {!data && loading && <p className="text-sm text-brand-text-dim">Loading…</p>}
       {data && shown.length === 0 && (
-        <p className="text-sm text-brand-text-dim">{all.length === 0 ? 'No templates yet. Create the first one with New template.' : 'No templates match.'}</p>
+        <EmptyState compact title={all.length === 0 ? 'No templates yet. Create the first one with New template.' : 'No templates match.'} />
       )}
 
       {shown.length > 0 && (
@@ -72,9 +73,9 @@ export default function TemplateList({ data, loading, error, flash, busyId, chec
                 {t.modifiedAt && <p className="text-[11px] text-brand-text-dim">Modified {formatModified(t.modifiedAt)}</p>}
               </div>
               <div className="flex gap-1.5 shrink-0">
-                <button type="button" onClick={() => onEdit(t)} className={ghostBtn}><Pencil size={13} /> Edit</button>
-                <button type="button" onClick={() => onDuplicate(t)} className={ghostBtn}><Copy size={13} /> Duplicate</button>
-                <button type="button" onClick={() => onDelete(t)} disabled={busyId === t.id} className="flex items-center gap-2 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-500/10 px-3 py-2 rounded-md font-medium text-sm transition-colors disabled:opacity-50"><Trash2 size={13} /> Delete</button>
+                <Button icon={Pencil} onClick={() => onEdit(t)}>Edit</Button>
+                <Button icon={Copy} onClick={() => onDuplicate(t)}>Duplicate</Button>
+                <Button variant="danger" icon={Trash2} onClick={() => onDelete(t)} disabled={busyId === t.id}>Delete</Button>
               </div>
             </li>
           ))}

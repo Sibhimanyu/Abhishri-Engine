@@ -11,10 +11,14 @@ import { POSTER, POSTER_WIDTH, DISPLAY_FONT, BODY_FONT, TAMIL_FONT, SCRIPT_FONT,
 import { Flake, ScaledPreview } from './poster/PosterParts';
 import { isAdminUser, statusOf, approvalForSave, reviewDocument, APPROVED, PENDING } from './poster/approval';
 import { ApprovalActions, ApprovalStatus, ApprovalChip, PendingList } from './poster/ApprovalControls';
-import { School, HouseHeart, Plus, Trash2, Save, FolderOpen, X, Loader2, FilePlus2, ClipboardPaste, ChevronUp, ChevronDown, RotateCcw, Pencil } from 'lucide-react';
+import { School, HouseHeart, Plus, Trash2, Save, FolderOpen, X, FilePlus2, ClipboardPaste, ChevronUp, ChevronDown, RotateCcw, Pencil } from 'lucide-react';
 import { reportId, classSlug, cleanClasses, compareReports } from '../utils/reportClasses';
 import { useReportClasses } from '../utils/useReportClasses';
 import { notify, confirm, ask } from '../ui/dialogs';
+import Button from '../ui/Button';
+import { Field } from '../ui/Field';
+import { EmptyState } from '../ui/Layout';
+import { controlClass } from '../ui/styles';
 
 // "Connecting the Dots": the day's classroom highlights for parents, each optionally
 // paired with something to try at home. One report per class per date (see
@@ -192,8 +196,7 @@ const PASTE_TEXT = {
   placeholder: 'Circle Time\nWe talked about the rainy season and sang a song.\nAt home: Ask your child to name three things that need rain.\n\nArt\nWe made paper boats.',
 };
 
-const inputClass = 'w-full bg-brand-bg border border-brand-card-border rounded-lg py-1.5 px-2.5 text-sm text-brand-text focus:outline-none focus:border-brand-primary';
-const buttonClass = 'flex items-center justify-center gap-2 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-brand-text px-4 py-2.5 sm:py-2 rounded-lg font-medium text-sm transition-colors';
+const inputClass = `w-full ${controlClass} py-1.5! px-2.5!`;
 
 // What approval covers: the report as it would print, for that class. Compared to tell unsaved edits apart.
 const reportSignature = (date, className, highlights, calendar) => JSON.stringify({ date, className, highlights: highlights.filter(hasText), calendar });
@@ -437,15 +440,14 @@ export default function DailyReport() {
 
       {/* Toolbar */}
       <div className="bg-brand-card border border-brand-card-border rounded-xl shadow-sm p-4 md:p-6 flex flex-wrap gap-4 items-center justify-between">
-        <div className="w-full sm:w-auto sm:shrink-0 max-w-full">
-          <label className="block text-xs font-bold text-brand-text-dim uppercase tracking-wider mb-1.5">Date</label>
+        <Field label="Date" labelClassName="block text-xs font-bold text-brand-text-dim uppercase tracking-wider mb-1.5" className="w-full sm:w-auto sm:shrink-0 max-w-full">
           <input
             type="date"
             value={date}
             onChange={(e) => changeDate(e.target.value)}
-            className="w-full md:w-56 bg-brand-bg border border-brand-card-border rounded-lg py-2 px-3 text-sm text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
+            className={`w-full md:w-56 ${controlClass}`}
           />
-        </div>
+        </Field>
         <div className="w-full sm:w-auto sm:shrink-0 max-w-full">
           <label htmlFor="report-class" className="flex items-center justify-between gap-3 text-xs font-bold text-brand-text-dim uppercase tracking-wider mb-1.5">
             <span>Class</span>
@@ -461,19 +463,19 @@ export default function DailyReport() {
             onChange={(e) => setClassName(e.target.value)}
             disabled={classLocked}
             title={classLocked ? 'A saved report keeps its class. Use New for another class.' : undefined}
-            className={`w-full md:w-56 bg-brand-bg border rounded-lg py-2 px-3 text-sm text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary disabled:opacity-70 ${className ? 'border-brand-card-border' : 'border-amber-500/60'}`}
+            className={`w-full md:w-56 ${controlClass} ${className ? '' : 'border-amber-500/60'}`}
           >
             <option value="" disabled>Choose a class</option>
             {classOptions.map(c => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
         <div className="grid grid-cols-2 w-full gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end">
-          <button onClick={() => setShowLoadPanel(v => !v)} className={buttonClass}><FolderOpen size={16} /> Load</button>
-          <button onClick={() => setShowImport(true)} className={buttonClass}><ClipboardPaste size={16} /> Paste text</button>
-          <button onClick={handleNew} className={buttonClass}><FilePlus2 size={16} /> New</button>
-          <button onClick={() => handleSave()} disabled={saving} className={`${buttonClass} disabled:opacity-50`}>
-            {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} {loadedId === currentId ? 'Save Changes' : 'Save'}
-          </button>
+          <Button icon={FolderOpen} onClick={() => setShowLoadPanel(v => !v)}>Load</Button>
+          <Button icon={ClipboardPaste} onClick={() => setShowImport(true)}>Paste text</Button>
+          <Button icon={FilePlus2} onClick={handleNew}>New</Button>
+          <Button icon={Save} onClick={() => handleSave()} loading={saving}>
+            {loadedId === currentId ? 'Save Changes' : 'Save'}
+          </Button>
           <ApprovalActions
             isAdmin={isAdmin}
             status={status}
@@ -497,8 +499,8 @@ export default function DailyReport() {
           </div>
           <textarea value={editingClasses} onChange={(e) => setEditingClasses(e.target.value)} rows={6} className={inputClass} aria-label="Classes, one per line" />
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setEditingClasses(null)} className="px-3 py-2 rounded-lg text-sm font-medium text-brand-text-dim hover:text-brand-text">Cancel</button>
-            <button type="button" onClick={saveClasses} className="px-4 py-2 rounded-lg text-sm font-bold bg-brand-primary text-white hover:bg-brand-primary-hover">Save classes</button>
+            <Button variant="ghost" onClick={() => setEditingClasses(null)}>Cancel</Button>
+            <Button variant="primary" onClick={saveClasses}>Save classes</Button>
           </div>
         </div>
       )}
@@ -514,13 +516,13 @@ export default function DailyReport() {
         <div className="bg-brand-card border border-brand-card-border rounded-xl shadow-sm overflow-hidden">
           <div className="p-4 border-b border-brand-card-border bg-black/5 dark:bg-white/5 flex justify-between items-center">
             <h3 className="font-bold text-brand-text text-sm">Saved Reports</h3>
-            <button onClick={() => setShowLoadPanel(false)} className="text-brand-text-dim hover:text-brand-text"><X size={18} /></button>
+            <Button variant="ghost" size="icon" icon={X} aria-label="Close saved reports" onClick={() => setShowLoadPanel(false)} className="-my-2 -mr-2" />
           </div>
           <div className="max-h-64 overflow-y-auto divide-y divide-brand-card-border">
             {loadingList ? (
               <div className="p-6 text-center text-brand-text-dim text-sm">Loading...</div>
             ) : savedReports.length === 0 ? (
-              <div className="p-6 text-center text-brand-text-dim text-sm">No saved reports yet.</div>
+              <EmptyState compact title="No saved reports yet." />
             ) : (
               savedReports.map(r => (
                 <div key={r.id} className="p-4 flex items-center justify-between hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
@@ -531,9 +533,7 @@ export default function DailyReport() {
                     </div>
                     <div className="text-xs text-brand-text-dim">{r.highlights?.length || 0} highlights · last updated by {r.updatedBy || 'unknown'}</div>
                   </button>
-                  <button onClick={() => handleDelete(r)} className="text-red-500 hover:text-red-600 p-2 shrink-0" title="Delete report">
-                    <Trash2 size={16} />
-                  </button>
+                  <Button variant="ghost" size="icon" icon={Trash2} onClick={() => handleDelete(r)} title="Delete report" aria-label={`Delete ${reportLabel(r)}`} className="text-red-500! hover:text-red-600!" />
                 </div>
               ))
             )}
@@ -587,21 +587,23 @@ export default function DailyReport() {
             <div key={idx} className="bg-brand-card border border-brand-card-border rounded-xl shadow-sm p-4 space-y-3">
               <div className="flex items-center gap-2">
                 <span className="w-8 h-8 rounded-full flex items-center justify-center text-white shrink-0" style={{ background: POSTER.teal }}><School size={16} /></span>
-                <input value={h.activity} onChange={(e) => updateHighlight(idx, 'activity', e.target.value)} placeholder="Activity, e.g. Circle Time" className={`${inputClass} font-bold`} />
-                <button onClick={() => moveHighlight(idx, -1)} disabled={idx === 0} className="text-brand-text-dim hover:text-brand-text p-2 sm:p-1 disabled:opacity-30" title="Move up" aria-label="Move up"><ChevronUp size={16} /></button>
-                <button onClick={() => moveHighlight(idx, 1)} disabled={idx === highlights.length - 1} className="text-brand-text-dim hover:text-brand-text p-2 sm:p-1 disabled:opacity-30" title="Move down" aria-label="Move down"><ChevronDown size={16} /></button>
-                <button onClick={() => removeHighlight(idx)} className="text-brand-text-dim hover:text-red-500 p-2 sm:p-1" title="Remove highlight" aria-label="Remove highlight"><X size={16} /></button>
+                <input value={h.activity} onChange={(e) => updateHighlight(idx, 'activity', e.target.value)} placeholder="Activity, e.g. Circle Time" aria-label="Activity" className={`${inputClass} min-w-0 font-bold`} />
+                <div className="flex shrink-0 -mr-2">
+                  <Button variant="ghost" size="icon" icon={ChevronUp} onClick={() => moveHighlight(idx, -1)} disabled={idx === 0} title="Move up" aria-label="Move up" className="w-9!" />
+                  <Button variant="ghost" size="icon" icon={ChevronDown} onClick={() => moveHighlight(idx, 1)} disabled={idx === highlights.length - 1} title="Move down" aria-label="Move down" className="w-9!" />
+                  <Button variant="ghost" size="icon" icon={X} onClick={() => removeHighlight(idx)} title="Remove highlight" aria-label="Remove highlight" className="w-9! hover:text-red-500!" />
+                </div>
               </div>
-              <textarea value={h.classroom} onChange={(e) => updateHighlight(idx, 'classroom', e.target.value)} rows={2} placeholder="In the classroom" className={inputClass} />
+              <textarea value={h.classroom} onChange={(e) => updateHighlight(idx, 'classroom', e.target.value)} rows={2} placeholder="In the classroom" aria-label="In the classroom" className={inputClass} />
               <div className="flex items-start gap-2">
                 <span className="w-8 h-8 rounded-full flex items-center justify-center text-white shrink-0" style={{ background: POSTER.coral }}><HouseHeart size={16} /></span>
-                <textarea value={h.home} onChange={(e) => updateHighlight(idx, 'home', e.target.value)} rows={2} placeholder="At home (optional)" className={inputClass} />
+                <textarea value={h.home} onChange={(e) => updateHighlight(idx, 'home', e.target.value)} rows={2} placeholder="At home (optional)" aria-label="At home (optional)" className={inputClass} />
               </div>
             </div>
           ))}
-          <button onClick={() => setHighlights(prev => [...prev, emptyHighlight()])} className="flex items-center gap-1 text-sm font-bold text-brand-primary hover:text-brand-primary-hover py-2.5 sm:py-0">
-            <Plus size={14} /> Add highlight
-          </button>
+          <Button variant="ghost" icon={Plus} onClick={() => setHighlights(prev => [...prev, emptyHighlight()])} className="text-brand-primary! hover:text-brand-primary-hover! -ml-2">
+            Add highlight
+          </Button>
         </div>
 
         {/* Live Preview */}

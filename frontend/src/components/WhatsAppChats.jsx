@@ -9,6 +9,9 @@ import { useAuth } from '../context/AuthContext';
 import { CHANNELS } from '../utils/messagingChannels';
 import { QUICK_EMOJIS, reactionChips, emojiToSend } from '../utils/reactions';
 import { notify } from '../ui/dialogs';
+import Button from '../ui/Button';
+import { EmptyState } from '../ui/Layout';
+import { controlClass } from '../ui/styles';
 
 const STATUS_RANK = { queued: 1, processing: 2, sent: 3, delivered: 4, read: 5, failed: 6, error: 6 };
 
@@ -224,7 +227,8 @@ export default function WhatsAppChats({ channel = CHANNELS.whatsapp }) {
               placeholder="Search chats..." 
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="w-full bg-brand-bg border border-brand-card-border rounded-lg py-2 pl-9 pr-4 text-sm focus:outline-none focus:border-brand-primary"
+              aria-label="Search chats"
+              className={`w-full ${controlClass} pl-9`}
             />
           </div>
         </div>
@@ -233,7 +237,7 @@ export default function WhatsAppChats({ channel = CHANNELS.whatsapp }) {
           {initialLoading ? (
             <div className="p-8 flex justify-center"><Spinner className="h-6 w-6" /></div>
           ) : filteredConvos.length === 0 ? (
-            <div className="p-8 text-center text-brand-text-dim text-sm">No chats found.</div>
+            <EmptyState compact icon={MessageSquare} title="No chats found." />
           ) : (
             filteredConvos.map(convo => {
               const isActive = activeChat?.phoneNumber === convo.phoneNumber;
@@ -282,9 +286,7 @@ export default function WhatsAppChats({ channel = CHANNELS.whatsapp }) {
           <>
             {/* Chat Header */}
             <div className="h-16 bg-[#f0f2f5] dark:bg-[#202c33] border-b border-brand-card-border flex items-center px-4 shrink-0">
-              <button className="md:hidden mr-3 text-brand-text-dim" onClick={() => setActiveChat(null)}>
-                <ArrowLeft size={20} />
-              </button>
+              <Button variant="ghost" size="icon" icon={ArrowLeft} aria-label="Back to chats" className="md:hidden mr-1 -ml-2" onClick={() => setActiveChat(null)} />
               <div className="w-10 h-10 rounded-full bg-brand-secondary/20 flex items-center justify-center text-brand-secondary font-bold text-lg shrink-0 mr-3">
                 {(activeChat.displayName?.[0] || '#').toUpperCase()}
               </div>

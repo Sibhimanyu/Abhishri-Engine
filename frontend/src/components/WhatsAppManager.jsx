@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { MessageSquare, Radio, Users, History, AlertCircle, FlaskConical } from 'lucide-react';
+import { MessageSquare, Radio, Users, History, FlaskConical } from 'lucide-react';
+import Alert from '../ui/Alert';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase';
 import WhatsAppChats from './WhatsAppChats';
@@ -22,11 +23,7 @@ export default function WhatsAppManager() {
 
   if (!wa.any && !ar.any) {
     return (
-      <div className="h-full flex flex-col items-center justify-center p-8 text-center bg-brand-card rounded-2xl border border-brand-card-border shadow-sm">
-        <AlertCircle size={48} className="text-red-500 mb-4" />
-        <h3 className="text-xl font-bold text-brand-text mb-2">Access Denied</h3>
-        <p className="text-brand-text-dim">You do not have permission to access the Communications module.</p>
-      </div>
+      <Alert tone="error" title="Access Denied">You do not have permission to access the Communications module.</Alert>
     );
   }
 
@@ -128,10 +125,9 @@ function ArattaiModeBanner() {
   }
   if (!account.connected) {
     return (
-      <div className="flex items-start gap-2 px-4 sm:px-6 py-2.5 text-xs bg-red-500/10 text-red-600 dark:text-red-400 border-b border-red-500/20 shrink-0">
-        <AlertCircle size={14} className="shrink-0 mt-0.5" />
-        <span><span className="font-bold">Not connected:</span> {account.label}</span>
-      </div>
+      <Alert tone="error" className="rounded-none border-x-0 border-t-0 px-4 sm:px-6 py-2.5 text-xs shrink-0">
+        <span className="font-bold">Not connected:</span> {account.label}
+      </Alert>
     );
   }
   return null;

@@ -5,7 +5,8 @@ import { getDoc } from '../../utils/firestoreRead';
 import { firestore } from '../../firebase';
 import { isUidIdentity, whoLabel } from '../../utils/identity';
 import { DRAFT, PENDING, APPROVED, RETURNED, statusOf } from './approval';
-import { Download, Loader2, Send, Check, Undo2, Clock } from 'lucide-react';
+import { Download, Send, Check, Undo2, Clock } from 'lucide-react';
+import Button from '../../ui/Button';
 
 const CHIP = {
   [DRAFT]: { label: 'Draft', cls: 'bg-black/5 dark:bg-white/10 text-brand-text-dim' },
@@ -20,7 +21,9 @@ export function ApprovalChip({ status }) {
 }
 
 // In the toolbar's two-column phone grid the main action takes a whole row.
-const primaryClass = 'col-span-2 sm:col-auto flex items-center justify-center gap-2 bg-brand-primary hover:bg-brand-primary-hover text-white px-4 py-2.5 sm:py-2 rounded-lg font-bold text-sm transition-colors shadow-sm disabled:opacity-50';
+const wide = 'col-span-2 sm:col-auto';
+// Approve is green, not the brand colour, so it doesn't read as "export" or "save".
+const approveClass = 'bg-green-600! hover:bg-green-700!';
 
 /**
  * The toolbar's last buttons. Admins export directly and, on a pending document, can
@@ -29,9 +32,9 @@ const primaryClass = 'col-span-2 sm:col-auto flex items-center justify-center ga
  */
 export function ApprovalActions({ isAdmin, status, dirty, busy, exporting, onExport, onSubmit, onApprove, onSendBack, onSaveAndApprove }) {
   const exportButton = (
-    <button onClick={onExport} disabled={exporting || busy} className={primaryClass}>
-      {exporting ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} Export as PNG
-    </button>
+    <Button variant="primary" icon={Download} onClick={onExport} disabled={busy} loading={exporting} className={wide}>
+      Export as PNG
+    </Button>
   );
 
   if (isAdmin) {
@@ -39,18 +42,18 @@ export function ApprovalActions({ isAdmin, status, dirty, busy, exporting, onExp
       <>
         {status === PENDING && !dirty && (
           <>
-            <button onClick={onSendBack} disabled={busy} className="flex items-center justify-center gap-2 border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 px-4 py-2.5 sm:py-2 rounded-lg font-bold text-sm transition-colors disabled:opacity-50">
-              <Undo2 size={16} /> Send back
-            </button>
-            <button onClick={onApprove} disabled={busy} className="flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 sm:py-2 rounded-lg font-bold text-sm transition-colors shadow-sm disabled:opacity-50">
-              {busy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Approve
-            </button>
+            <Button variant="danger" icon={Undo2} onClick={onSendBack} disabled={busy}>
+              Send back
+            </Button>
+            <Button variant="primary" icon={Check} onClick={onApprove} loading={busy} className={approveClass}>
+              Approve
+            </Button>
           </>
         )}
         {status === PENDING && dirty && (
-          <button onClick={onSaveAndApprove} disabled={busy} className="flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 sm:py-2 rounded-lg font-bold text-sm transition-colors shadow-sm disabled:opacity-50">
-            {busy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Save & approve
-          </button>
+          <Button variant="primary" icon={Check} onClick={onSaveAndApprove} loading={busy} className={approveClass}>
+            Save & approve
+          </Button>
         )}
         {exportButton}
       </>
@@ -60,15 +63,15 @@ export function ApprovalActions({ isAdmin, status, dirty, busy, exporting, onExp
   if (status === APPROVED && !dirty) return exportButton;
   if (status === PENDING && !dirty) {
     return (
-      <span className="col-span-2 sm:col-auto flex items-center justify-center gap-2 bg-amber-500/10 text-amber-700 dark:text-amber-400 px-4 py-2.5 sm:py-2 rounded-lg font-bold text-sm">
+      <span className="col-span-2 sm:col-auto flex items-center justify-center gap-2 bg-amber-500/10 text-amber-700 dark:text-amber-400 px-4 py-2 rounded-lg font-bold text-sm">
         <Clock size={16} /> Waiting for approval
       </span>
     );
   }
   return (
-    <button onClick={onSubmit} disabled={busy} className={primaryClass}>
-      {busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Send for approval
-    </button>
+    <Button variant="primary" icon={Send} onClick={onSubmit} loading={busy} className={wide}>
+      Send for approval
+    </Button>
   );
 }
 
@@ -148,7 +151,7 @@ export function PendingList({ items, labelOf, onReview, what }) {
         {items.map(item => (
           <li key={item.id} className="flex items-center justify-between gap-3 text-sm">
             <span className="min-w-0 truncate text-brand-text"><b>{labelOf(item)}</b> <span className="text-brand-text-dim">from {who(item.approval?.requestedBy)}</span></span>
-            <button onClick={() => onReview(item)} className="shrink-0 text-xs font-bold text-brand-primary bg-brand-primary/10 hover:bg-brand-primary/20 px-3 py-1.5 rounded-lg">Review</button>
+            <Button size="sm" onClick={() => onReview(item)} className="shrink-0">Review</Button>
           </li>
         ))}
       </ul>

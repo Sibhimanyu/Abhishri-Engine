@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { verifyPasswordResetCode, confirmPasswordReset, applyActionCode, signInWithEmailAndPassword } from 'firebase/auth';
-import { Lock, AlertCircle, CheckCircle2, Eye, EyeOff } from 'lucide-react';
+import { Lock, CheckCircle2, Eye, EyeOff } from 'lucide-react';
+import Button from '../ui/Button';
+import Alert from '../ui/Alert';
+import { controlClass, buttonClass } from '../ui/styles';
 import { auth } from '../firebase';
 
 const MIN_PASSWORD = 8;
@@ -108,7 +111,7 @@ export default function AuthAction() {
   };
 
   const toSignIn = () => navigate('/', { replace: true });
-  const primaryButton = 'w-full bg-brand-primary hover:bg-brand-primary-hover text-white font-semibold py-2.5 rounded-lg transition-colors shadow-sm disabled:opacity-70';
+  const primaryButton = buttonClass({ variant: 'primary', className: 'w-full py-2.5!' });
 
   if (phase === 'checking') {
     return <Card><p className="text-center text-brand-text-dim text-sm">Checking your link...</p></Card>;
@@ -119,10 +122,7 @@ export default function AuthAction() {
       <Card>
         <div className="text-center space-y-5">
           <h1 className="text-2xl font-bold">This link didn't work</h1>
-          <div role="alert" className="p-4 rounded-lg bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 text-sm flex items-start gap-3 border border-red-100 dark:border-red-800/50 text-left">
-            <AlertCircle size={18} className="shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
+          <Alert tone="error" className="text-left">{error}</Alert>
           <p className="text-sm text-brand-text-dim">
             {mode === 'verifyEmail'
               ? 'Sign in again and press "Email me a link" for a new one.'
@@ -157,10 +157,7 @@ export default function AuthAction() {
       <p className="text-brand-text-dim mt-2 text-sm text-center">for <span className="font-semibold text-brand-text">{email}</span></p>
 
       {error && (
-        <div role="alert" className="mt-6 p-4 rounded-lg bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 text-sm flex items-start gap-3 border border-red-100 dark:border-red-800/50">
-          <AlertCircle size={18} className="shrink-0 mt-0.5" />
-          <span>{error}</span>
-        </div>
+        <Alert tone="error" className="mt-6">{error}</Alert>
       )}
 
       <form onSubmit={save} className="space-y-5 mt-6">
@@ -174,18 +171,18 @@ export default function AuthAction() {
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-brand-bg border border-brand-card-border rounded-lg py-2.5 pl-10 pr-11 focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary transition-all text-brand-text"
+              className={`w-full ${controlClass} py-2.5! pl-10 pr-11`}
               autoFocus
               required
             />
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon"
+              icon={show ? EyeOff : Eye}
               onClick={() => setShow(s => !s)}
               aria-label={show ? 'Hide password' : 'Show password'}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-brand-text-dim hover:text-brand-text"
-            >
-              {show ? <EyeOff size={18} /> : <Eye size={18} />}
-            </button>
+              className="absolute right-0.5 top-1/2 -translate-y-1/2"
+            />
           </div>
           <p className="text-xs text-brand-text-dim mt-2">At least {MIN_PASSWORD} characters. You'll use this with your email to sign in as Staff.</p>
         </div>

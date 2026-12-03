@@ -5,7 +5,10 @@ import { firestore } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
 import { localKey } from '../utils/reportUtils';
-import { MessageSquareText, Plus, Pencil, Trash2, Loader } from 'lucide-react';
+import { MessageSquareText, Plus, Pencil, Trash2 } from 'lucide-react';
+import Button from '../ui/Button';
+import { EmptyState } from '../ui/Layout';
+import { controlClass } from '../ui/styles';
 import { notify, confirm } from '../ui/dialogs';
 
 // Remarks on a child: what staff observed, or what parents said, each with a date.
@@ -22,7 +25,7 @@ const TEXT_MAX = 2000;
 
 const prettyDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
-const inputClass = 'w-full bg-brand-bg border border-brand-card-border rounded-md py-2 px-3 text-sm text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary';
+const inputClass = `w-full ${controlClass}`;
 
 const emptyForm = () => ({ id: null, date: localKey(new Date()), kind: '', text: '' });
 
@@ -119,10 +122,10 @@ export default function StudentRemarks({ studentId, studentName }) {
         />
       </label>
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={() => setForm(null)} disabled={saving} className="px-3 py-2 rounded-md text-sm font-medium text-brand-text-dim hover:text-brand-text disabled:opacity-50">Cancel</button>
-        <button type="button" onClick={save} disabled={saving || !form?.date || !form?.text.trim()} className="px-4 py-2 rounded-md text-sm font-bold bg-brand-primary hover:bg-brand-primary-hover text-white flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-          {saving && <Loader size={14} className="animate-spin" />} {form?.id ? 'Save changes' : 'Add remark'}
-        </button>
+        <Button variant="ghost" onClick={() => setForm(null)} disabled={saving}>Cancel</Button>
+        <Button variant="primary" onClick={save} loading={saving} disabled={!form?.date || !form?.text.trim()}>
+          {form?.id ? 'Save changes' : 'Add remark'}
+        </Button>
       </div>
     </div>
   );
@@ -134,9 +137,9 @@ export default function StudentRemarks({ studentId, studentName }) {
           <MessageSquareText size={20} className="text-brand-text-dim" /> Remarks
         </h3>
         {!form && (
-          <button type="button" onClick={() => setForm(emptyForm())} className="flex items-center gap-1.5 text-sm font-bold text-brand-primary bg-brand-primary/10 hover:bg-brand-primary/20 px-3 py-1.5 rounded-lg">
-            <Plus size={16} /> Add remark
-          </button>
+          <Button size="sm" icon={Plus} onClick={() => setForm(emptyForm())}>
+            Add remark
+          </Button>
         )}
       </div>
 
@@ -145,7 +148,7 @@ export default function StudentRemarks({ studentId, studentName }) {
         {loading ? (
           <p className="text-brand-text-dim text-sm">Loading…</p>
         ) : remarks.length === 0 ? (
-          !form && <p className="text-brand-text-dim text-sm">No remarks yet. Add what you notice about {studentName || 'this child'}, or what the parents tell you. Parents don't see these.</p>
+          !form && <EmptyState compact icon={MessageSquareText} title="No remarks yet." hint={`Add what you notice about ${studentName || 'this child'}, or what the parents tell you. Parents don't see these.`} />
         ) : (
           <ul className="divide-y divide-brand-card-border">
             {remarks.map(r => (
@@ -164,8 +167,8 @@ export default function StudentRemarks({ studentId, studentName }) {
                     </div>
                     {canChange(r) && !form && (
                       <div className="flex shrink-0 gap-1">
-                        <button type="button" onClick={() => setForm({ id: r.id, date: r.date, kind: r.kind || '', text: r.text || '' })} className="p-2 text-brand-text-dim hover:text-brand-text" title="Edit remark" aria-label="Edit remark"><Pencil size={15} /></button>
-                        <button type="button" onClick={() => remove(r)} className="p-2 text-brand-text-dim hover:text-red-500" title="Delete remark" aria-label="Delete remark"><Trash2 size={15} /></button>
+                        <Button variant="ghost" size="icon" icon={Pencil} onClick={() => setForm({ id: r.id, date: r.date, kind: r.kind || '', text: r.text || '' })} title="Edit remark" aria-label="Edit remark" />
+                        <Button variant="ghost" size="icon" icon={Trash2} onClick={() => remove(r)} title="Delete remark" aria-label="Delete remark" className="hover:text-red-500!" />
                       </div>
                     )}
                   </div>

@@ -12,6 +12,10 @@ import {
 import { INR } from '../utils/reportUtils';
 import { detectColumns, buildLines } from '../utils/statementParse';
 import { notify } from '../ui/dialogs';
+import Button from '../ui/Button';
+import Alert from '../ui/Alert';
+import { Field } from '../ui/Field';
+import { controlClass, buttonClass } from '../ui/styles';
 
 /**
  * Bank statement import and review.
@@ -131,18 +135,16 @@ export default function StatementMatch({ periodKey }) {
   if (parsed) {
     const set = (k, v) => setMapping(m => ({ ...m, [k]: v }));
     const Col = ({ label, field, hint }) => (
-      <div>
-        <label className="block text-xs font-medium text-brand-text-dim mb-1">{label}</label>
+      <Field label={label} hint={hint} labelClassName="block text-xs font-medium text-brand-text-dim mb-1">
         <select
           value={mapping[field] || ''}
           onChange={(e) => set(field, e.target.value)}
-          className="w-full bg-brand-bg border border-brand-card-border rounded-md px-2 py-1.5 text-sm text-brand-text"
+          className={`w-full ${controlClass} px-2! py-1.5!`}
         >
           <option value="">— none —</option>
           {parsed.headers.map(h => <option key={h} value={h}>{h}</option>)}
         </select>
-        {hint && <p className="text-[10px] text-brand-text-dim mt-1">{hint}</p>}
-      </div>
+      </Field>
     );
 
     return (
@@ -151,7 +153,7 @@ export default function StatementMatch({ periodKey }) {
           <h3 className="font-bold text-brand-text flex items-center gap-2">
             <FileSpreadsheet size={18} className="text-brand-primary" /> {parsed.fileName}
           </h3>
-          <button onClick={() => setParsed(null)} className="text-brand-text-dim hover:text-brand-text"><X size={18} /></button>
+          <Button variant="ghost" size="icon" icon={X} aria-label="Close import" onClick={() => setParsed(null)} className="-my-2 -mr-2" />
         </div>
 
         <div className="p-4 md:p-6 space-y-5">
@@ -167,26 +169,23 @@ export default function StatementMatch({ periodKey }) {
             ) : (
               <Col label="Amount" field="amount" hint="Negative or (brackets) for debits" />
             )}
-            <div>
-              <label className="block text-xs font-medium text-brand-text-dim mb-1">Date format</label>
+            <Field label="Date format" hint="Check this: 03/09 is 3 Sept or 9 March depending on it." labelClassName="block text-xs font-medium text-brand-text-dim mb-1">
               <select
                 value={dateOrder} onChange={(e) => setDateOrder(e.target.value)}
-                className="w-full bg-brand-bg border border-brand-card-border rounded-md px-2 py-1.5 text-sm text-brand-text"
+                className={`w-full ${controlClass} px-2! py-1.5!`}
               >
                 {DATE_ORDERS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
               </select>
-              <p className="text-[10px] text-brand-text-dim mt-1">Check this: 03/09 is 3 Sept or 9 March depending on it.</p>
-            </div>
+            </Field>
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-brand-text-dim mb-1">Bank / account label (optional)</label>
+          <Field label="Bank / account label (optional)" labelClassName="block text-xs font-medium text-brand-text-dim mb-1">
             <input
               value={bankLabel} onChange={(e) => setBankLabel(e.target.value)}
               placeholder="e.g. Current a/c ...4821"
-              className="w-full md:w-80 bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-sm text-brand-text"
+              className={`w-full md:w-80 ${controlClass}`}
             />
-          </div>
+          </Field>
 
           {/* Live preview: the mapping's effect is visible before anything is written. */}
           <div className="bg-brand-bg border border-brand-card-border rounded-lg p-4">
@@ -212,13 +211,9 @@ export default function StatementMatch({ periodKey }) {
             ))}
           </div>
 
-          <button
-            onClick={runImport} disabled={busy === 'import' || !preview.lines.length}
-            className="flex items-center gap-2 bg-brand-primary hover:bg-brand-primary-hover text-white px-5 py-2.5 rounded-lg font-bold text-sm transition-colors disabled:opacity-50"
-          >
-            {busy === 'import' ? <Spinner className="h-4 w-4" /> : <Wand2 size={16} />}
+          <Button variant="primary" icon={Wand2} onClick={runImport} loading={busy === 'import'} disabled={!preview.lines.length}>
             Import and match {preview.lines.length} rows
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -234,10 +229,10 @@ export default function StatementMatch({ periodKey }) {
           Upload the bank's CSV export. Lines are matched against recorded payments by reference first,
           then deposit slips, then amount and date — and anything ambiguous is left for you rather than guessed.
         </p>
-        {error && <p className="text-sm text-red-500 mb-3">{error}</p>}
-        <label className="inline-flex items-center gap-2 bg-brand-primary hover:bg-brand-primary-hover text-white px-5 py-2.5 rounded-lg font-bold text-sm cursor-pointer transition-colors">
+        {error && <Alert tone="error" className="mb-3 text-left">{error}</Alert>}
+        <label className={buttonClass({ variant: 'primary', className: 'cursor-pointer focus-within:ring-2 focus-within:ring-brand-primary/40' })}>
           <Upload size={16} /> Choose CSV
-          <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+          <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
         </label>
       </div>
     );
@@ -267,16 +262,12 @@ export default function StatementMatch({ periodKey }) {
         </span>
         <div className="flex gap-1">
           {l.status === 'matched' && (
-            <button onClick={() => act(l.id, 'unmatch')} disabled={!!busy} title="Clear this match"
-              className="p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/5 text-brand-text-dim disabled:opacity-40">
-              {busy === l.id ? <Spinner className="h-3.5 w-3.5" /> : <Link2Off size={14} />}
-            </button>
+            <Button variant="ghost" size="icon" icon={Link2Off} onClick={() => act(l.id, 'unmatch')} disabled={!!busy} loading={busy === l.id}
+              title="Clear this match" aria-label="Clear this match" className="-my-2" />
           )}
           {l.status === 'unmatched' && (
-            <button onClick={() => act(l.id, 'ignore')} disabled={!!busy} title="Not a fee payment — ignore"
-              className="p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/5 text-brand-text-dim disabled:opacity-40">
-              {busy === l.id ? <Spinner className="h-3.5 w-3.5" /> : <EyeOff size={14} />}
-            </button>
+            <Button variant="ghost" size="icon" icon={EyeOff} onClick={() => act(l.id, 'ignore')} disabled={!!busy} loading={busy === l.id}
+              title="Not a fee payment — ignore" aria-label="Not a fee payment — ignore" className="-my-2" />
           )}
         </div>
       </div>
@@ -311,13 +302,12 @@ export default function StatementMatch({ periodKey }) {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={rematch} disabled={!!busy}
-            className="flex items-center gap-2 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-brand-text px-3 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
-            {busy === 'match' ? <Spinner className="h-4 w-4" /> : <Wand2 size={14} />} Re-match
-          </button>
-          <label className="flex items-center gap-2 bg-brand-primary hover:bg-brand-primary-hover text-white px-3 py-2 rounded-lg text-sm font-bold cursor-pointer">
-            <Upload size={14} /> Replace
-            <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+          <Button icon={Wand2} onClick={rematch} disabled={!!busy} loading={busy === 'match'}>
+            Re-match
+          </Button>
+          <label className={buttonClass({ variant: 'primary', className: 'cursor-pointer focus-within:ring-2 focus-within:ring-brand-primary/40' })}>
+            <Upload size={16} /> Replace
+            <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
           </label>
         </div>
       </div>

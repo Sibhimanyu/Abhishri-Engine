@@ -2,7 +2,11 @@ import { CenteredSpinner } from './Spinner';
 import React, { useState, useEffect, useMemo } from 'react';
 import { collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { firestore } from '../firebase';
-import { Search, X, User, Clock, Tag, LayoutGrid } from 'lucide-react';
+import { Search, User, Clock, Tag, LayoutGrid } from 'lucide-react';
+import Modal from '../ui/Modal';
+import Alert from '../ui/Alert';
+import { EmptyState } from '../ui/Layout';
+import { controlClass } from '../ui/styles';
 
 const LOG_LIMIT = 300;
 
@@ -55,13 +59,7 @@ export default function AdminAuditLog() {
 
   if (error) {
     return (
-      <div className="flex justify-center items-center h-64 bg-brand-card rounded-xl border border-brand-card-border">
-        <div className="text-center">
-          <X className="mx-auto text-red-500 mb-4" size={48} />
-          <h3 className="text-xl font-bold text-brand-text mb-2">Access Denied</h3>
-          <p className="text-brand-text-dim">{error}</p>
-        </div>
-      </div>
+      <Alert tone="error" title="Access Denied">{error}</Alert>
     );
   }
 
@@ -75,14 +73,16 @@ export default function AdminAuditLog() {
             placeholder="Search action, target, or user..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-brand-bg border border-brand-card-border rounded-md py-2 pl-9 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary transition-all text-brand-text"
+            aria-label="Search audit log"
+            className={`w-full ${controlClass} pl-9`}
           />
         </div>
         <div className="flex items-center gap-3 w-full md:w-auto">
           <select
             value={moduleFilter}
             onChange={(e) => setModuleFilter(e.target.value)}
-            className="bg-brand-bg border border-brand-card-border rounded-md py-2 px-3 text-sm text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
+            aria-label="Module"
+            className={`${controlClass} flex-1 min-w-0 md:flex-none`}
           >
             <option value="all">All Modules</option>
             {modules.map(m => <option key={m} value={m}>{m}</option>)}
@@ -90,7 +90,8 @@ export default function AdminAuditLog() {
           <select
             value={actionFilter}
             onChange={(e) => setActionFilter(e.target.value)}
-            className="bg-brand-bg border border-brand-card-border rounded-md py-2 px-3 text-sm text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
+            aria-label="Action"
+            className={`${controlClass} flex-1 min-w-0 md:flex-none`}
           >
             <option value="all">All Actions</option>
             {actions.map(a => <option key={a} value={a}>{a}</option>)}
@@ -120,8 +121,8 @@ export default function AdminAuditLog() {
             <tbody>
               {filteredLogs.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="px-6 py-8 text-center text-brand-text-dim">
-                    No audit log entries match your filters.
+                  <td colSpan="6">
+                    <EmptyState compact title="No audit log entries match your filters." />
                   </td>
                 </tr>
               ) : (
@@ -162,7 +163,7 @@ export default function AdminAuditLog() {
         {/* Phones: one card per log entry. */}
         <div className="md:hidden divide-y divide-brand-card-border">
           {filteredLogs.length === 0 ? (
-            <div className="px-4 py-8 text-center text-brand-text-dim text-sm">No audit log entries match your filters.</div>
+            <EmptyState compact title="No audit log entries match your filters." />
           ) : filteredLogs.map((l) => (
             <div key={l.id} className="px-4 py-3">
               <div className="flex items-start justify-between gap-3">
@@ -191,15 +192,8 @@ export default function AdminAuditLog() {
 
       {/* Details Modal */}
       {selectedLog && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-brand-bg rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl border border-brand-card-border">
-            <div className="px-6 py-4 border-b border-brand-card-border flex justify-between items-center bg-brand-card">
-              <h2 className="text-lg font-bold text-brand-text">{selectedLog.action || 'Audit Log Entry'}</h2>
-              <button onClick={() => setSelectedLog(null)} className="text-brand-text-dim hover:text-brand-text transition-colors">
-                <X size={20} />
-              </button>
-            </div>
-            <div className="p-6 space-y-3 max-h-[70vh] overflow-y-auto">
+        <Modal title={selectedLog.action || 'Audit Log Entry'} onClose={() => setSelectedLog(null)}>
+            <div className="space-y-3">
               <div className="flex justify-between border-b border-brand-card-border pb-2">
                 <span className="text-brand-text-dim text-sm">Timestamp</span>
                 <span className="text-brand-text font-bold text-sm">{formatTimestamp(selectedLog.timestamp)}</span>
@@ -225,8 +219,7 @@ export default function AdminAuditLog() {
                 </div>
               )}
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   );
