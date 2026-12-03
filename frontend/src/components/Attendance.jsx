@@ -14,6 +14,11 @@ import { useReportClasses } from '../utils/useReportClasses';
 import { summarize } from '../utils/attendanceHistory';
 import AttendanceHistory from './AttendanceHistory';
 import { notify } from '../ui/dialogs';
+import Segmented from '../ui/Segmented';
+import Alert from '../ui/Alert';
+import Button from '../ui/Button';
+import { EmptyState } from '../ui/Layout';
+import { controlClass } from '../ui/styles';
 
 // Width of the attendance report window, in calendar days.
 const REPORT_DAYS = 30;
@@ -287,10 +292,7 @@ export default function Attendance() {
 
   if (!canViewStaff && !canViewStudents) {
     return (
-      <div className="bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800 p-8 rounded-xl text-center">
-        <h3 className="text-xl font-bold text-brand-text mb-2">Access Denied</h3>
-        <p className="text-brand-text-dim">You do not have permission to view or mark attendance.</p>
-      </div>
+      <Alert tone="error" title="Access Denied">You do not have permission to view or mark attendance.</Alert>
     );
   }
 
@@ -359,15 +361,15 @@ export default function Attendance() {
           onKeyDown={(e) => { if (e.key === 'Escape') setNoteDraft(null); }}
           placeholder={`${label} (required)`}
           aria-label={`${label} (required)`}
-          className="flex-1 min-w-0 bg-brand-bg border border-brand-card-border rounded-md py-2 px-3 text-sm text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
+          className={`flex-1 min-w-0 ${controlClass}`}
         />
         <div className="flex gap-2 justify-end">
-          <button type="button" onClick={() => setNoteDraft(null)} className="px-3 py-2 rounded-md text-sm font-medium text-brand-text-dim hover:text-brand-text">
+          <Button variant="ghost" onClick={() => setNoteDraft(null)}>
             Cancel
-          </button>
-          <button type="submit" disabled={!ready} className="px-4 py-2 rounded-md text-sm font-bold bg-brand-primary text-white disabled:opacity-50 disabled:cursor-not-allowed">
+          </Button>
+          <Button type="submit" variant="primary" disabled={!ready}>
             Save
-          </button>
+          </Button>
         </div>
       </form>
     );
@@ -379,17 +381,17 @@ export default function Attendance() {
       {/* Header & Controls */}
       <div className="bg-brand-card border border-brand-card-border p-4 sm:p-6 rounded-xl shadow-sm flex flex-col md:flex-row justify-between items-center gap-4">
         
-        <div className="flex bg-black/5 dark:bg-white/5 rounded-lg p-1 w-full md:w-auto">
-          {canViewStudents && (
-            <>
-              <button onClick={() => setActiveTab('preschool')} className={`flex-1 md:flex-none px-4 py-2 md:py-1.5 rounded-md text-sm font-medium transition-colors ${activeTab === 'preschool' ? 'bg-white dark:bg-brand-card shadow-sm text-brand-text' : 'text-brand-text-dim hover:text-brand-text'}`}>Preschool</button>
-              <button onClick={() => setActiveTab('tuition')} className={`flex-1 md:flex-none px-4 py-2 md:py-1.5 rounded-md text-sm font-medium transition-colors ${activeTab === 'tuition' ? 'bg-white dark:bg-brand-card shadow-sm text-brand-text' : 'text-brand-text-dim hover:text-brand-text'}`}>Tuition</button>
-            </>
-          )}
-          {canViewStaff && (
-            <button onClick={() => setActiveTab('staff')} className={`flex-1 md:flex-none px-4 py-2 md:py-1.5 rounded-md text-sm font-medium transition-colors ${activeTab === 'staff' ? 'bg-white dark:bg-brand-card shadow-sm text-brand-text' : 'text-brand-text-dim hover:text-brand-text'}`}>Staff</button>
-          )}
-        </div>
+        <Segmented
+          ariaLabel="Whose attendance"
+          value={activeTab}
+          onChange={setActiveTab}
+          fill
+          className="w-full md:w-auto"
+          options={[
+            ...(canViewStudents ? [{ value: 'preschool', label: 'Preschool' }, { value: 'tuition', label: 'Tuition' }] : []),
+            ...(canViewStaff ? [{ value: 'staff', label: 'Staff' }] : []),
+          ]}
+        />
 
         <div className="flex flex-wrap items-center gap-3 w-full md:w-auto md:justify-end">
           {activeTab !== 'staff' && (
@@ -397,21 +399,20 @@ export default function Attendance() {
               value={classFilter}
               onChange={(e) => pickClass(e.target.value)}
               aria-label="Class"
-              className="bg-brand-bg border border-brand-card-border rounded-md py-2 md:py-1.5 px-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary w-full sm:w-auto text-brand-text font-medium"
+              className={`${controlClass} w-full sm:w-auto font-medium`}
             >
               <option value="">All students</option>
               {classes.map(c => <option key={c} value={c}>{c}</option>)}
               <option value={NO_CLASS}>No class</option>
             </select>
           )}
-          <div className="flex bg-brand-primary/10 rounded-lg p-1 shrink-0">
-            <button onClick={() => setMode('mark')} className={`px-3 py-2 md:py-1.5 rounded-md text-sm font-bold flex items-center gap-2 ${mode === 'mark' ? 'bg-brand-primary text-white shadow-sm' : 'text-brand-primary hover:bg-brand-primary/20'}`}>
-              <CheckSquare size={16} /> Mark
-            </button>
-            <button onClick={() => setMode('report')} className={`px-3 py-2 md:py-1.5 rounded-md text-sm font-bold flex items-center gap-2 ${mode === 'report' ? 'bg-brand-primary text-white shadow-sm' : 'text-brand-primary hover:bg-brand-primary/20'}`}>
-              <BarChart2 size={16} /> Report
-            </button>
-          </div>
+          <Segmented
+            ariaLabel="Mark or report"
+            value={mode}
+            onChange={setMode}
+            className="shrink-0"
+            options={[{ value: 'mark', label: 'Mark', icon: CheckSquare }, { value: 'report', label: 'Report', icon: BarChart2 }]}
+          />
           {mode === 'mark' && (
             <div className="relative flex-1 min-w-0 md:flex-none md:w-auto">
               <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-text-dim" size={16} />
@@ -420,7 +421,8 @@ export default function Attendance() {
                 value={selectedDate}
                 max={todayKey}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="bg-brand-bg border border-brand-card-border rounded-md py-2 md:py-1.5 pl-9 pr-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary w-full min-w-0 md:w-40 text-brand-text font-medium"
+                aria-label="Date"
+                className={`${controlClass} pl-9 w-full min-w-0 md:w-40 font-medium`}
               />
             </div>
           )}
@@ -454,7 +456,7 @@ export default function Attendance() {
             {loadingEntities ? (
               <div className="py-12 flex justify-center"><Spinner /></div>
             ) : roster.length === 0 ? (
-              <div className="py-12 text-center text-brand-text-dim">{emptyMessage}</div>
+              <EmptyState compact title={emptyMessage} />
             ) : (
               <>
                 {/* Desktop Table View */}

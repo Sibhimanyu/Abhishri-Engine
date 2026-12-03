@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { isAdminUser, usePendingApprovals } from './poster/approval';
 import { CenteredSpinner } from './Spinner';
 import { ChefHat, NotebookPen } from 'lucide-react';
+import Segmented from '../ui/Segmented';
 
 const WeeklyMenu = lazy(() => import('./WeeklyMenu'));
 const DailyReport = lazy(() => import('./DailyReport'));
@@ -27,22 +28,12 @@ export default function MenuAndReport() {
 
   return (
     <div className="space-y-6">
-      <div role="tablist" className="inline-flex bg-black/5 dark:bg-white/5 p-1 rounded-xl border border-brand-card-border/40">
-        {tabs.map(({ key, label, icon: Icon, count }) => (
-          <button
-            key={key}
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setParams(key === 'menu' ? {} : { tab: key }, { replace: true })}
-            className={`flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-lg transition-all ${tab === key ? 'bg-brand-card text-brand-primary shadow-sm' : 'text-brand-text-dim hover:text-brand-text'}`}
-          >
-            <Icon size={16} /> {label}
-            {count > 0 && (
-              <span className="min-w-5 h-5 px-1.5 rounded-full bg-amber-500 text-white text-[11px] font-black flex items-center justify-center" title={`${count} waiting for approval`}>{count}</span>
-            )}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        ariaLabel="Menu or report"
+        value={tab}
+        onChange={(key) => setParams(key === 'menu' ? {} : { tab: key }, { replace: true })}
+        options={tabs.map(({ key, label, icon, count }) => ({ value: key, label, icon, badge: count, badgeTitle: `${count} waiting for approval` }))}
+      />
 
       <Suspense fallback={<CenteredSpinner />}>
         {tab === 'menu' ? <WeeklyMenu /> : <DailyReport />}

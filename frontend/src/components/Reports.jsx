@@ -12,6 +12,7 @@ import ReportExpenses from './ReportExpenses';
 import ReportCashFlow from './ReportCashFlow';
 import ReportDues from './ReportDues';
 import PageTabs from './PageTabs';
+import Alert from '../ui/Alert';
 
 /**
  * Reports shell.
@@ -260,14 +261,12 @@ export default function Reports() {
 
   if (!canViewIncome && !canViewExpenses) {
     return (
-      <div className="bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800 p-8 rounded-xl text-center flex flex-col items-center m-6">
-        <ShieldAlert className="text-red-500 mb-4" size={44} />
-        <h3 className="text-xl font-bold text-brand-text mb-2">Access Denied</h3>
-        <p className="text-brand-text-dim max-w-md">
+      <Alert tone="error" icon={ShieldAlert} title="Access Denied" className="m-6">
+        <p>
           Financial reports need at least fee-ledger visibility or full expense access. Ask an administrator for the
           relevant Fees &amp; Accounting permission.
         </p>
-      </div>
+      </Alert>
     );
   }
 
@@ -283,20 +282,17 @@ export default function Reports() {
 
       <div className="flex-1 overflow-y-auto p-4 md:p-8">
         {!studentsReadable && (
-          <div className="mb-4 flex items-start gap-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-800 text-amber-800 dark:text-amber-200 rounded-xl px-4 py-3 text-sm">
-            <AlertCircle size={16} className="mt-0.5 shrink-0" />
+          <Alert tone="warning" className="mb-4">
             <span>
               Student records aren&rsquo;t visible to your account, so wing and class attribution is unavailable and
               Outstanding Dues cannot be shown. Money totals below are still complete. Ask an administrator for the
               Fees &amp; Accounting &ldquo;view&rdquo; or &ldquo;ledger&rdquo; permission.
             </span>
-          </div>
+          </Alert>
         )}
 
         {loadError && (
-          <div className="mb-4 flex items-start gap-2 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800 text-red-700 dark:text-red-300 rounded-xl px-4 py-3 text-sm">
-            <AlertCircle size={16} className="mt-0.5 shrink-0" /> {loadError}
-          </div>
+          <Alert tone="error" className="mb-4">{loadError}</Alert>
         )}
 
         {loading ? (
