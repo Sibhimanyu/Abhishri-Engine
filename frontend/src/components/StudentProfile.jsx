@@ -6,7 +6,7 @@ import { httpsCallable } from 'firebase/functions';
 import { firestore, functions } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
-import { ArrowLeft, Edit3, MapPin, Phone, User, Users, HeartPulse, FileText, AlertTriangle, Save, X, UserCheck, Star, Loader, CircleSlash2, RotateCcw, Smartphone } from 'lucide-react';
+import { Edit3, MapPin, Phone, User, Users, HeartPulse, FileText, AlertTriangle, Save, X, UserCheck, Star, Loader, CircleSlash2, RotateCcw, Smartphone } from 'lucide-react';
 import { isDiscontinued, getDiscontinuationDate } from '../utils/reportUtils';
 import { calculateNakshatra, TAMIL_NATCHATRAMS, TAMIL_MONTHS } from '../utils/astrologyApi';
 import { phonesIn, hasPortalAccess, formatPhones } from '../../../functions/src/shared/phone.mjs';
@@ -18,6 +18,7 @@ import { notify, confirm } from '../ui/dialogs';
 import Modal from '../ui/Modal';
 import Button from '../ui/Button';
 import { Field } from '../ui/Field';
+import { ProfileShell, ProfileGrid, SectionCard } from '../ui/Layout';
 import { controlClass } from '../ui/styles';
 
 const setParentPortalAccess = httpsCallable(functions, 'setParentPortalAccess');
@@ -416,19 +417,11 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
   const inputClass = `w-full ${controlClass}`;
 
   return (
-    <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
-      {/* Header / Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <button 
-          onClick={onBack}
-          disabled={saving}
-          className="flex items-center gap-2 text-brand-text-dim hover:text-brand-text transition-colors font-medium bg-black/5 dark:bg-white/5 px-3 py-2 whitespace-nowrap rounded-lg disabled:opacity-50"
-        >
-          <ArrowLeft size={18} /> <span className="sm:hidden">Back</span><span className="hidden sm:inline">Back to Directory</span>
-        </button>
-        {canEdit && (
-          <div className="flex items-center gap-2">
-            {isEditing ? (
+    <ProfileShell
+      onBack={onBack}
+      backDisabled={saving}
+      actions={canEdit ? (
+            isEditing ? (
               <>
                 <Button icon={X} onClick={() => setIsEditing(false)} disabled={saving}>
                   Cancel
@@ -452,39 +445,14 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                   Edit Profile
                 </Button>
               </>
-            )}
-          </div>
-        )}
-      </div>
-
-      {studentLeft && (
-        <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 mb-6 flex flex-col sm:flex-row sm:items-start gap-3">
-          <CircleSlash2 size={20} className="text-amber-600 shrink-0 mt-0.5" />
-          <div className="text-sm">
-            <p className="font-bold text-amber-700 dark:text-amber-400">
-              Discontinued{exitDate ? ` · last day ${exitDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
-            </p>
-            <p className="text-brand-text-dim mt-0.5">
-              {student.discontinuation?.reason || 'No reason recorded'}
-              {student.discontinuation?.notes ? ` — ${student.discontinuation.notes}` : ''}
-            </p>
-            <p className="text-brand-text-dim text-xs mt-1">
-              Fees stop accruing {student.discontinuation?.waiveFinalMonth ? 'from the exit month' : 'after the exit month'}.
-              {student.discontinuation?.recordedBy ? ` Recorded by ${student.discontinuation.recordedBy}.` : ''}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Hero Card */}
-      <div className="bg-brand-card border border-brand-card-border rounded-2xl p-8 mb-8 shadow-sm flex flex-col md:flex-row items-center md:items-start gap-8">
-        <div className="w-32 h-32 rounded-3xl bg-gradient-to-tr from-brand-secondary/20 to-brand-primary/20 text-brand-text flex items-center justify-center font-bold text-5xl shadow-inner border border-brand-card-border shrink-0">
-          {((isEditing ? editForm.name : student.name) || 'S').charAt(0).toUpperCase()}
-        </div>
-        <div className="flex-1 w-full text-center md:text-left">
+            )
+      ) : null}
+      avatarLetter={(isEditing ? editForm.name : student.name) || 'S'}
+      identity={
+        <div>
           {isEditing ? (
-            <div className="space-y-4 max-w-xl">
-              <Field label="Student Name" labelClassName="text-xs font-bold text-brand-text-dim uppercase block mb-1">
+            <div className="space-y-4">
+              <Field label="Student Name" look="form">
                 <input 
                   type="text" 
                   value={editForm.name} 
@@ -494,7 +462,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                 />
               </Field>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Field label="Wing" labelClassName="text-xs font-bold text-brand-text-dim uppercase block mb-1">
+                <Field label="Wing" look="form">
                   <select
                     value={editForm.studentType}
                     onChange={e => setEditForm({ ...editForm, studentType: e.target.value, admissionForClass: '' })}
@@ -504,7 +472,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                     <option value="tuition">Tuition</option>
                   </select>
                 </Field>
-                <Field label="Admitted For" labelClassName="text-xs font-bold text-brand-text-dim uppercase block mb-1">
+                <Field label="Admitted For" look="form">
                   {editForm.studentType === 'preschool' ? (
                     <select
                       value={editForm.admissionForClass}
@@ -537,7 +505,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                     </select>
                   )}
                 </Field>
-                <Field label="Class" labelClassName="text-xs font-bold text-brand-text-dim uppercase block mb-1" className="sm:col-span-2" hint="Lets teachers mark attendance one class at a time. Staff only; parents don't see it.">
+                <Field label="Class" look="form" className="sm:col-span-2" hint="Lets teachers mark attendance one class at a time. Staff only; parents don't see it.">
                   <select
                     value={editForm.reportClass}
                     onChange={e => setEditForm({ ...editForm, reportClass: e.target.value })}
@@ -551,8 +519,8 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
             </div>
           ) : (
             <>
-              <h1 className="text-4xl font-extrabold text-brand-text tracking-tight mb-3">{student.name}</h1>
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
+              <h1 className="text-3xl font-extrabold text-brand-text tracking-tight mb-3 break-words">{student.name}</h1>
+              <div className="flex flex-wrap items-center gap-3">
                 <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
                   (student.studentType || 'preschool') === 'preschool' 
                     ? 'bg-brand-secondary/10 text-brand-secondary' 
@@ -587,25 +555,41 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
             </>
           )}
         </div>
-      </div>
+      }
+    >
+      {studentLeft && (
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 mb-6 flex flex-col sm:flex-row sm:items-start gap-3">
+          <CircleSlash2 size={20} className="text-amber-600 shrink-0 mt-0.5" />
+          <div className="text-sm">
+            <p className="font-bold text-amber-700 dark:text-amber-400">
+              Discontinued{exitDate ? ` · last day ${exitDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+            </p>
+            <p className="text-brand-text-dim mt-0.5">
+              {student.discontinuation?.reason || 'No reason recorded'}
+              {student.discontinuation?.notes ? ` — ${student.discontinuation.notes}` : ''}
+            </p>
+            <p className="text-brand-text-dim text-xs mt-1">
+              Fees stop accruing {student.discontinuation?.waiveFinalMonth ? 'from the exit month' : 'after the exit month'}.
+              {student.discontinuation?.recordedBy ? ` Recorded by ${student.discontinuation.recordedBy}.` : ''}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Profile Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <ProfileGrid>
         
         {/* Personal Info */}
-        <div className="bg-brand-card border border-brand-card-border p-6 rounded-2xl">
-          <h3 className="text-lg font-bold text-brand-text flex items-center gap-2 mb-6 border-b border-brand-card-border pb-3">
-            <User size={20} className="text-brand-text-dim" /> Personal Details
-          </h3>
+        <SectionCard title="Personal Details" icon={User} padded>
           {isEditing ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-              <Field label="Date of Birth" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Date of Birth" look="form">
                 <input type="date" value={editForm.dob} onChange={e => setEditForm({...editForm, dob: e.target.value})} className={inputClass} />
               </Field>
-              <Field label="Time of Birth" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Time of Birth" look="form">
                 <input type="time" value={editForm.birthTime} onChange={e => setEditForm({...editForm, birthTime: e.target.value})} className={inputClass} />
               </Field>
-              <Field label="Birth City" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Birth City" look="form">
                 <input type="text" value={editForm.birthCity} onChange={e => setEditForm({...editForm, birthCity: e.target.value})} className={inputClass} placeholder="e.g. Chennai"/>
               </Field>
 
@@ -627,7 +611,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                 </div>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <Field label="Tamil Natchatram" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Tamil Natchatram" look="form">
                     <select 
                       value={editForm.nakshatra} 
                       onChange={e => setEditForm({...editForm, nakshatra: e.target.value})} 
@@ -639,7 +623,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                       ))}
                     </select>
                   </Field>
-                  <Field label="Tamil Month" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Tamil Month" look="form">
                     <select 
                       value={editForm.tamilMonth} 
                       onChange={e => setEditForm({...editForm, tamilMonth: e.target.value})} 
@@ -651,7 +635,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                       ))}
                     </select>
                   </Field>
-                  <Field label="Tamil Day" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Tamil Day" look="form">
                     <select 
                       value={editForm.tamilDay} 
                       onChange={e => setEditForm({...editForm, tamilDay: e.target.value})} 
@@ -667,10 +651,10 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
               </div>
               {/* End Astrological Details Block */}
 
-              <Field label="Age as of June" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Age as of June" look="form">
                 <input type="text" value={editForm.ageAsOfJune} onChange={e => setEditForm({...editForm, ageAsOfJune: e.target.value})} className={inputClass} placeholder="e.g. 2 Years 10 Months" />
               </Field>
-              <Field label="Gender" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Gender" look="form">
                 <select value={editForm.gender} onChange={e => setEditForm({...editForm, gender: e.target.value})} className={inputClass}>
                   <option value="">Select Gender</option>
                   <option value="Male">Male</option>
@@ -678,34 +662,34 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                   <option value="Other">Other</option>
                 </select>
               </Field>
-              <Field label="Aadhaar No" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Aadhaar No" look="form">
                 <input type="text" value={editForm.aadhaarNo} onChange={e => setEditForm({...editForm, aadhaarNo: e.target.value})} className={inputClass} placeholder="12-digit number"/>
               </Field>
-              <Field label="Nationality" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Nationality" look="form">
                 <input type="text" value={editForm.nationality} onChange={e => setEditForm({...editForm, nationality: e.target.value})} className={inputClass} placeholder="e.g. Indian"/>
               </Field>
-              <Field label="Religion" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Religion" look="form">
                 <input type="text" value={editForm.religion} onChange={e => setEditForm({...editForm, religion: e.target.value})} className={inputClass} placeholder="e.g. Hindu"/>
               </Field>
-              <Field label="Caste" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Caste" look="form">
                 <input type="text" value={editForm.caste} onChange={e => setEditForm({...editForm, caste: e.target.value})} className={inputClass} placeholder="e.g. BC"/>
               </Field>
-              <Field label="Enrollment Date" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Enrollment Date" look="form">
                 <input type="date" value={editForm.enrollmentDate} onChange={e => setEditForm({...editForm, enrollmentDate: e.target.value})} className={inputClass} />
               </Field>
-              <Field label="Application No" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Application No" look="form">
                 <input type="text" value={editForm.appNumber} onChange={e => setEditForm({...editForm, appNumber: e.target.value})} className={inputClass} />
               </Field>
-              <Field label="Street Address" labelClassName="text-brand-text-dim text-xs block mb-1" className="col-span-1 sm:col-span-2 mt-2">
+              <Field label="Street Address" look="form" className="col-span-1 sm:col-span-2 mt-2">
                 <input type="text" value={editForm.address} onChange={e => setEditForm({...editForm, address: e.target.value})} className={inputClass} placeholder="Address"/>
               </Field>
-              <Field label="City" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="City" look="form">
                 <input type="text" value={editForm.city} onChange={e => setEditForm({...editForm, city: e.target.value})} className={inputClass} placeholder="City"/>
               </Field>
-              <Field label="State" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="State" look="form">
                 <input type="text" value={editForm.state} onChange={e => setEditForm({...editForm, state: e.target.value})} className={inputClass} placeholder="State"/>
               </Field>
-              <Field label="Pin Code" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Pin Code" look="form">
                 <input type="text" value={editForm.pinCode} onChange={e => setEditForm({...editForm, pinCode: e.target.value})} className={inputClass} placeholder="Pin Code"/>
               </Field>
             </div>
@@ -735,23 +719,20 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
               </div>
             </div>
           )}
-        </div>
+        </SectionCard>
 
         {/* Parents Details */}
-        <div className="bg-brand-card border border-brand-card-border p-6 rounded-2xl flex flex-col h-full">
-          <h3 className="text-lg font-bold text-brand-text flex items-center gap-2 mb-6 border-b border-brand-card-border pb-3">
-            <Users size={20} className="text-brand-text-dim" /> Family Information
-          </h3>
+        <SectionCard title="Family Information" icon={Users} padded>
           {isEditing ? (
             <div className="space-y-6 text-sm flex-1">
               {/* Mother Details */}
               <div className="space-y-3">
                 <p className="text-brand-secondary text-xs font-bold uppercase tracking-wider">Mother</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Field label="Name" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Name" look="form">
                     <input type="text" value={editForm.motherName} onChange={e => setEditForm({...editForm, motherName: e.target.value})} className={inputClass} />
                   </Field>
-                  <Field label="Occupation" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Occupation" look="form">
                     <input type="text" value={editForm.motherOccupation} onChange={e => setEditForm({...editForm, motherOccupation: e.target.value})} className={inputClass} />
                   </Field>
                   <PhoneField
@@ -759,10 +740,10 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                     multiple
                     value={editForm.motherPhone}
                     onChange={v => setEditForm({...editForm, motherPhone: v})}
-                    labelClassName="text-brand-text-dim text-xs block mb-1"
+                    look="form"
                     inputClassName={inputClass}
                   />
-                  <Field label="Email" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Email" look="form">
                     <input type="email" value={editForm.motherEmail} onChange={e => setEditForm({...editForm, motherEmail: e.target.value})} className={inputClass} />
                   </Field>
                 </div>
@@ -772,10 +753,10 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
               <div className="space-y-3">
                 <p className="text-brand-secondary text-xs font-bold uppercase tracking-wider">Father</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Field label="Name" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Name" look="form">
                     <input type="text" value={editForm.fatherName} onChange={e => setEditForm({...editForm, fatherName: e.target.value})} className={inputClass} />
                   </Field>
-                  <Field label="Occupation" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Occupation" look="form">
                     <input type="text" value={editForm.fatherOccupation} onChange={e => setEditForm({...editForm, fatherOccupation: e.target.value})} className={inputClass} />
                   </Field>
                   <PhoneField
@@ -783,10 +764,10 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                     multiple
                     value={editForm.fatherPhone}
                     onChange={v => setEditForm({...editForm, fatherPhone: v})}
-                    labelClassName="text-brand-text-dim text-xs block mb-1"
+                    look="form"
                     inputClassName={inputClass}
                   />
-                  <Field label="Email" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Email" look="form">
                     <input type="email" value={editForm.fatherEmail} onChange={e => setEditForm({...editForm, fatherEmail: e.target.value})} className={inputClass} />
                   </Field>
                 </div>
@@ -825,32 +806,29 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
               </div>
             </div>
           )}
-        </div>
+        </SectionCard>
 
         {/* Medical & Emergency */}
-        <div className="bg-brand-card border border-brand-card-border p-6 rounded-2xl grid grid-cols-1 md:grid-cols-2 gap-6 lg:col-span-2">
+        <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Medical */}
-          <div>
-            <h3 className="text-lg font-bold text-brand-text flex items-center gap-2 mb-6 border-b border-brand-card-border pb-3">
-              <HeartPulse size={20} className="text-red-500" /> Medical Profile
-            </h3>
+          <SectionCard title="Medical Profile" icon={HeartPulse} padded>
             {isEditing ? (
               <div className="space-y-4 text-sm">
-                <Field label="Allergies" labelClassName="text-brand-text-dim text-xs block mb-1">
+                <Field label="Allergies" look="form">
                   <input type="text" value={editForm.allergiesList} onChange={e => setEditForm({...editForm, allergiesList: e.target.value})} className={inputClass} placeholder="e.g. Peanuts, None" />
                 </Field>
-                <Field label="Medical Conditions" labelClassName="text-brand-text-dim text-xs block mb-1">
+                <Field label="Medical Conditions" look="form">
                   <textarea value={editForm.medicalConditions} onChange={e => setEditForm({...editForm, medicalConditions: e.target.value})} className={`${inputClass} h-16 resize-none`} placeholder="Describe any chronic medical conditions..." />
                 </Field>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Physician Name" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Physician Name" look="form">
                     <input type="text" value={editForm.physicianName} onChange={e => setEditForm({...editForm, physicianName: e.target.value})} className={inputClass} />
                   </Field>
                   <PhoneField
                     label="Physician Phone"
                     value={editForm.physicianPhone}
                     onChange={v => setEditForm({...editForm, physicianPhone: v})}
-                    labelClassName="text-brand-text-dim text-xs block mb-1"
+                    look="form"
                     inputClassName={inputClass}
                   />
                 </div>
@@ -880,21 +858,18 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                 )}
               </div>
             )}
-          </div>
+          </SectionCard>
           
           {/* Emergency & Pickup */}
-          <div>
-            <h3 className="text-lg font-bold text-brand-text flex items-center gap-2 mb-6 border-b border-brand-card-border pb-3">
-              <Phone size={20} className="text-orange-500" /> Emergency & Pickup
-            </h3>
+          <SectionCard title="Emergency & Pickup" icon={Phone} padded>
             {isEditing ? (
               <div className="space-y-4 text-sm">
                 <p className="text-brand-text-dim text-xs font-bold uppercase tracking-wider -mb-2">Emergency Contact</p>
-                <Field label="Contact Name" labelClassName="text-brand-text-dim text-xs block mb-1">
+                <Field label="Contact Name" look="form">
                   <input type="text" value={editForm.emergencyContactName} onChange={e => setEditForm({...editForm, emergencyContactName: e.target.value})} className={inputClass} />
                 </Field>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Relationship" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Relationship" look="form">
                     <input type="text" value={editForm.emergencyRelationship} onChange={e => setEditForm({...editForm, emergencyRelationship: e.target.value})} className={inputClass} />
                   </Field>
                   <PhoneField
@@ -902,7 +877,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                     multiple
                     value={editForm.emergencyPhone}
                     onChange={v => setEditForm({...editForm, emergencyPhone: v})}
-                    labelClassName="text-brand-text-dim text-xs block mb-1"
+                    look="form"
                     inputClassName={inputClass}
                   />
                 </div>
@@ -910,10 +885,10 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                 <div className="h-px bg-brand-card-border my-2"></div>
                 <p className="text-brand-text-dim text-xs font-bold uppercase tracking-wider -mb-2">Authorized Pickup</p>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Name" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Name" look="form">
                     <input type="text" value={editForm.pickup1Name} onChange={e => setEditForm({...editForm, pickup1Name: e.target.value})} className={inputClass} />
                   </Field>
-                  <Field label="Relationship" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Relationship" look="form">
                     <input type="text" value={editForm.pickup1Rel} onChange={e => setEditForm({...editForm, pickup1Rel: e.target.value})} className={inputClass} />
                   </Field>
                 </div>
@@ -942,14 +917,11 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                 )}
               </div>
             )}
-          </div>
+          </SectionCard>
         </div>
 
         {/* Other Information (Siblings) */}
-        <div className="bg-brand-card border border-brand-card-border p-6 rounded-2xl lg:col-span-2">
-          <h3 className="text-lg font-bold text-brand-text flex items-center gap-2 mb-6 border-b border-brand-card-border pb-3">
-            <UserCheck size={20} className="text-brand-text-dim" /> Sibling Information
-          </h3>
+        <SectionCard title="Sibling Information" icon={UserCheck} padded className="md:col-span-2">
           {isEditing ? (
             <div className="space-y-4 text-sm">
               <label className="flex items-center gap-2 text-brand-text cursor-pointer">
@@ -964,10 +936,10 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
               
               {editForm.hasSiblings && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-black/5 dark:bg-white/5 rounded-lg border border-brand-card-border">
-                  <Field label="Sibling Name" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Sibling Name" look="form">
                     <input type="text" value={editForm.sibling1Name} onChange={e => setEditForm({...editForm, sibling1Name: e.target.value})} className={inputClass} placeholder="Name" />
                   </Field>
-                  <Field label="Class / Grade" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Class / Grade" look="form">
                     <input type="text" value={editForm.sibling1Detail} onChange={e => setEditForm({...editForm, sibling1Detail: e.target.value})} className={inputClass} placeholder="e.g. LKG" />
                   </Field>
                 </div>
@@ -990,11 +962,11 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
               )}
             </div>
           )}
-        </div>
+        </SectionCard>
 
         <StudentRemarks studentId={student.id} studentName={student.name} />
 
-      </div>
+      </ProfileGrid>
 
       {isDiscontinueOpen && (
         <Modal
@@ -1019,7 +991,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                 the active rolls and attendance, and monthly fees stop accruing past the exit month.
               </p>
 
-              <Field label="Last Attending Date" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Last Attending Date" look="form">
                 <input
                   type="date"
                   value={discontinueForm.effectiveDate}
@@ -1028,7 +1000,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                 />
               </Field>
 
-              <Field label="Reason" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Reason" look="form">
                 <select
                   value={discontinueForm.reason}
                   onChange={e => setDiscontinueForm({ ...discontinueForm, reason: e.target.value })}
@@ -1045,7 +1017,7 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
                 </select>
               </Field>
 
-              <Field label="Notes (optional)" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Notes (optional)" look="form">
                 <textarea
                   rows={3}
                   value={discontinueForm.notes}
@@ -1073,6 +1045,6 @@ export default function StudentProfile({ studentId, studentType, onBack, canEdit
 
         </Modal>
       )}
-    </div>
+    </ProfileShell>
   );
 }

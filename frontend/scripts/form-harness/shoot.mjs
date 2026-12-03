@@ -19,13 +19,17 @@ const executablePath = [process.env.CHROMIUM_PATH,
   ...(existsSync(cache) ? readdirSync(cache).filter(d => d.startsWith('chromium-')).map(d => `${cache}/${d}/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`) : []),
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => p && existsSync(p));
 const browser = await chromium.launch({ executablePath });
-const shots = [['form-390', 390, 844, '', ''], ['form-1440-dark', 1440, 900, '', '&dark=1']];
-for (const [name, w, h, p, extra] of shots) {
-  const page = await browser.newPage({ viewport: { width: w, height: h } });
-  page.on('pageerror', e => console.log('pageerror', e.message));
-  await page.goto(`${base}?path=${p}${extra}`);
-  await page.waitForTimeout(1000);
-  await page.locator('input[type=tel]').first().fill('09566562440'); await page.locator('input[type=tel]').first().blur();
-  await page.screenshot({ path: `${out}/${name}.png` });
+// Staff onboarding, view and edit at phone and desktop width. Run: node scripts/form-harness/shoot.mjs <outDir>
+for (const [w, h] of [[1440, 900], [390, 844]]) {
+  for (const name of ['onboarding', 'view', 'edit']) {
+    const page = await browser.newPage({ viewport: { width: w, height: h } });
+    page.on('pageerror', e => console.log('pageerror', e.message));
+    await page.goto(`${base}?screen=${name === 'onboarding' ? 'onboarding' : 'profile'}`);
+    await page.waitForTimeout(800);
+    if (name === 'edit') { await page.getByRole('button', { name: 'Edit Profile' }).click(); await page.waitForTimeout(300); }
+    if (name === 'onboarding') { await page.locator('input[type=tel]').first().fill('09566562440'); await page.locator('input[type=tel]').first().blur(); }
+    await page.screenshot({ path: `${out}/staff-${name}-${w}.png`, fullPage: true });
+    await page.close();
+  }
 }
 await browser.close(); await server.close();

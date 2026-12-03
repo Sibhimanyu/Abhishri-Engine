@@ -4,11 +4,12 @@ import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { firestore } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
-import { ArrowLeft, UserPlus, Save, X, User, Users, HeartPulse, Phone, Loader, Star } from 'lucide-react';
+import { UserPlus, Save, X, User, Users, HeartPulse, Phone, Loader, Star } from 'lucide-react';
 import { calculateNakshatra, TAMIL_NATCHATRAMS, TAMIL_MONTHS } from '../utils/astrologyApi';
 import { notify } from '../ui/dialogs';
 import Button from '../ui/Button';
 import { Field } from '../ui/Field';
+import { ProfileShell, ProfileGrid, SectionCard } from '../ui/Layout';
 import { controlClass } from '../ui/styles';
 import PhoneField from '../ui/PhoneField';
 import { storePhoneFields } from '../utils/phoneFields';
@@ -165,32 +166,27 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
   const inputClass = `w-full ${controlClass} py-1.5!`;
 
   return (
-    <div className="animate-in fade-in slide-in-from-bottom-4 duration-300 max-w-4xl mx-auto">
-      
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <Button icon={ArrowLeft} onClick={onBack} disabled={saving}>
-          Cancel Admission
-        </Button>
-        <h2 className="text-xl font-extrabold text-brand-text flex items-center gap-2">
-          <UserPlus className={studentType === 'preschool' ? 'text-brand-primary' : 'text-brand-secondary'} size={24} />
-          {studentType === 'preschool' ? 'New Preschool Admission' : 'New Tuition Admission'}
-        </h2>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-6">
-        
-        {/* Profile Card Header */}
-        <div className="bg-brand-card border border-brand-card-border rounded-2xl p-6 md:p-8 shadow-sm flex flex-col md:flex-row gap-6 items-start">
-          <div className={`w-20 h-20 rounded-2xl text-white flex items-center justify-center font-bold text-3xl shadow-inner shrink-0 ${
-            studentType === 'preschool' 
-              ? 'bg-gradient-to-tr from-brand-primary/80 to-brand-primary' 
-              : 'bg-gradient-to-tr from-brand-secondary/80 to-brand-secondary'
-          }`}>
-            {(formData.name || 'S').charAt(0).toUpperCase()}
-          </div>
-          <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="Student Full Name" labelClassName="text-xs font-bold text-brand-text-dim uppercase block mb-1" required>
+    <ProfileShell
+      as="form"
+      id="student-admission-form"
+      onSubmit={handleSubmit}
+      backLabel="Cancel Admission"
+      onBack={onBack}
+      backDisabled={saving}
+      title={studentType === 'preschool' ? 'New Preschool Admission' : 'New Tuition Admission'}
+      titleIcon={UserPlus}
+      actions={
+        <>
+          <Button icon={X} onClick={onBack} disabled={saving}>Cancel</Button>
+          <Button type="submit" variant="primary" icon={Save} loading={saving} form="student-admission-form">
+            {saving ? 'Processing...' : 'Complete Admission'}
+          </Button>
+        </>
+      }
+      avatarLetter={formData.name || 'S'}
+      identity={
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Student Full Name" look="form" required>
               <input 
                 type="text" 
                 name="name" 
@@ -201,7 +197,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                 required
               />
             </Field>
-            <Field label="Class / Grade" required labelClassName="text-xs font-bold text-brand-text-dim uppercase block mb-1">
+            <Field label="Class / Grade" required look="form">
               {studentType === 'preschool' ? (
                 <select
                   name="admissionForClass"
@@ -239,18 +235,14 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
               )}
             </Field>
           </div>
-        </div>
-
+      }
+    >
         {/* Form Sections */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          
+        <ProfileGrid>
           {/* Personal Details */}
-          <div className="bg-brand-card border border-brand-card-border p-6 rounded-2xl shadow-sm">
-            <h3 className="text-lg font-bold text-brand-text flex items-center gap-2 mb-6 border-b border-brand-card-border pb-3">
-              <User size={20} className="text-brand-text-dim" /> Personal Details
-            </h3>
+          <SectionCard title="Personal Details" icon={User} padded>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Date of Birth" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Date of Birth" look="form">
                 <input 
                   type="date" 
                   name="dob"
@@ -259,7 +251,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   className={inputClass} 
                 />
               </Field>
-              <Field label="Time of Birth" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Time of Birth" look="form">
                 <input 
                   type="time" 
                   name="birthTime"
@@ -268,10 +260,10 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   className={inputClass} 
                 />
               </Field>
-              <Field label="Birth City" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Birth City" look="form">
                 <input type="text" name="birthCity" value={formData.birthCity} onChange={handleChange} className={inputClass} placeholder="e.g. Chennai"/>
               </Field>
-              <Field label="Gender" labelClassName="text-brand-text-dim text-xs block mb-1" className="col-span-1">
+              <Field label="Gender" look="form" className="col-span-1">
                 <select 
                   name="gender"
                   value={formData.gender} 
@@ -303,7 +295,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                 </div>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <Field label="Tamil Natchatram" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Tamil Natchatram" look="form">
                     <select 
                       name="nakshatra"
                       value={formData.nakshatra} 
@@ -316,7 +308,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                       ))}
                     </select>
                   </Field>
-                  <Field label="Tamil Month" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Tamil Month" look="form">
                     <select 
                       name="tamilMonth"
                       value={formData.tamilMonth} 
@@ -329,7 +321,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                       ))}
                     </select>
                   </Field>
-                  <Field label="Tamil Day" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Tamil Day" look="form">
                     <select 
                       name="tamilDay"
                       value={formData.tamilDay} 
@@ -348,7 +340,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                 </p>
               </div>
               {/* End Astrological Details Block */}
-              <Field label="Aadhaar No" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Aadhaar No" look="form">
                 <input 
                   type="text" 
                   name="aadhaarNo"
@@ -358,7 +350,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   placeholder="12-digit number"
                 />
               </Field>
-              <Field label="Enrollment Date" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Enrollment Date" look="form">
                 <input 
                   type="date" 
                   name="enrollmentDate"
@@ -367,7 +359,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   className={inputClass} 
                 />
               </Field>
-              <Field label="Street Address" labelClassName="text-brand-text-dim text-xs block mb-1" className="sm:col-span-2 mt-2">
+              <Field label="Street Address" look="form" className="sm:col-span-2 mt-2">
                 <input 
                   type="text" 
                   name="address"
@@ -377,7 +369,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   placeholder="Address"
                 />
               </Field>
-              <Field label="City" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="City" look="form">
                 <input 
                   type="text" 
                   name="city"
@@ -387,7 +379,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   placeholder="City"
                 />
               </Field>
-              <Field label="State" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="State" look="form">
                 <input 
                   type="text" 
                   name="state"
@@ -397,7 +389,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   placeholder="State"
                 />
               </Field>
-              <Field label="Pin Code" labelClassName="text-brand-text-dim text-xs block mb-1">
+              <Field label="Pin Code" look="form">
                 <input 
                   type="text" 
                   name="pinCode"
@@ -408,19 +400,16 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                 />
               </Field>
             </div>
-          </div>
+          </SectionCard>
 
           {/* Parents Information */}
-          <div className="bg-brand-card border border-brand-card-border p-6 rounded-2xl shadow-sm">
-            <h3 className="text-lg font-bold text-brand-text flex items-center gap-2 mb-6 border-b border-brand-card-border pb-3">
-              <Users size={20} className="text-brand-text-dim" /> Family Information
-            </h3>
+          <SectionCard title="Family Information" icon={Users} padded>
             <div className="space-y-6 text-sm">
               {/* Mother Details */}
               <div className="space-y-3">
                 <p className="text-brand-secondary text-xs font-bold uppercase tracking-wider">Mother</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Field label="Mother's Name" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Mother's Name" look="form">
                     <input 
                       type="text" 
                       name="motherName"
@@ -429,7 +418,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                       className={inputClass} 
                     />
                   </Field>
-                  <Field label="Occupation" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Occupation" look="form">
                     <input 
                       type="text" 
                       name="motherOccupation"
@@ -443,10 +432,10 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                     multiple
                     value={formData.motherPhone}
                     onChange={v => setFormData(prev => ({ ...prev, motherPhone: v }))}
-                    labelClassName="text-brand-text-dim text-xs block mb-1"
+                    look="form"
                     inputClassName={inputClass}
                   />
-                  <Field label="Email" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Email" look="form">
                     <input 
                       type="email" 
                       name="motherEmail"
@@ -463,7 +452,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
               <div className="space-y-3">
                 <p className="text-brand-secondary text-xs font-bold uppercase tracking-wider">Father</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Field label="Father's Name" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Father's Name" look="form">
                     <input 
                       type="text" 
                       name="fatherName"
@@ -472,7 +461,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                       className={inputClass} 
                     />
                   </Field>
-                  <Field label="Occupation" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Occupation" look="form">
                     <input 
                       type="text" 
                       name="fatherOccupation"
@@ -486,10 +475,10 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                     multiple
                     value={formData.fatherPhone}
                     onChange={v => setFormData(prev => ({ ...prev, fatherPhone: v }))}
-                    labelClassName="text-brand-text-dim text-xs block mb-1"
+                    look="form"
                     inputClassName={inputClass}
                   />
-                  <Field label="Email" labelClassName="text-brand-text-dim text-xs block mb-1">
+                  <Field label="Email" look="form">
                     <input 
                       type="email" 
                       name="fatherEmail"
@@ -502,17 +491,14 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                 </div>
               </div>
             </div>
-          </div>
+          </SectionCard>
 
           {/* Medical & Emergency Contact */}
-          <div className="bg-brand-card border border-brand-card-border p-6 rounded-2xl md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6 shadow-sm">
+          <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Medical */}
-            <div>
-              <h3 className="text-lg font-bold text-brand-text flex items-center gap-2 mb-6 border-b border-brand-card-border pb-3">
-                <HeartPulse size={20} className="text-red-500" /> Medical Information
-              </h3>
+            <SectionCard title="Medical Information" icon={HeartPulse} padded>
               <div className="space-y-4">
-                <Field label="Allergies" labelClassName="text-brand-text-dim text-xs block mb-1">
+                <Field label="Allergies" look="form">
                   <input 
                     type="text" 
                     name="allergiesList"
@@ -522,7 +508,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                     placeholder="e.g. Peanuts, Penicillin (leave blank if none)"
                   />
                 </Field>
-                <Field label="Medical Conditions" labelClassName="text-brand-text-dim text-xs block mb-1">
+                <Field label="Medical Conditions" look="form">
                   <textarea 
                     name="medicalConditions"
                     value={formData.medicalConditions} 
@@ -532,15 +518,12 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   />
                 </Field>
               </div>
-            </div>
+            </SectionCard>
             
             {/* Emergency */}
-            <div>
-              <h3 className="text-lg font-bold text-brand-text flex items-center gap-2 mb-6 border-b border-brand-card-border pb-3">
-                <Phone size={20} className="text-orange-500" /> Emergency Contact *
-              </h3>
+            <SectionCard title="Emergency Contact *" icon={Phone} padded>
               <div className="space-y-4">
-                <Field label="Contact Name" labelClassName="text-brand-text-dim text-xs block mb-1" required>
+                <Field label="Contact Name" look="form" required>
                   <input 
                     type="text" 
                     name="emergencyContactName"
@@ -551,7 +534,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                   />
                 </Field>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Field label="Relationship" labelClassName="text-brand-text-dim text-xs block mb-1" required>
+                  <Field label="Relationship" look="form" required>
                     <input 
                       type="text" 
                       name="emergencyRelationship"
@@ -568,33 +551,15 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                     value={formData.emergencyPhone}
                     onChange={v => setFormData(prev => ({ ...prev, emergencyPhone: v }))}
                     required
-                    labelClassName="text-brand-text-dim text-xs block mb-1"
+                    look="form"
                     inputClassName={inputClass}
                   />
                 </div>
               </div>
-            </div>
+            </SectionCard>
           </div>
 
-        </div>
-
-        {/* Action Buttons */}
-        <div className="flex justify-end gap-3 pt-4 border-t border-brand-card-border">
-          <Button icon={X} onClick={onBack} disabled={saving}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            icon={Save}
-            loading={saving}
-            className={studentType === 'preschool' ? '' : 'bg-brand-secondary! hover:brightness-95'}
-          >
-            {saving ? 'Processing...' : 'Complete Admission'}
-          </Button>
-        </div>
-
-      </form>
-    </div>
+        </ProfileGrid>
+    </ProfileShell>
   );
 }

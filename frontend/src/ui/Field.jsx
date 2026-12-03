@@ -98,3 +98,14 @@ export function Select({ value, onChange, options, className = '', children, ref
     </select>
   );
 }
+
+/** A value shown read-only, laid out like a Field (same label look), for view mode. */
+export function FieldValue({ label, children, empty = 'N/A', className = '' }) {
+  const has = children !== undefined && children !== null && children !== '' && children !== false;
+  return (
+    <div className={`flex flex-col ${className}`}>
+      <p className={LABEL_LOOKS.form}>{label}</p>
+      <div className="text-sm font-semibold text-brand-text leading-snug whitespace-pre-line break-words">{has ? children : <span className="font-normal text-brand-text-dim">{empty}</span>}</div>
+    </div>
+  );
+}
