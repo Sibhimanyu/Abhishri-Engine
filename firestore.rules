@@ -248,7 +248,10 @@ service cloud.firestore {
         (resource != null && isOwnEmail(resource.data.get('email', ''))) ||
         // The same, in the plain form a query (where email == mine) can be checked against;
         // staff emails are stored lowercase.
-        (authEmail() != '' && resource.data.email == authEmail())
+        (authEmail() != '' && resource.data.email == authEmail()) ||
+        // A teacher who signs in with an Arattai code (uid teacher_<staffId>, minted only by
+        // the server) reads their own record, which has no email to match on.
+        request.auth.uid == 'teacher_' + staffId
       );
       allow write: if isAdmin();
     }

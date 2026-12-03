@@ -6,6 +6,8 @@ import { writeSessionHint } from '../utils/sessionHint';
 import { identifyForHeresay } from '../utils/heresay';
 import { getDoc as readDoc } from '../utils/firestoreRead';
 import { resolvePermissions } from '../utils/access';
+import { loadPerson } from '../utils/person';
+import { setAuditActor } from '../utils/auditLog';
 
 const AuthContext = createContext();
 
@@ -65,9 +67,17 @@ function watchAccessRecord(user, onResult) {
     }
 
     const data = found.data();
+    const accountId = found === snaps.uid ? user.uid : user.email.toLowerCase();
     try {
-      const permissions = await loadPermissions(data);
-      if (mine === seq) report({ ...data, permissions });
+      // The person (their staff record) only adds staffId: access never waits on it failing.
+      const [permissions, person] = await Promise.all([
+        loadPermissions(data),
+        loadPerson(accountId, data).catch((err) => {
+          console.error('Failed to look up the staff record for this account:', err);
+          return null;
+        }),
+      ]);
+      if (mine === seq) report({ ...data, permissions, person, staffId: person?.staffId || null });
     } catch (err) {
       console.error('Failed to load permissions:', err);
       if (mine === seq && !settled) report({ role: 'error', permissions: {} });
@@ -180,9 +190,15 @@ export function AuthProvider({ children }) {
     return identifyForHeresay(currentUser, userData);
   }, [loading, currentUser, userData]);
 
+  // New audit entries record the signed-in person's staff id.
+  useEffect(() => { setAuditActor(userData?.staffId || null); }, [userData?.staffId]);
+
   const value = {
     currentUser,
     userData,
+    // The signed-in person ({ staffId, email, role, isAdmin, name, phone }; shared/person.mjs),
+    // or null when their account belongs to no staff record (or it couldn't be read).
+    person: userData?.person || null,
     loading
   };
 
