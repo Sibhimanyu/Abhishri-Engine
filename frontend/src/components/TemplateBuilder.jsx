@@ -6,6 +6,9 @@ import { StatusBadge } from './StaffMessageWording';
 import TemplatePreview from './TemplatePreview';
 import { variablesOf, rulesInput, insertAt, newVariableName, doubleBraces } from '../utils/templateUi';
 import { confirm } from '../ui/dialogs';
+import Button from '../ui/Button';
+import Alert from '../ui/Alert';
+import { controlClass } from '../ui/styles';
 
 // The template builder: a form on the left, the rule checklist under it, a chat preview on the
 // right. Two modes:
@@ -14,11 +17,8 @@ import { confirm } from '../ui/dialogs';
 //     fixed, the variables are the event's {camelName} placeholders and the samples are the
 //     event's own. AdminTemplates.jsx supplies the data and the save/submit/delete callbacks.
 
-const inputClass = 'w-full bg-brand-bg border border-brand-card-border rounded-md py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary text-brand-text disabled:opacity-60';
+const inputClass = `w-full ${controlClass}`;
 const labelClass = 'text-xs font-medium text-brand-text block mb-1';
-const ghostBtn = 'flex items-center gap-2 bg-brand-bg border border-brand-card-border hover:bg-black/5 dark:hover:bg-white/5 text-brand-text px-4 py-2 rounded-md font-medium text-sm transition-colors disabled:opacity-50';
-const primaryBtn = 'flex items-center gap-2 bg-brand-primary hover:bg-brand-primary-hover text-white px-4 py-2 rounded-md font-bold text-sm transition-colors disabled:opacity-50';
-const dangerBtn = 'flex items-center gap-2 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-500/10 px-4 py-2 rounded-md font-medium text-sm transition-colors disabled:opacity-50';
 
 export default function TemplateBuilder({ form0, staff, mode, status, reason, info, lastError, flash, underReview, canDelete, onSave, onSubmit, onDelete, onReset, onCancel }) {
   const [form, setForm] = useState(form0);
@@ -103,7 +103,7 @@ export default function TemplateBuilder({ form0, staff, mode, status, reason, in
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
-          <button type="button" onClick={onCancel} aria-label="Back to templates" className="mt-0.5 p-1.5 rounded-md text-brand-text-dim hover:text-brand-text hover:bg-black/5 dark:hover:bg-white/5"><ArrowLeft size={18} /></button>
+          <Button variant="ghost" size="icon" icon={ArrowLeft} onClick={onCancel} aria-label="Back to templates" className="-mt-1.5 -ml-2" />
           <div className="min-w-0">
             <h3 className="font-semibold text-brand-text text-lg truncate">{title}</h3>
             <p className="text-xs text-brand-text-dim mt-0.5">
@@ -114,13 +114,13 @@ export default function TemplateBuilder({ form0, staff, mode, status, reason, in
         {status && <StatusBadge status={status} />}
       </div>
 
-      {reason && <p className="text-sm text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/20 rounded-md p-2.5">Arattai rejected it: {reason}</p>}
+      {reason && <Alert tone="error">Arattai rejected it: {reason}</Alert>}
       {lastError && <p className="text-xs text-red-600 dark:text-red-400">Last error: {lastError}</p>}
       {info && <p className="text-[11px] text-brand-text-dim">{info}</p>}
       {underReview && (
-        <p className="flex items-start gap-2 text-xs text-brand-text bg-amber-500/10 border border-amber-500/20 rounded-md p-2.5">
-          <Lock size={14} className="shrink-0 mt-0.5" /> Arattai is reviewing this template. Saving or submitting again replaces it with your new wording and restarts the review.
-        </p>
+        <Alert tone="warning" icon={Lock}>
+          Arattai is reviewing this template. Saving or submitting again replaces it with your new wording and restarts the review.
+        </Alert>
       )}
       {mode === 'sandbox' && <p className="text-[11px] text-brand-text-dim">Sandbox mode: submitting approves the template straight away and nothing is sent to Arattai.</p>}
 
@@ -213,7 +213,7 @@ export default function TemplateBuilder({ form0, staff, mode, status, reason, in
             ) : (
               <div className="flex gap-2 mt-2">
                 <input type="text" aria-label="New variable name" value={varInput} onChange={(e) => setVarInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addVariable(); } }} placeholder="student_name" className={`${inputClass} font-mono max-w-[220px]`} />
-                <button type="button" onClick={addVariable} disabled={!newVariableName(varInput)} className={ghostBtn}><Plus size={14} /> Add variable</button>
+                <Button icon={Plus} onClick={addVariable} disabled={!newVariableName(varInput)}>Add variable</Button>
               </div>
             )}
             {isStaff && <p className="text-[11px] text-brand-text-dim mt-2">Arattai templates can't drop a line, and a value is never empty (it becomes "-"), so put optional things on a line of their own using one placeholder such as {'{noteLine}'}. Plain text only.</p>}
@@ -250,14 +250,14 @@ export default function TemplateBuilder({ form0, staff, mode, status, reason, in
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" disabled={!canSave} onClick={save} className={ghostBtn}><Save size={14} /> {isStaff ? 'Save wording' : 'Save draft'}</button>
-            <button type="button" disabled={!canSubmit} onClick={submit} className={primaryBtn}><Send size={14} /> {isStaff ? (status?.label && status.label !== 'Not submitted' ? 'Resubmit' : 'Submit for approval') : 'Submit for review'}</button>
-            {canDelete && <button type="button" disabled={busy} onClick={remove} className={dangerBtn}><Trash2 size={14} /> Delete template</button>}
-            <button type="button" disabled={busy} onClick={onCancel} className="text-brand-text-dim hover:text-brand-text px-2 py-2 text-sm transition-colors">Cancel</button>
+            <Button icon={Save} disabled={!canSave} onClick={save}>{isStaff ? 'Save wording' : 'Save draft'}</Button>
+            <Button variant="primary" icon={Send} disabled={!canSubmit} onClick={submit}>{isStaff ? (status?.label && status.label !== 'Not submitted' ? 'Resubmit' : 'Submit for approval') : 'Submit for review'}</Button>
+            {canDelete && <Button variant="danger" icon={Trash2} disabled={busy} onClick={remove}>Delete template</Button>}
+            <Button variant="ghost" disabled={busy} onClick={onCancel}>Cancel</Button>
             {isStaff && (
-              <button type="button" disabled={busy || (isDefault && !staff.custom)} onClick={reset} className="flex items-center gap-1.5 text-brand-text-dim hover:text-brand-text px-2 py-2 text-xs transition-colors disabled:opacity-50">
-                <RotateCcw size={12} /> Reset to default
-              </button>
+              <Button variant="ghost" size="sm" icon={RotateCcw} disabled={busy || (isDefault && !staff.custom)} onClick={reset}>
+                Reset to default
+              </Button>
             )}
           </div>
           {problems.length > 0 && !isStaff && <p className="text-[11px] text-brand-text-dim -mt-3">Fix the checks above to save or submit.</p>}

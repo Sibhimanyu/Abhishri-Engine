@@ -5,6 +5,9 @@ import { getDoc } from '../utils/firestoreRead';
 import { httpsCallable } from 'firebase/functions';
 import { firestore, functions } from '../firebase';
 import StaffNotifyTable from './StaffNotifyTable';
+import Button from '../ui/Button';
+import Alert from '../ui/Alert';
+import { controlClass } from '../ui/styles';
 import { EVENTS, testSendPlan } from '../../../functions/src/shared/staffMessages.mjs';
 import { isNotifyOff, heldBack } from '../utils/staffNotifyStatus';
 import { staffNotifyMatrix } from '../utils/staffNotifyMatrix';
@@ -14,7 +17,7 @@ import { Send, AlertCircle, ChevronDown } from 'lucide-react';
 // Settings live in configs/arattai_notify (read by functions/src/arattai/notify.js); each
 // message's wording and Arattai template are edited in the template builder.
 
-const inputClass = 'w-full bg-brand-bg border border-brand-card-border rounded-md py-2 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary text-brand-text';
+const inputClass = `w-full ${controlClass}`;
 const callable = (name) => httpsCallable(functions, name);
 const settingsRef = () => doc(firestore, 'configs', 'arattai_notify');
 
@@ -115,7 +118,7 @@ export default function AdminStaffNotifications() {
       </div>
 
       {message && (
-        <div className={`p-3 rounded-md text-sm font-medium border ${message.ok ? 'bg-brand-primary/10 text-brand-primary border-brand-primary/20' : 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20'}`}>{message.text}</div>
+        <Alert tone={message.ok ? 'success' : 'error'}>{message.text}</Alert>
       )}
 
       <div className="space-y-2">
@@ -124,9 +127,9 @@ export default function AdminStaffNotifications() {
       </div>
 
       <div className="space-y-1.5">
-        <button type="button" onClick={sendTest} disabled={checking || Boolean(testPlan.error)} className="flex items-center gap-2 bg-brand-bg border border-brand-card-border hover:bg-black/5 dark:hover:bg-white/5 text-brand-text px-3 py-2 rounded-md font-medium text-sm transition-colors disabled:opacity-50">
-          <Send size={14} /> Send a test
-        </button>
+        <Button icon={Send} onClick={sendTest} disabled={checking || Boolean(testPlan.error)}>
+          Send a test
+        </Button>
         <p className={`text-xs ${testPlan.error ? 'text-amber-700 dark:text-amber-300' : 'text-brand-text-dim'}`}>
           {testPlan.error ? testPlan.error : `“Send a test” uses the “${testPlan.label}” template with sample values.`}
         </p>
@@ -149,7 +152,7 @@ export default function AdminStaffNotifications() {
               <p className="text-xs text-brand-text-dim">When set, “All admins” messages go to this group instead of to each admin. Sandbox only: live Arattai can’t post to groups.</p>
             </div>
           )}
-          <button type="submit" disabled={saving || !cfgLoaded} className="bg-brand-primary hover:bg-brand-primary-hover text-white px-5 py-2 rounded-md font-bold text-sm transition-colors disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button>
+          <Button type="submit" variant="primary" disabled={saving || !cfgLoaded}>{saving ? 'Saving…' : 'Save'}</Button>
         </form>
       </details>
     </div>

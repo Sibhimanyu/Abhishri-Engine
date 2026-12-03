@@ -7,12 +7,15 @@ import { planPhoneChange, phoneSourceLabel } from '../utils/staffPhones';
 import { staffPhoneIssue } from '../utils/phoneIssues';
 import { formatPhone } from '../../../functions/src/shared/phone.mjs';
 import { RefreshCw, AlertCircle } from 'lucide-react';
+import Button from '../ui/Button';
+import Alert from '../ui/Alert';
+import { controlClass } from '../ui/styles';
 
 // Settings > Staff phone numbers: the Arattai number of every staff member and app user.
 // The server (functions/src/arattai/notify.js listRecipients) says which number it would use
 // and where it came from. Edits go to the staff record when there is one (planPhoneChange).
 
-const inputClass = 'w-full bg-brand-bg border border-brand-card-border rounded-md py-1 px-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary text-brand-text';
+const inputClass = `w-full ${controlClass} py-1.5 font-mono`;
 const ghost = 'text-xs font-medium text-brand-primary hover:underline disabled:opacity-50';
 
 // Applies a plan from planPhoneChange: the staff record, and any override to drop or set.
@@ -48,9 +51,9 @@ function Row({ r, onChange }) {
         {editing ? (
           <div className="flex items-center gap-2 flex-wrap">
             <input aria-label={`Phone for ${r.name || r.email}`} autoFocus value={value} onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); run(planPhoneChange(r, value)); } }} type="tel" inputMode="tel" placeholder="+91 98765 43210" className={`${inputClass} max-w-[11rem]`} />
-            <button type="button" disabled={busy} onClick={() => run(planPhoneChange(r, value))} className="text-xs font-bold text-brand-primary disabled:opacity-50">Save</button>
-            {r.phone && <button type="button" disabled={busy} onClick={() => run(planPhoneChange(r, ''))} className="text-xs font-medium text-red-500 disabled:opacity-50">Remove</button>}
-            <button type="button" onClick={() => setEditing(false)} className="text-xs text-brand-text-dim">Cancel</button>
+            <Button variant="primary" size="sm" disabled={busy} onClick={() => run(planPhoneChange(r, value))}>Save</Button>
+            {r.phone && <Button variant="danger" size="sm" disabled={busy} onClick={() => run(planPhoneChange(r, ''))}>Remove</Button>}
+            <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>Cancel</Button>
           </div>
         ) : r.phone ? (
           <p className="text-sm text-brand-text"><span className="font-mono">{formatPhone(r.phone)}</span> <span className="text-[11px] text-brand-text-dim">· {phoneSourceLabel(r.phoneSource)}</span></p>
@@ -100,11 +103,11 @@ export default function AdminStaffPhones() {
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
         <p className="text-xs text-brand-text-dim">The Arattai number each person’s messages go to. Changing a number updates their staff record; the staff directory shows the same number.</p>
-        <button type="button" onClick={load} disabled={loading} className="shrink-0 flex items-center gap-1.5 bg-brand-bg border border-brand-card-border hover:bg-black/5 dark:hover:bg-white/5 text-brand-text px-3 py-1.5 rounded-md font-medium text-xs transition-colors disabled:opacity-50">
-          <RefreshCw size={12} className={loading ? 'animate-spin' : ''} /> Refresh
-        </button>
+        <Button size="sm" icon={RefreshCw} onClick={load} loading={loading} className="shrink-0">
+          Refresh
+        </Button>
       </div>
-      {error && <div className="p-3 rounded-md text-sm font-medium border bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20">Couldn’t load: {error}</div>}
+      {error && <Alert tone="error">Couldn’t load: {error}</Alert>}
       {rows === null ? <p className="text-sm text-brand-text-dim">Loading…</p> : (
         <>
           <p className="text-xs text-brand-text-dim">{rows.length} people · {missing} without a number{needFixing > 0 && <span className="font-bold text-amber-600 dark:text-amber-400"> · {needFixing} {needFixing === 1 ? 'number needs' : 'numbers need'} fixing</span>}</p>

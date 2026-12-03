@@ -4,11 +4,14 @@ import { doc, collection, setDoc, onSnapshot } from 'firebase/firestore';
 import { getDoc } from '../utils/firestoreRead';
 import { httpsCallable } from 'firebase/functions';
 import { firestore, functions } from '../firebase';
+import Button from '../ui/Button';
+import Alert from '../ui/Alert';
+import { controlClass } from '../ui/styles';
 import { CheckCircle, AlertCircle, RefreshCw, Save, FlaskConical, Radio, Send, Copy } from 'lucide-react';
 
 const WEBHOOK_URL = 'https://us-central1-abhishri-academy.cloudfunctions.net/arattaiWebhook';
 
-const inputClass = 'w-full bg-brand-bg border border-brand-card-border rounded-md py-2 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary text-brand-text disabled:opacity-50';
+const inputClass = `w-full ${controlClass}`;
 
 // Settings → Arattai Config. Sandbox (the default) fakes everything; Live talks to the
 // Arattai Business Platform API (functions/src/arattai/live.js) with the OAuth client and
@@ -101,9 +104,7 @@ export default function AdminArattaiConfig() {
   return (
     <div className="space-y-6">
       {message && (
-        <div className={`p-4 rounded-md font-medium text-sm border ${message.ok ? 'bg-brand-primary/10 text-brand-primary border-brand-primary/20' : 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20'}`}>
-          {message.text}
-        </div>
+        <Alert tone={message.ok ? 'success' : 'error'}>{message.text}</Alert>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -125,14 +126,9 @@ export default function AdminArattaiConfig() {
             </div>
             <p className="text-brand-text-dim text-sm mb-6">{account?.label || ' '}</p>
           </div>
-          <button
-            onClick={handleSync}
-            disabled={syncing}
-            className="w-full flex items-center justify-center gap-2 bg-brand-bg hover:bg-black/5 dark:hover:bg-white/5 border border-brand-card-border text-brand-text px-4 py-2 rounded-md font-medium text-sm transition-colors disabled:opacity-50"
-          >
-            <RefreshCw size={16} className={syncing ? 'animate-spin' : ''} />
+          <Button icon={RefreshCw} onClick={handleSync} loading={syncing} className="w-full">
             {syncing ? 'Syncing…' : 'Sync Message Templates'}
-          </button>
+          </Button>
         </div>
 
         {/* Templates */}
@@ -192,10 +188,9 @@ export default function AdminArattaiConfig() {
             <div className="flex gap-2">
               <input id="arattai-token" type="text" value={config.webhookToken || ''}
                 onChange={e => setConfig({ ...config, webhookToken: e.target.value })} placeholder="Secret that authenticates incoming webhooks" className={`${inputClass} flex-1`} />
-              <button type="button" onClick={() => setConfig({ ...config, webhookToken: crypto.randomUUID().replace(/-/g, '') })}
-                className="shrink-0 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-brand-text px-4 py-2 rounded-md font-medium text-sm transition-colors">
+              <Button onClick={() => setConfig({ ...config, webhookToken: crypto.randomUUID().replace(/-/g, '') })} className="shrink-0">
                 Generate
-              </button>
+              </Button>
             </div>
             <p className="text-xs text-brand-text-dim">
               The webhook rejects every call until a token is saved. Give Arattai the URL below (it includes the token) and subscribe it to
@@ -204,10 +199,8 @@ export default function AdminArattaiConfig() {
             {webhookUrl && (
               <div className="flex items-center gap-2 bg-brand-bg border border-brand-card-border rounded-md px-3 py-2">
                 <code className="text-xs text-brand-text truncate flex-1">{webhookUrl}</code>
-                <button type="button" onClick={() => navigator.clipboard?.writeText(webhookUrl).then(() => say('Webhook URL copied.'))}
-                  className="shrink-0 text-brand-text-dim hover:text-brand-text" aria-label="Copy webhook URL">
-                  <Copy size={14} />
-                </button>
+                <Button variant="ghost" size="icon" icon={Copy} aria-label="Copy webhook URL" className="-my-2 -mr-2"
+                  onClick={() => navigator.clipboard?.writeText(webhookUrl).then(() => say('Webhook URL copied.'))} />
               </div>
             )}
           </div>
@@ -219,10 +212,9 @@ export default function AdminArattaiConfig() {
             <p className="text-xs text-brand-text-dim">When set, every incoming call must carry Arattai’s signature made with this key. Recommended in Live mode.</p>
           </div>
 
-          <button type="submit" disabled={saving}
-            className="w-full flex items-center justify-center gap-2 bg-brand-primary hover:bg-brand-primary-hover text-white px-6 py-3 rounded-md font-bold text-sm transition-colors shadow-sm disabled:opacity-50">
-            <Save size={18} /> {saving ? 'Saving…' : 'Save Settings'}
-          </button>
+          <Button type="submit" variant="primary" icon={Save} loading={saving} className="w-full py-3">
+            {saving ? 'Saving…' : 'Save Settings'}
+          </Button>
         </form>
       </div>
 
