@@ -39,3 +39,21 @@ Only Arattai custom tokens (`via=arattai` with `portalPhone`, minted by
 `startArattaiMiniApp`) are accepted by `getParentPortal` and `getParentAttendance`. Phone-code
 sessions get permission-denied. If Arattai shares no phone number, the mini app asks the
 parent to reopen it and allow Abhishri Academy to see their number.
+
+## Teachers in the mini app
+
+A number Arattai shares that is also an active staff member with "Allow sign-in with an
+Arattai code" on (not left, not admin/PRO) opens the normal staff app from the mini app, with
+that person's usual role and permissions. Arattai having verified the number stands in for the
+one-time code. `startArattaiMiniApp` runs the same `admit()` check as `verifyTeacherCode`
+(`functions/src/auth/teacherCode.js`) and mints the same session (`teacher_<staffId>`,
+`allowed_users/teacher_<staffId>`) with an extra `source: 'miniapp'` claim. A number that is
+also a parent gets both tokens and the page asks "Open as teacher" or "Open as parent"
+(`miniAppOptions`, `arattai/miniappOptions.js`); the choice is asked each time the mini app is
+opened from the chat. A teacher whose sign-in an admin switched off sees that, not the parent
+welcome. Numbers that are neither behave as before. There is no in-app switch between the two
+views: reopen the mini app from the chat.
+
+## History
+
+- 2026-12-03: teachers can open the mini app (staff session, or a chooser if also a parent).

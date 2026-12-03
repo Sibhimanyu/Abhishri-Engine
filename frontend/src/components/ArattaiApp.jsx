@@ -1,7 +1,7 @@
 import React, { useEffect, useState, lazy, Suspense } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { signInWithCustomToken } from 'firebase/auth';
-import { AlertCircle, MessageCircle, Globe, Phone, Sparkles, RefreshCw, Copy, Check } from 'lucide-react';
+import { AlertCircle, MessageCircle, Globe, Phone, Sparkles, RefreshCw, Copy, Check, GraduationCap, Users, Lock } from 'lucide-react';
 import { auth, functions } from '../firebase';
 
 const ParentPortal = lazy(() => import('./ParentPortal'));
@@ -11,7 +11,9 @@ const startMiniApp = httpsCallable(functions, 'startArattaiMiniApp');
  * The parent mini app: Arattai opens /arattai-app inside a chat with ?user_data_key=<key>
  * (single use, valid one minute). The server swaps the key for a Firebase custom token for
  * that parent's number (functions/src/arattai/miniapp.js), and the normal parent portal
- * shows. This is the only way parents sign in. Runs in Arattai's in-app webview, so everything is mobile-first.
+ * shows. This is the only way parents sign in. A number that belongs to a teacher (staff
+ * with Arattai sign-in on) opens the normal staff app instead; a number that is both gets a
+ * chooser. Arattai having shared the number is the proof, so there is no code. Runs in Arattai's in-app webview, so everything is mobile-first.
  */
 
 // The key is read and removed from the address bar once per page load, outside React, so
@@ -35,14 +37,21 @@ function begin() {
       const why = `no-key${seen.length ? ` (${seen.join(', ')})` : ''}`;
       if (!auth.currentUser) return { state: 'expired', why };
       const claims = (await auth.currentUser.getIdTokenResult()).claims;
-      return claims.via === 'arattai' ? { state: 'portal' } : { state: 'expired', why };
+      if (claims.via === 'arattai') return { state: 'portal' };
+      if (claims.via === 'arattai-teacher' && claims.source === 'miniapp') return { state: 'staff' };
+      return { state: 'expired', why };
     }
     try {
       const res = (await startMiniApp({ key })).data;
       if (!res.ok && res.reason === 'no-phone') return { state: 'no-phone' };
+      if (!res.ok && res.staffDisabled) return { state: 'staff-off' };
       if (!res.ok) return { state: 'not-registered', name: res.name || '' };
-      await signInWithCustomToken(auth, res.token);
-      return { state: 'portal' };
+      // Older servers send only `token` (a parent's).
+      const options = res.options || ['parent'];
+      const tokens = res.tokens || { parent: res.token };
+      if (options.length > 1) return { state: 'choose', tokens, name: res.name || '' };
+      await signInWithCustomToken(auth, tokens[options[0]]);
+      return { state: options[0] === 'staff' ? 'staff' : 'portal' };
     } catch (err) {
       const code = err?.code || '';
       if (code === 'functions/not-found') return { state: 'expired', why: 'key-not-found' };
@@ -52,6 +61,12 @@ function begin() {
     }
   })();
   return startup;
+}
+
+// Signing in as a teacher shows the ordinary staff app at its own address; the session is
+// already on this device, so it opens signed in.
+function openStaffApp() {
+  window.location.replace('/');
 }
 
 function Logo({ className = 'h-10' }) {
@@ -159,8 +174,47 @@ function Welcome({ name }) {
   );
 }
 
+// Both a parent and a teacher: ask which to open.
+export function Chooser({ name, onPick, busy }) {
+  const tiles = [
+    { id: 'staff', icon: GraduationCap, title: 'Open as teacher', hint: 'Attendance, reports and the rest of the staff app' },
+    { id: 'parent', icon: Users, title: 'Open as parent', hint: 'Your child\'s attendance, calendar and menu' },
+  ];
+  return (
+    <Screen>
+      <Logo className="h-10 mb-8" />
+      <h1 className="text-2xl font-black tracking-tight mb-2">{name ? `Welcome, ${name}` : 'Welcome'}</h1>
+      <p className="text-brand-text-dim text-base mb-6">How would you like to open Abhishri Academy?</p>
+      <div className="w-full flex flex-col gap-3">
+        {tiles.map(({ id, icon: Icon, title, hint }) => (
+          <button key={id} type="button" disabled={!!busy} onClick={() => onPick(id)}
+            className="w-full min-h-20 rounded-3xl border border-brand-card-border bg-brand-card p-4 flex items-center gap-4 text-left shadow-sm active:scale-[0.98] transition-transform disabled:opacity-60">
+            <span className="size-12 rounded-2xl bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0"><Icon size={24} /></span>
+            <span className="min-w-0">
+              <span className="block font-bold text-base">{title}</span>
+              <span className="block text-sm text-brand-text-dim">{hint}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </Screen>
+  );
+}
+
 export default function ArattaiApp() {
   const [result, setResult] = useState(null);
+  const [picking, setPicking] = useState('');
+  const pick = async (id) => {
+    setPicking(id);
+    try {
+      await signInWithCustomToken(auth, result.tokens[id]);
+      if (id === 'staff') openStaffApp();
+      else setResult({ state: 'portal' });
+    } catch (err) {
+      console.error('Arattai mini app sign-in failed', err);
+      setResult({ state: 'error', why: err?.code || 'sign-in' });
+    }
+  };
 
   useEffect(() => {
     let live = true;
@@ -182,6 +236,20 @@ export default function ArattaiApp() {
 
   if (!result) {
     return <Splash />;
+  }
+  if (result.state === 'staff') {
+    openStaffApp();
+    return <Splash />;
+  }
+  if (result.state === 'choose') {
+    return <Chooser name={result.name} onPick={pick} busy={picking} />;
+  }
+  if (result.state === 'staff-off') {
+    return (
+      <Message icon={Lock} tone="text-brand-primary" title="Your sign-in is switched off">
+        The school office has switched off your staff sign-in. Please contact the office.
+      </Message>
+    );
   }
   if (result.state === 'portal') {
     return <Suspense fallback={<Splash />}><ParentPortal /></Suspense>;

@@ -217,3 +217,23 @@ test("the account's role follows staff.appRole: staff when set, teacher otherwis
   await c.auth.verifyCode(PHONE, "123456");
   assert.strictEqual(c.state.accounts.teacher_t1.role, "staff");
 });
+
+test("admit (Arattai mini app): a proven number gets the account and the source claim, with the same checks as a code", async () => {
+  const { state, auth } = setup({ staff: [TEACHER] });
+  const r = await auth.admit(PHONE, { source: "miniapp" });
+  assert.deepStrictEqual(r, { ok: true, uid: "teacher_t1", name: "Lakshmi", claims: { via: "arattai-teacher", staffId: "t1", source: "miniapp" } });
+  assert.equal(state.accounts.teacher_t1.role, "teacher");
+  assert.equal(state.accounts.teacher_t1.via, "arattai");
+});
+
+test("admit refuses switched-off, left, admin, pro and disabled-account numbers", async () => {
+  assert.equal((await setup({ staff: [{ ...TEACHER, arattaiSignIn: false }] }).auth.admit(PHONE)).reason, "invalid");
+  assert.equal((await setup({ staff: [{ ...TEACHER, status: "left" }] }).auth.admit(PHONE)).reason, "invalid");
+  assert.equal((await setup({ staff: [] }).auth.admit(PHONE)).reason, "invalid");
+  for (const access of [{ role: "admin" }, { isAdmin: true }, { role: "pro" }]) {
+    const { auth } = setup({ staff: [{ ...TEACHER, email: "a@x.in" }], roles: { "a@x.in": access } });
+    assert.equal((await auth.admit(PHONE)).reason, "invalid");
+  }
+  assert.equal((await setup({ staff: [TEACHER], accounts: { teacher_t1: { role: "teacher", disabled: true } } }).auth.admit(PHONE)).reason, "disabled");
+  assert.equal((await setup({ staff: [TEACHER], accounts: { teacher_t1: { role: "admin" } } }).auth.admit(PHONE)).reason, "invalid");
+});

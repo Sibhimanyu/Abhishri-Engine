@@ -118,6 +118,16 @@ const verifyTeacherCode = onCall(async (request) => {
     if (result.reason === "disabled") throw new HttpsError("permission-denied", "This account has been switched off. Contact the school office.");
     throw new HttpsError("invalid-argument", "That code didn't work. Check it, or ask for a new one.");
   }
+  const token = await mintTeacherToken(result);
+  return { token, name: result.name };
+});
+
+/**
+ * Turns an admitted teacher ({ uid, name, claims } from teacherCode's verifyCode/admit) into
+ * a Firebase custom token, creating the auth user or re-enabling a disabled one. Shared by
+ * the website code sign-in and the Arattai mini app so both mint the same kind of session.
+ */
+async function mintTeacherToken(result) {
   const auth = admin.auth();
   try {
     const user = await auth.getUser(result.uid);
@@ -129,8 +139,8 @@ const verifyTeacherCode = onCall(async (request) => {
     await auth.createUser({ uid: result.uid, displayName: result.name || undefined });
   }
   const token = await auth.createCustomToken(result.uid, result.claims);
-  logger.info("Teacher sign-in: signed in", { staffId: result.claims.staffId });
-  return { token, name: result.name };
-});
+  logger.info("Teacher sign-in: signed in", { staffId: result.claims.staffId, source: result.claims.source || "code" });
+  return token;
+}
 
-module.exports = { requestTeacherCode, verifyTeacherCode, MAX_ATTEMPTS };
+module.exports = { requestTeacherCode, verifyTeacherCode, MAX_ATTEMPTS, signIn, mintTeacherToken };
