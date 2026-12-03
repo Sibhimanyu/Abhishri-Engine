@@ -21,18 +21,19 @@ const SELECT = 'w-full';
  * The whole staff form. values (create): signInEmail / signInArattai booleans. values (edit/view):
  * arattaiSignIn; `emailKeyed` says whether the record is keyed by its email (set when added).
  */
-export default function StaffForm({ mode, values, onChange, isAdmin = false, hasLeft = false, emailKeyed = false, canSeeFinancials = false, onSuggest, suggesting = false }) {
+export default function StaffForm({ mode, values, onChange, isAdmin = false, hasLeft = false, emailOnly = false, emailKeyed = false, canSeeFinancials = false, onSuggest, suggesting = false }) {
   const create = mode === 'create';
   const view = mode === 'view';
   const phoneText = (values.phone || '').trim();
 
   const emailOn = create ? !!values.signInEmail : emailKeyed;
-  const arattaiOn = create ? !!values.signInArattai : !hasLeft && values.arattaiSignIn === true && !!phoneText;
+  const arattaiOn = create ? !!values.signInArattai : !hasLeft && !emailOnly && values.arattaiSignIn === true && !!phoneText;
   const methods = [emailOn && 'email', arattaiOn && 'arattai'].filter(Boolean);
 
   let arattaiReason;
   if (!create) {
-    if (hasLeft) arattaiReason = 'Marked as left. Mark them as returned first.';
+    if (emailOnly) arattaiReason = "Admins and front office sign in with email only, because their accounts reach fees.";
+    else if (hasLeft) arattaiReason = 'Marked as left. Mark them as returned first.';
     else if (!isAdmin) arattaiReason = 'Only an admin can change this.';
     else if (!phoneText) arattaiReason = 'Add a mobile number first. The code is sent to it.';
   }
