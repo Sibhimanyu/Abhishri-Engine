@@ -132,7 +132,7 @@ export default function FeesLedger({ wing }) {
               <th className="px-6 py-4">Status</th>
               <th className="px-6 py-4 text-right">Due Now</th>
               <th className="px-6 py-4 text-right">Ahead By</th>
-              {canSeeTotals && <th className="px-6 py-4 text-right">Discount</th>}
+              {canSeeTotals && <th className="px-6 py-4 text-right">Concession</th>}
               {canSeeTotals && <th className="px-6 py-4 text-right">Annual Remaining</th>}
               <th className="px-6 py-4 text-right">Actions</th>
             </tr>
@@ -206,7 +206,7 @@ export default function FeesLedger({ wing }) {
               <div className="text-sm mt-1"><StatusLabel student={student} /></div>
               <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-1 text-xs text-brand-text-dim">
                 {student.aheadBy > 0 && <span>Ahead <b className="text-brand-secondary">₹ {student.aheadBy.toLocaleString()}</b></span>}
-                {canSeeTotals && student.discount > 0 && <span>Discount ₹ {student.discount.toLocaleString()}</span>}
+                {canSeeTotals && student.discount > 0 && <span>Concession ₹ {student.discount.toLocaleString()}</span>}
                 {canSeeTotals && <span>Year left ₹ {student.annualRemaining.toLocaleString()}</span>}
               </div>
             </div>

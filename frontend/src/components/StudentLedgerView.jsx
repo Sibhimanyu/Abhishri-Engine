@@ -1,14 +1,16 @@
 import { feeAccess } from '../utils/feeAccess';
 import { CenteredSpinner } from './Spinner';
 import React, { useState, useEffect, useRef } from 'react';
-import { collection, query, where, getDocs, doc, getDoc, setDoc, orderBy, addDoc, serverTimestamp, onSnapshot, limit, writeBatch } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, getDoc, setDoc, orderBy, serverTimestamp, onSnapshot, limit } from 'firebase/firestore';
 import { firestore, functions } from '../firebase';
 import { httpsCallable } from 'firebase/functions';
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
 import { localKey, parseISODate, toDate, isDiscontinued, getDiscontinuationDate } from '../utils/reportUtils';
 import { feeStanding, allocatePayment } from '../../../functions/src/shared/feeAllocation.mjs';
-import { requiresReference, validateReference, newIdempotencyKey, buildPaymentAuditFields } from '../utils/paymentFields';
+import { voidEntries, correctionEntries, concessionEntries, deleteEntries, removeVoidEntries } from '../utils/ledgerEntries';
+import { writeLedgerEntries } from '../utils/ledgerWriter';
+import { requiresReference, validateReference, newIdempotencyKey } from '../utils/paymentFields';
 import { ArrowLeft, PlusCircle, Printer, AlertTriangle, Layers, ListChecks, Settings2, X, Check, Trash2, CircleSlash2, Plus, IndianRupee, MessageCircle, Edit2 } from 'lucide-react';
 import PaymentReceipt from './PaymentReceipt';
 import { notify, confirm, ask } from '../ui/dialogs';
@@ -363,34 +365,9 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
       });
       if (reason === null) return;
 
-      const vAmt = -Math.abs(tx.amount);
-      
-      const breakdown = {};
-      if (tx.breakdown) {
-         Object.entries(tx.breakdown).forEach(([k,v]) => {
-            breakdown[k] = -Math.abs(v);
-         });
-      }
-
-      const txCollection = collection(firestore, 'students', studentId, 'transactions');
-      const txRef = doc(txCollection);
-      const batch = writeBatch(firestore);
-      batch.set(txRef, {
-        studentId: studentId,
-        studentName: student.name || `${student.firstName || ''} ${student.lastName || ''}`.trim() || 'Unknown',
-        amount: vAmt,
-        method: tx.method,
-        description: `VOID: ${tx.description || 'Fee Payment'} (${reason || 'No reason provided'})`,
-        category: tx.category || 'General Fees',
-        type: 'void',
-        breakdown: breakdown,
-        breakdownNames: tx.breakdownNames || {},
-        voidRefId: tx.id,
-        timestamp: serverTimestamp(),
-        addedBy: userData?.email || 'Unknown'
-      });
-      batch.update(doc(txCollection, tx.id), { isVoided: true });
-      await batch.commit();
+      await writeLedgerEntries(studentId, voidEntries({
+        tx, reason, student, studentId, by: userData?.email, serverTime: serverTimestamp(),
+      }));
 
       logAudit({
         action: 'TRANSACTION_VOIDED',
@@ -404,7 +381,11 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
       notify("Transaction voided. The balancing entry has been recorded.", 'success');
     } catch (err) {
       console.error(err);
-      notify("Failed to void transaction.", 'error');
+      // The reversal is filed in the original's accounting period, and a closed period
+      // refuses it (as it does a correction).
+      notify(err?.code === 'permission-denied' && tx.periodKey
+        ? `Couldn't void this transaction. If ${tx.periodKey} is closed for accounting, reopen it first.`
+        : "Failed to void transaction.", 'error');
     } finally {
       endTransactionAction();
     }
@@ -442,14 +423,10 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
         danger: true,
       }))) return;
 
-      const batch = writeBatch(firestore);
-      batch.delete(doc(txCollection, voidTx.id));
-
-      if (originalTx && !hasOtherReversals) {
-        batch.update(doc(txCollection, originalTx.id), { isVoided: false });
-      }
-
-      await batch.commit();
+      await writeLedgerEntries(studentId, removeVoidEntries({
+        voidId: voidTx.id,
+        restoreId: originalTx && !hasOtherReversals ? originalTx.id : null,
+      }));
 
       logAudit({
         action: 'VOID_RECORD_REMOVED',
@@ -502,10 +479,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
         danger: true,
       }))) return;
 
-      const batch = writeBatch(firestore);
-      batch.delete(doc(txCollection, tx.id));
-      linkedVoids.forEach(voidDoc => batch.delete(voidDoc.ref));
-      await batch.commit();
+      await writeLedgerEntries(studentId, deleteEntries({ txId: tx.id, linkedVoidIds: linkedVoids.map(voidDoc => voidDoc.id) }));
 
       logAudit({
         action: 'TRANSACTION_DELETED',
@@ -584,35 +558,26 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
     try {
       const pAmt = Number(discountForm.amount);
       
-      const timestampValue = discountForm.date ? parseISODate(discountForm.date) : serverTimestamp();
-      
-      const txData = {
-        amount: pAmt,
-        method: 'Concession',
-        description: discountForm.description || 'Fee Concession / Discount',
-        date: discountForm.date ? new Date(discountForm.date).toISOString() : new Date().toISOString(),
-        timestamp: timestampValue,
-        category: 'Discount',
-        type: 'discount',
-        addedBy: userData?.email || 'Unknown'
-      };
-
       // Split across fee lines with the same rules logPayment uses for payments.
       const { breakdown, breakdownNames } = allocatePayment({ plan: f, schedule, amount: pAmt, selectedKeys: selectedDues });
 
-      txData.breakdown = breakdown;
-      txData.breakdownNames = breakdownNames;
-
-      const newDiscountRef = await addDoc(collection(firestore, 'students', studentId, 'transactions'), {
-        ...txData,
-        studentId: studentId,
-        studentName: student.name,
-      });
+      const { concession: newConcessionId } = await writeLedgerEntries(studentId, concessionEntries({
+        amount: pAmt,
+        description: discountForm.description,
+        date: discountForm.date,
+        timestamp: discountForm.date ? parseISODate(discountForm.date) : serverTimestamp(),
+        now: new Date(),
+        breakdown,
+        breakdownNames,
+        student,
+        studentId,
+        by: userData?.email,
+      }));
 
       logAudit({
         action: 'DISCOUNT_GRANTED',
         module: 'fees_accounting',
-        targetId: newDiscountRef.id,
+        targetId: newConcessionId,
         targetName: student.name,
         performedBy: userData?.email,
         details: { amount: pAmt, description: discountForm.description }
@@ -623,7 +588,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
       setSelectedDues([]);
     } catch (err) {
       console.error(err);
-      notify("Failed to grant discount.", 'error');
+      notify("Failed to grant the concession.", 'error');
     } finally {
       setIsProcessingPayment(false);
     }
@@ -672,13 +637,6 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
       // would be worse than the missing reference. The field is offered and carried
       // forward, so a correction is an opportunity to capture it rather than a gate.
 
-      const corrected = {
-        amount: pAmt,
-        method: editPaymentForm.method,
-        description: editPaymentForm.description || '',
-        breakdown: breakdown,
-        breakdownNames: breakdownNames
-      };
       // Only rewrite the timestamp when the user actually changed the date. Rewriting it
       // unconditionally destroyed the original time of day on every edit (a description
       // typo fix reshuffled the transaction's position in daily reports). A changed date
@@ -700,7 +658,6 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
       } else if (!originalDateStr) {
         correctedTimestamp = serverTimestamp();
       }
-      corrected.timestamp = correctedTimestamp;
 
       // APPEND-ONLY CORRECTION (docs/payments-data-model-review.md phase 3).
       // Editing a posted payment in place rewrote history: a period that had already been
@@ -708,53 +665,26 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
       // facts atomically instead — the original is flagged voided, a reversal row cancels
       // it, and the corrected values go in as a new payment. The ledger only ever grows,
       // and the UI still presents it to staff as a single "edit".
-      const tsCollection = collection(firestore, 'students', studentId, 'transactions');
-      const reversalRef = doc(tsCollection);
       const replacementKey = newIdempotencyKey();
-      const replacementRef = doc(tsCollection, replacementKey);
-      const originalRef = doc(tsCollection, editPaymentForm.id);
-      const originalAmount = Number(originalTx?.amount) || 0;
-      const receivedAt = correctedTimestamp instanceof Date ? correctedTimestamp : new Date();
-      const correctionName = student?.name || originalTx?.studentName || 'Unknown';
-
-      const batch = writeBatch(firestore);
-      batch.update(originalRef, { isVoided: true });
-      batch.set(reversalRef, {
-        studentId,
-        studentName: correctionName,
-        amount: -originalAmount,
-        method: originalTx?.method || 'Cash',
-        description: `CORRECTION: superseded by a revised entry`,
-        category: originalTx?.category || 'General Fees',
-        type: 'void',
-        breakdown: Object.fromEntries(Object.entries(originalTx?.breakdown || {}).map(([k, v]) => [k, -Math.abs(Number(v) || 0)])),
-        breakdownNames: originalTx?.breakdownNames || {},
-        voidRefId: editPaymentForm.id,
-        correctionOf: editPaymentForm.id,
-        timestamp: originalTx?.timestamp ?? serverTimestamp(),
-        receivedAt: originalTx?.receivedAt ?? originalTx?.timestamp ?? null,
-        periodKey: originalTx?.periodKey ?? null,
-        recordedAt: serverTimestamp(),
-        addedBy: userData?.email || 'Unknown',
-        schemaVersion: 2,
-      });
-      batch.set(replacementRef, {
-        ...corrected,
-        studentId,
-        studentName: correctionName,
-        category: originalTx?.category || 'General Fees',
-        type: originalTx?.type === 'discount' ? 'discount' : 'incoming',
-        addedBy: userData?.email || 'Unknown',
-        recordedAt: serverTimestamp(),
-        supersedes: editPaymentForm.id,
-        ...buildPaymentAuditFields({
-          receivedAt,
+      const { reversal: reversalId } = await writeLedgerEntries(studentId, correctionEntries({
+        original: originalTx,
+        originalId: editPaymentForm.id,
+        corrected: {
+          amount: pAmt,
           method: editPaymentForm.method,
-          externalRef: editPaymentForm.externalRef ?? originalTx?.externalRef,
-          idempotencyKey: replacementKey,
-        }),
-      });
-      await batch.commit();
+          description: editPaymentForm.description || '',
+          breakdown,
+          breakdownNames,
+          timestamp: correctedTimestamp,
+          externalRef: editPaymentForm.externalRef,
+        },
+        student,
+        studentId,
+        by: userData?.email,
+        serverTime: serverTimestamp(),
+        now: new Date(),
+        replacementId: replacementKey,
+      }));
 
       logAudit({
         action: 'TRANSACTION_CORRECTED',
@@ -767,7 +697,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
           method: { from: originalTx?.method ?? null, to: editPaymentForm.method },
           description: { from: originalTx?.description ?? null, to: editPaymentForm.description },
           date: { from: originalTx?.timestamp ?? null, to: editPaymentForm.date || null },
-          reversalId: reversalRef.id,
+          reversalId,
           replacementId: replacementKey
         }
       });
@@ -905,7 +835,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
             <p className="text-[10px] font-bold text-brand-text-dim uppercase tracking-wider mb-1">Standing</p>
             <p className={`font-black text-lg ${standingColor}`}>{standingStatus}</p>
           </div>
-          {/* Phones: Log Payment across the top, Config and Discount side by side below it. */}
+          {/* Phones: Log Payment across the top, Config and Concession side by side below it. */}
           <div className="flex flex-wrap-reverse md:flex-nowrap items-center gap-2 md:gap-3">
             {canConfig && (
               <button 
@@ -923,7 +853,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
                   onClick={() => { setSelectedDues([]); setIsDiscountOpen(true); }}
                   className="flex-1 md:flex-none justify-center bg-brand-secondary/10 hover:bg-brand-secondary/20 text-brand-secondary px-5 py-2.5 rounded-xl font-bold flex items-center gap-2 transition-colors text-sm whitespace-nowrap"
                 >
-                  <PlusCircle size={18} /> Discount
+                  <PlusCircle size={18} /> Concession
                 </button>
                 )}
                 <button 
@@ -949,7 +879,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
           <p className="text-2xl font-black text-green-500">₹{realizedToDate.toLocaleString('en-IN')}</p>
         </div>
         <div className="bg-brand-secondary/10 border-brand-secondary/20 border rounded-2xl p-5 text-brand-secondary">
-          <p className="text-sm font-bold opacity-80 uppercase tracking-widest mb-1">Annual Discount</p>
+          <p className="text-sm font-bold opacity-80 uppercase tracking-widest mb-1">Annual Concession</p>
           <p className="text-2xl font-black text-brand-secondary">₹{displayedDiscountTotal.toLocaleString('en-IN')}</p>
         </div>
         <div className="bg-brand-card border border-brand-card-border p-5 rounded-2xl flex flex-col justify-between">
@@ -1394,13 +1324,13 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
         </div>
       )}
 
-      {/* Discount Modal */}
+      {/* Concession Modal */}
       {isDiscountOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-brand-card border border-brand-card-border rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col">
             <div className="px-6 py-4 border-b border-brand-card-border flex items-center justify-between bg-black/5 dark:bg-white/5">
               <h2 className="text-lg font-bold text-brand-text flex items-center gap-2">
-                <PlusCircle className="text-brand-secondary" /> Grant Concession / Discount
+                <PlusCircle className="text-brand-secondary" /> Grant Concession
               </h2>
               <button onClick={() => setIsDiscountOpen(false)} className="text-brand-text-dim hover:text-brand-text transition-colors">
                 <X size={20} />
@@ -1413,7 +1343,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
                 <div className="text-xl font-black text-brand-primary">₹{currentDuesToDisplay.toLocaleString('en-IN')}</div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-brand-text-dim mb-1">Discount Amount (₹) <span className="text-red-500">*</span></label>
+                <label className="block text-sm font-medium text-brand-text-dim mb-1">Concession Amount (₹) <span className="text-red-500">*</span></label>
                 <input 
                   type="number" 
                   min="1"
@@ -1429,7 +1359,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-brand-text-dim mb-1">Discount Date (Optional for Backdating)</label>
+                <label className="block text-sm font-medium text-brand-text-dim mb-1">Concession Date (Optional for Backdating)</label>
                 <input 
                   type="date" 
                   value={discountForm.date || ''} 
@@ -1440,7 +1370,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
 
               {overdueItems.length > 0 && (
                 <div>
-                  <label className="block text-sm font-medium text-brand-text-dim mb-2">Discount Allocation Checklist (Optional)</label>
+                  <label className="block text-sm font-medium text-brand-text-dim mb-2">Concession Allocation Checklist (Optional)</label>
                   <div className="space-y-1 max-h-40 overflow-y-auto custom-scrollbar p-2 border border-brand-card-border rounded-md bg-black/5 dark:bg-white/5">
                     {overdueItems.map((item, idx) => (
                       <label key={idx} className="flex items-center gap-3 cursor-pointer p-2 hover:bg-black/5 dark:hover:bg-white/5 rounded-md transition-colors">
@@ -1472,7 +1402,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
                       </label>
                     ))}
                   </div>
-                  <p className="text-[10px] text-brand-text-dim mt-1">Check items to explicitly apply discount, or leave blank to auto-allocate.</p>
+                  <p className="text-[10px] text-brand-text-dim mt-1">Check items to explicitly apply the concession, or leave blank to auto-allocate.</p>
                 </div>
               )}
 
@@ -1500,7 +1430,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
                   disabled={isProcessingPayment}
                   className="bg-brand-secondary hover:bg-brand-secondary-hover text-white px-6 py-2 rounded-md font-bold transition-colors disabled:opacity-50 flex items-center gap-2"
                 >
-                  {isProcessingPayment ? 'Processing...' : 'Grant Discount'}
+                  {isProcessingPayment ? 'Processing...' : 'Grant Concession'}
                 </button>
               </div>
             </form>

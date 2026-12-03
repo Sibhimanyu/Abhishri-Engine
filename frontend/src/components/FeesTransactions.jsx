@@ -29,7 +29,7 @@ function describeTx(t) {
     amountColor = isVoid ? 'text-red-500' : (isDiscount ? 'text-purple-500' : 'text-green-600 dark:text-green-400');
     title = t.studentName || 'Anonymous Payment';
     subtitle = t.description || (isDiscount ? 'Fee Concession' : 'General Fees');
-    badgeText = isVoid ? 'VOIDED' : (isDiscount ? 'DISCOUNT' : (t.method || 'Cash'));
+    badgeText = isVoid ? 'VOIDED' : (isDiscount ? 'CONCESSION' : (t.method || 'Cash'));
     amountPrefix = isVoid ? '' : (isDiscount ? '-' : '+');
   } else {
     Icon = ArrowUpRight;
