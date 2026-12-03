@@ -176,9 +176,9 @@
  "voidsAndLegacyRows": {
   "plan": {
    "paid": 4000,
-   "discounted": -400,
+   "discounted": 300,
    "componentPayments": {
-    "2026-adm": 3600
+    "2026-adm": 4300
    },
    "total": 17000
   },
@@ -186,13 +186,13 @@
    "status": "arrears",
    "enrollmentStatus": "active",
    "installmentsBilled": 4,
-   "dueNow": 5400,
+   "dueNow": 4700,
    "aheadBy": 0,
    "totalPaid": 4000,
-   "totalDiscounted": -400,
-   "annualRemaining": 13400,
+   "totalDiscounted": 300,
+   "annualRemaining": 12700,
    "annualNetFee": 17000,
-   "expectedToDate": 9400
+   "expectedToDate": 8700
   }
  },
  "shortCycle": {
@@ -239,6 +239,30 @@
    "annualRemaining": 0,
    "annualNetFee": 0,
    "expectedToDate": 0
+  }
+ },
+ "voidedConcession": {
+  "plan": {
+   "paid": 6500,
+   "discounted": 0,
+   "componentPayments": {
+    "2026-adm": 5000,
+    "2026-tui-June": 1000,
+    "2026-tui-July": 500
+   },
+   "total": 17000
+  },
+  "summary": {
+   "status": "arrears",
+   "enrollmentStatus": "active",
+   "installmentsBilled": 4,
+   "dueNow": 2500,
+   "aheadBy": 0,
+   "totalPaid": 6500,
+   "totalDiscounted": 0,
+   "annualRemaining": 10500,
+   "annualNetFee": 17000,
+   "expectedToDate": 9000
   }
  }
 }

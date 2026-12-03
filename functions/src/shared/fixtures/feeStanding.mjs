@@ -75,6 +75,16 @@ export const FIXTURES = {
     },
     transactions: [pay('p1', 7000)],
   },
+  // partPayment plus a concession that was then voided: must stand exactly as partPayment.
+  voidedConcession: {
+    plan: basePlan(),
+    student: { name: 'Voided Concession' },
+    transactions: [
+      pay('p1', 5000), pay('p2', 1500),
+      concession('c1', 700, { isVoided: true, breakdown: { '2026-tui-July': 500, '2026-tui-August': 200 } }),
+      { id: 'v1', amount: -700, type: 'void', voidRefId: 'c1', category: 'Discount', method: 'Concession', breakdown: { '2026-tui-July': -500, '2026-tui-August': -200 } },
+    ],
+  },
   voidsAndLegacyRows: {
     plan: basePlan(),
     student: { name: 'Voids' },

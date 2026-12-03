@@ -669,16 +669,16 @@
   "figures": {
    "realizedToDate": 4000,
    "expectedToDate": 9000,
-   "adjustedExpectedToDate": 9400,
-   "dueNow": 5400,
-   "netBalanceToDate": -5400,
-   "concessionTotal": -400,
+   "adjustedExpectedToDate": 8700,
+   "dueNow": 4700,
+   "netBalanceToDate": -4700,
+   "concessionTotal": 300,
    "annualBaseFee": 17000,
    "annualNetFee": 17000,
-   "annualRemaining": 13400,
-   "settlementBalance": -13400
+   "annualRemaining": 12700,
+   "settlementBalance": -12700
   },
-  "standingStatus": "DUE: 5400",
+  "standingStatus": "DUE: 4700",
   "oneTimeStatus": "pending",
   "oneTimeCount": 1,
   "months": [
@@ -715,7 +715,7 @@
    {
     "name": "Admission",
     "detail": null,
-    "due": 1400,
+    "due": 700,
     "targetKey": "2026-adm"
    },
    {
@@ -754,7 +754,7 @@
    },
    "auto20000": {
     "breakdown": {
-     "2026-adm": 1400,
+     "2026-adm": 700,
      "2026-tui-June": 1000,
      "2026-tui-July": 1000,
      "2026-tui-August": 1000,
@@ -767,7 +767,7 @@
      "2026-tui-March": 1000,
      "2026-tui-April": 1000,
      "2026-tui-May": 1000,
-     "Unallocated": 6600
+     "Unallocated": 7300
     },
     "breakdownNames": {
      "2026-adm": "Admission",
@@ -952,6 +952,121 @@
     },
     "breakdownNames": {
      "Unallocated": "Unallocated Funds"
+    }
+   }
+  }
+ },
+ "voidedConcession": {
+  "figures": {
+   "realizedToDate": 6500,
+   "expectedToDate": 9000,
+   "adjustedExpectedToDate": 9000,
+   "dueNow": 2500,
+   "netBalanceToDate": -2500,
+   "concessionTotal": 0,
+   "annualBaseFee": 17000,
+   "annualNetFee": 17000,
+   "annualRemaining": 10500,
+   "settlementBalance": -10500
+  },
+  "standingStatus": "DUE: 2500",
+  "oneTimeStatus": "covered",
+  "oneTimeCount": 1,
+  "months": [
+   "June",
+   "July",
+   "August",
+   "September",
+   "October",
+   "November",
+   "December",
+   "January",
+   "February",
+   "March",
+   "April",
+   "May"
+  ],
+  "monthStatuses": [
+   "covered",
+   "pending",
+   "pending",
+   "pending",
+   "upcoming",
+   "upcoming",
+   "upcoming",
+   "upcoming",
+   "upcoming",
+   "upcoming",
+   "upcoming",
+   "upcoming"
+  ],
+  "targetRelativeIdx": 1,
+  "currentStatus": "pending",
+  "overdueItems": [
+   {
+    "name": "Tuition",
+    "detail": "July",
+    "due": 500,
+    "targetKey": "2026-tui-July"
+   },
+   {
+    "name": "Tuition",
+    "detail": "August",
+    "due": 1000,
+    "targetKey": "2026-tui-August"
+   },
+   {
+    "name": "Tuition",
+    "detail": "September",
+    "due": 1000,
+    "targetKey": "2026-tui-September"
+   }
+  ],
+  "alloc": {
+   "auto500": {
+    "breakdown": {
+     "2026-tui-July": 500
+    },
+    "breakdownNames": {
+     "2026-tui-July": "Tuition"
+    }
+   },
+   "auto20000": {
+    "breakdown": {
+     "2026-tui-July": 500,
+     "2026-tui-August": 1000,
+     "2026-tui-September": 1000,
+     "2026-tui-October": 1000,
+     "2026-tui-November": 1000,
+     "2026-tui-December": 1000,
+     "2026-tui-January": 1000,
+     "2026-tui-February": 1000,
+     "2026-tui-March": 1000,
+     "2026-tui-April": 1000,
+     "2026-tui-May": 1000,
+     "Unallocated": 9500
+    },
+    "breakdownNames": {
+     "2026-tui-July": "Tuition",
+     "2026-tui-August": "Tuition",
+     "2026-tui-September": "Tuition",
+     "2026-tui-October": "Tuition",
+     "2026-tui-November": "Tuition",
+     "2026-tui-December": "Tuition",
+     "2026-tui-January": "Tuition",
+     "2026-tui-February": "Tuition",
+     "2026-tui-March": "Tuition",
+     "2026-tui-April": "Tuition",
+     "2026-tui-May": "Tuition",
+     "Unallocated": "Unallocated Funds"
+    }
+   },
+   "picked": {
+    "breakdown": {
+     "2026-tui-September": 800
+    },
+    "breakdownNames": {
+     "2026-tui-September": "Tuition"
     }
    }
   }

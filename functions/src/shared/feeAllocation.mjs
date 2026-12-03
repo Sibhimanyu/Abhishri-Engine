@@ -117,17 +117,18 @@ export function allocatePayment({ plan, schedule, amount, selectedKeys = [] }) {
 
 /**
  * Cash paid and concessions granted, from a student's transactions, as the dues engine
- * counts them. A voided original is skipped, and so is a plain reversal ('void'). A
- * concession's reversal classifies as 'discount' (feeTx.mjs) and is counted, negative,
- * even though its voided original is skipped: long-standing behaviour, pinned by tests.
+ * counts them. A voided original and every reversal ('void' rows) are skipped, so a voided
+ * payment or concession leaves the totals as if it never existed.
  */
 export function ledgerTotals(transactions) {
   let paid = 0;
   let discounted = 0;
   (transactions || []).forEach(tx => {
-    if (tx.isVoided) return;
+    // A voided original is skipped, so its reversal must be too, whatever it reversed: a
+    // concession's reversal is classified as a (negative) concession for the cash reports,
+    // which also count the voided original, but here it would be subtracted a second time.
+    if (tx.isVoided || tx.type === 'void') return;
     const kind = classifyIncomeTx(tx);
-    if (kind === 'void') return;
     if (kind === 'discount') discounted += (tx.amount || 0);
     else paid += (tx.amount || 0);
   });

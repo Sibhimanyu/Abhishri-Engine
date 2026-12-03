@@ -165,6 +165,18 @@ describe('feeStanding', () => {
     });
   }
 
+  it('a voided concession leaves totals, allocation and dues exactly as if it never existed', () => {
+    const withVoided = FIXTURES.voidedConcession;
+    const without = FIXTURES.partPayment;
+    const a = reconcilePlan(withVoided.plan, withVoided.transactions, withVoided.student, NOW);
+    const b = reconcilePlan(without.plan, without.transactions, without.student, NOW);
+    expect(a).toEqual(b);
+    const sa = feeStanding({ ...withVoided.plan, ...a }, withVoided.student, NOW);
+    const sb = feeStanding({ ...without.plan, ...b }, without.student, NOW);
+    expect([sa.dueNow, sa.aheadBy, sa.annualRemaining, sa.concessionTotal, sa.overdue.length])
+      .toEqual([sb.dueNow, sb.aheadBy, sb.annualRemaining, sb.concessionTotal, sb.overdue.length]);
+  });
+
   it('reads a missing plan as unconfigured', () => {
     const s = feeStanding(undefined, {}, NOW);
     expect(s.status).toBe('unconfigured');
@@ -190,11 +202,13 @@ describe('ledgerTotals', () => {
     ])).toEqual({ paid: 1000, discounted: 250 });
   });
 
-  it("counts a concession reversal while its voided original is skipped (today's behaviour)", () => {
-    // Pinned, not endorsed: the -300 lowers totalDiscounted with nothing to cancel it.
+  it('nets a voided concession and its reversal to zero, as it does a voided payment', () => {
     expect(ledgerTotals([
+      { amount: 1000, type: 'incoming' },
       { amount: 300, type: 'discount', category: 'Discount', isVoided: true },
-      { amount: -300, type: 'void', category: 'Discount' },
-    ])).toEqual({ paid: 0, discounted: -300 });
+      { amount: -300, type: 'void', category: 'Discount', method: 'Concession' },
+      { amount: 200, type: 'discount', category: 'Fee Concession', isVoided: true },
+      { amount: -200, type: 'void', category: 'Fee Concession' },
+    ])).toEqual({ paid: 1000, discounted: 0 });
   });
 });

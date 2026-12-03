@@ -39,6 +39,16 @@ test("reconcileStudent stores today's figures for every fixture", async () => {
   }
 });
 
+test("reconcileStudent: a voided concession stores exactly what no concession would", async () => {
+  const { FIXTURES, NOW } = await fixtures();
+  const stored = async (fx) => {
+    const db = seed(fx);
+    await reconcileStudent("s1", db, NOW);
+    return db.writes.map((w) => ({ path: w.path, data: w.path === "students/s1" ? strip(w.data.financialSummary) : strip(w.data) }));
+  };
+  assert.deepStrictEqual(await stored(FIXTURES.voidedConcession), await stored(FIXTURES.partPayment));
+});
+
 test("reconcileStudent writes nothing when the stored figures are already current", async () => {
   const {FIXTURES, NOW} = await fixtures();
   for (const [name, fx] of Object.entries(FIXTURES)) {
