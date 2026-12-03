@@ -19,7 +19,10 @@ const executablePath = [process.env.CHROMIUM_PATH,
   ...(existsSync(cache) ? readdirSync(cache).filter(d => d.startsWith('chromium-')).map(d => `${cache}/${d}/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`) : []),
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => p && existsSync(p));
 const browser = await chromium.launch({ executablePath });
+const only = process.argv[3]; // optional: shoot only names containing this
 const shots = [
+  ['users-readonly-1440', 1440, 900, '/settings/users-and-roles', ''], ['users-readonly-390', 390, 844, '/settings/users-and-roles', ''],
+  ['users-readonly-1440-dark', 1440, 900, '/settings/users-and-roles', '&dark=1'],
   ['desktop-light', 1440, 900, '/settings/arattai', ''], ['desktop-dark', 1440, 900, '/settings/arattai', '&dark=1'],
   ['desktop-old-url-redirect', 1440, 900, '/settings/users', ''],
   ['phone-landing-light', 390, 844, '/settings', ''], ['desktop-messages-dark', 1440, 900, '/settings/staff-phone-numbers', '&dark=1'], ['phone-messages-dark', 390, 844, '/settings/templates', '&dark=1'],
@@ -36,11 +39,11 @@ const shots = [
   ...['users-and-roles', 'attendance-location', 'expense-categories', 'smart-campus-devices', 'staff-notifications', 'staff-phone-numbers',
     'templates', 'arattai', 'whatsapp', 'audit-log', 'notification-log'].map(slug => [`page-${slug}-1440-dark`, 1440, 900, `/settings/${slug}`, '&dark=1']),
 ];
-for (const [name, w, h, p, extra] of shots) {
+for (const [name, w, h, p, extra] of shots.filter(([n]) => !only || n.includes(only))) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   await page.goto(`${base}?path=${p}${extra}`);
   await page.waitForTimeout(800);
-  await page.screenshot({ path: `${out}/${name.startsWith('step2-') ? name : `settings-${name}`}.png` });
+  await page.screenshot({ path: `${out}/${name.startsWith('step2-') ? name : `settings-${name}`}.png`, fullPage: name.startsWith('users-') });
   console.log(name, await page.evaluate(() => document.querySelector('[aria-current=page]')?.textContent));
 }
 await browser.close(); await server.close();
