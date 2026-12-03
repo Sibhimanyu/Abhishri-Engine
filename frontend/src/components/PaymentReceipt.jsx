@@ -19,7 +19,7 @@ export default function PaymentReceipt({ receiptTransaction, student, wing, comp
             >
               <Printer size={16} /> Print
             </button>
-            <button onClick={onClose} className="text-gray-500 hover:text-gray-800 transition-colors bg-gray-200 hover:bg-gray-300 p-2 rounded-lg">
+            <button onClick={onClose} aria-label="Close receipt" className="text-gray-500 hover:text-gray-800 transition-colors bg-gray-200 hover:bg-gray-300 p-2 rounded-lg">
               <X size={20} />
             </button>
           </div>

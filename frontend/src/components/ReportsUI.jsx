@@ -703,7 +703,7 @@ export function SavedViews({ storageKey, current, onApply }) {
               placeholder="Save current filters as…"
               className="flex-1 min-w-0 bg-brand-bg border border-brand-card-border rounded-md px-2 py-1.5 text-xs text-brand-text focus:outline-none focus:border-brand-primary"
             />
-            <button type="button" onClick={save} disabled={!name.trim()} className="px-2 rounded-md bg-brand-primary text-white disabled:opacity-40 transition-opacity" title="Save view">
+            <button type="button" onClick={save} disabled={!name.trim()} className="px-2 rounded-md bg-brand-primary text-white disabled:opacity-40 transition-opacity" title="Save view" aria-label="Save view">
               <Plus size={14} />
             </button>
           </div>

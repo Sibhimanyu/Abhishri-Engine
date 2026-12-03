@@ -6,6 +6,9 @@ import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
 import { LayoutGrid, EyeOff, Eye, Search, CheckSquare } from 'lucide-react';
 import { notify } from '../ui/dialogs';
+import Button from '../ui/Button';
+import { EmptyState } from '../ui/Layout';
+import { controlClass } from '../ui/styles';
 
 export default function AdminEntities() {
   const { currentUser } = useAuth();
@@ -114,32 +117,20 @@ export default function AdminEntities() {
             placeholder="Search entities..." 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full md:w-64 bg-brand-bg border border-brand-card-border rounded-md py-2 pl-9 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary transition-all text-brand-text"
+            className={`w-full md:w-64 ${controlClass} pl-9`}
           />
         </div>
         
         <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
-          <button 
-            onClick={toggleSelectAll}
-            className="flex items-center gap-2 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-brand-text px-4 py-2 rounded-md font-medium text-sm transition-colors whitespace-nowrap"
-          >
-            <CheckSquare size={16} /> 
+          <Button icon={CheckSquare} onClick={toggleSelectAll}>
             {selectedItems.size === filteredDevices.length && filteredDevices.length > 0 ? 'Deselect All' : 'Select All'}
-          </button>
-          <button 
-            onClick={() => updateVisibility(true)}
-            disabled={selectedItems.size === 0}
-            className="flex items-center gap-2 bg-red-50 hover:bg-red-100 dark:bg-red-900/10 dark:hover:bg-red-900/20 text-red-500 px-4 py-2 rounded-md font-medium text-sm transition-colors disabled:opacity-50 whitespace-nowrap"
-          >
-            <EyeOff size={16} /> Hide
-          </button>
-          <button 
-            onClick={() => updateVisibility(false)}
-            disabled={selectedItems.size === 0}
-            className="flex items-center gap-2 bg-green-50 hover:bg-green-100 dark:bg-green-900/10 dark:hover:bg-green-900/20 text-green-600 dark:text-green-500 px-4 py-2 rounded-md font-medium text-sm transition-colors disabled:opacity-50 whitespace-nowrap"
-          >
-            <Eye size={16} /> Unhide
-          </button>
+          </Button>
+          <Button variant="danger" icon={EyeOff} onClick={() => updateVisibility(true)} disabled={selectedItems.size === 0}>
+            Hide
+          </Button>
+          <Button icon={Eye} onClick={() => updateVisibility(false)} disabled={selectedItems.size === 0} className="text-green-600! dark:text-green-500!">
+            Unhide
+          </Button>
         </div>
       </div>
 
@@ -178,8 +169,8 @@ export default function AdminEntities() {
           );
         })}
         {filteredDevices.length === 0 && (
-          <div className="col-span-full py-12 text-center text-brand-text-dim">
-            No entities found matching your search.
+          <div className="col-span-full">
+            <EmptyState title="No entities found matching your search." />
           </div>
         )}
       </div>
