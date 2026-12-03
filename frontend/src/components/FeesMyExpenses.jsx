@@ -2,8 +2,7 @@ import { localKey, parseISODate, toDate } from '../utils/reportUtils';
 import { CenteredSpinner } from './Spinner';
 import React, { useState, useEffect } from 'react';
 import { useLocation, Link } from 'react-router-dom';
-import { collection, query, where, onSnapshot, doc, addDoc, updateDoc, deleteDoc, serverTimestamp, getDoc } from 'firebase/firestore';
-import { getDocs } from '../utils/firestoreRead';
+import { collection, query, where, onSnapshot, doc, addDoc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { firestore, storage } from '../firebase';
 import { useAuth } from '../context/AuthContext';
@@ -19,6 +18,7 @@ import { Field } from '../ui/Field';
 import { EmptyState } from '../ui/Layout';
 import { controlClass, buttonClass } from '../ui/styles';
 import { walletTotals } from '../../../functions/src/shared/wallet.mjs';
+import { isEnteredBy } from '../../../functions/src/shared/expenseOwner.mjs';
 import imageCompression from 'browser-image-compression';
 
 // A new expense: paid by the school, blank category (= the first on the list), on `dateStr`.
@@ -38,15 +38,13 @@ function describeExpense(t) {
 }
 
 export default function FeesMyExpenses() {
-  const { currentUser, userData } = useAuth();
+  const { currentUser, userData, person } = useAuth();
   const { pickable: categoryChoices } = useExpenseCategories();
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [accessError, setAccessError] = useState(null);
   
   // Wallet info
-  const [staffId, setStaffId] = useState(null);
-  const [staffName, setStaffName] = useState('');
   const [walletBalance, setWalletBalance] = useState(0);
 
   // Modal
@@ -67,112 +65,64 @@ export default function FeesMyExpenses() {
   const [deletingId, setDeletingId] = useState(null);
   const [editingExpense, setEditingExpense] = useState(null); // the expense doc being edited, or null when logging a new one
 
-  const email = currentUser?.email?.toLowerCase();
+  const email = currentUser?.email?.toLowerCase() || null;
+  // The signed-in person (their staff record; AuthContext, shared/person.mjs). Someone signed in
+  // with a code has no email: they are known by staff id alone.
+  const staffId = userData?.staffId || null;
+  const staffName = person?.name || 'Me';
+  // Who an expense is recorded as entered by: my email, or my uid when I have none (the same
+  // stored identity the rules accept, isMe in firestore.rules).
+  const enteredByMe = email || currentUser?.uid || null;
+  const me = { staffId, email };
+  const isMine = (t) => isEnteredBy(t, me);
 
   useEffect(() => {
-    if (!email) return;
+    if (!staffId && !email) return undefined;
 
-    let unsub = null;
+    // My Expenses = rows I entered + my wallet's rows. Entered by me: createdByStaffId (new
+    // rows, and old ones once backfilled) or, for rows from before it, createdBy my email.
+    // My wallet: by staffId (shared/wallet.mjs); staffEmail kept for older email-only rows.
+    const queries = [];
+    if (staffId) {
+      queries.push(where('createdByStaffId', '==', staffId), where('staffId', '==', staffId));
+    }
+    if (email) {
+      queries.push(where('createdBy', '==', email), where('staffEmail', '==', email));
+    }
 
-    const init = async () => {
-      try {
-        // 1. Find Staff ID
-        const staffQuery = query(collection(firestore, 'staff'), where('email', '==', email));
-        const staffSnap = await getDocs(staffQuery);
-        let currentStaffId = null;
-        let currentStaffName = 'Me';
-        
-        if (!staffSnap.empty) {
-          currentStaffId = staffSnap.docs[0].id;
-          currentStaffName = staffSnap.docs[0].data().name || 'Me';
-          setStaffId(currentStaffId);
-          setStaffName(currentStaffName);
-          // Wallet is implicitly enabled for all staff
-        }
+    const byQuery = queries.map(() => null); // each listener's rows, null until it first loads
+    const update = () => {
+      if (byQuery.some((rows) => rows === null)) return;
+      const merged = new Map();
+      byQuery.forEach((rows) => rows.forEach((t) => merged.set(t.id, t)));
+      const allExp = Array.from(merged.values()).sort((a, b) => {
+        const tA = a.timestamp?.toDate ? a.timestamp.toDate() : new Date(a.timestamp || 0);
+        const tB = b.timestamp?.toDate ? b.timestamp.toDate() : new Date(b.timestamp || 0);
+        return tB - tA;
+      });
+      setExpenses(allExp);
+      // The one wallet rule (shared/wallet.mjs): rows by staffId, the same rule the
+      // stored balance and the Staff Wallets screen use.
+      setWalletBalance(walletTotals(allExp, { staffId }).balance);
+      setLoading(false);
+    };
 
-        // 3. Listen to Expenses
-        const q1 = query(
-          collection(firestore, 'expenses'),
-          where('createdBy', '==', email)
-        );
-        const q2 = query(
-          collection(firestore, 'expenses'),
-          where('staffEmail', '==', email)
-        );
-
-        // For simplicity, we just listen to q1 if it's the primary query, but since we have two queries
-        // and firestore doesn't natively support OR across fields easily without multiple listeners,
-        // we'll set up listeners for both.
-        
-        let txns = new Map();
-        let q1Loaded = false;
-        let q2Loaded = false;
-
-        const updateTxns = () => {
-          if (!q1Loaded || !q2Loaded) return;
-          const allExp = Array.from(txns.values()).sort((a, b) => {
-            const tA = a.timestamp?.toDate ? a.timestamp.toDate() : new Date(a.timestamp || 0);
-            const tB = b.timestamp?.toDate ? b.timestamp.toDate() : new Date(b.timestamp || 0);
-            return tB - tA;
-          });
-          setExpenses(allExp);
-          
-          // The one wallet rule (shared/wallet.mjs): rows by staffId, the same rule the
-          // stored balance and the Staff Wallets screen use.
-          setWalletBalance(walletTotals(allExp, { staffId: currentStaffId }).balance);
-          setLoading(false);
-        };
-
-        const u1 = onSnapshot(q1, (snap) => {
-          snap.docChanges().forEach(change => {
-            if (change.type === 'removed') txns.delete(change.doc.id);
-            else {
-              const d = change.doc.data();
-              if (d.type === 'spend' || d.type === 'funding' || d.type === 'expense') {
-                txns.set(change.doc.id, { id: change.doc.id, ...d });
-              }
-            }
-          });
-          q1Loaded = true;
-          updateTxns();
-        }, (err) => {
-          console.error("Error in q1 snapshot:", err);
-          setAccessError("Your permissions to view expenses were revoked.");
-          setLoading(false);
-        });
-
-        const u2 = onSnapshot(q2, (snap) => {
-          snap.docChanges().forEach(change => {
-            if (change.type === 'removed') txns.delete(change.doc.id);
-            else {
-              const d = change.doc.data();
-              if (d.type === 'spend' || d.type === 'funding' || d.type === 'expense') {
-                txns.set(change.doc.id, { id: change.doc.id, ...d });
-              }
-            }
-          });
-          q2Loaded = true;
-          updateTxns();
-        }, (err) => {
-          console.error("Error in q2 snapshot:", err);
-          setAccessError("Your permissions to view expenses were revoked.");
-          setLoading(false);
-        });
-
-        unsub = () => { u1(); u2(); };
-
-      } catch (err) {
-        console.error("Error fetching my expenses:", err);
+    const unsubs = queries.map((constraint, i) => onSnapshot(
+      query(collection(firestore, 'expenses'), constraint),
+      (snap) => {
+        byQuery[i] = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((d) => d.type === 'spend' || d.type === 'funding' || d.type === 'expense');
+        update();
+      },
+      (err) => {
+        console.error('My expenses listener failed:', err);
+        setAccessError('Your permissions to view expenses were revoked.');
         setLoading(false);
-      }
-    };
-
-    init();
-
-    return () => {
-      if (unsub) unsub();
-    };
-  }, [email]);
+      },
+    ));
+    return () => unsubs.forEach((u) => u());
+  }, [staffId, email]);
 
   const chosenCategory = expenseData.category || categoryChoices[0] || '';
 
@@ -229,7 +179,8 @@ export default function FeesMyExpenses() {
             console.warn('Compression failed, using original', e);
           }
         }
-        const storageRef = ref(storage, `expenses/${email}/${Date.now()}_${fileToUpload.name}`);
+        // My receipts folder: my email, or my uid when I sign in with a code (storage.rules).
+        const storageRef = ref(storage, `expenses/${enteredByMe}/${Date.now()}_${fileToUpload.name}`);
         const snap = await uploadBytes(storageRef, fileToUpload, { cacheControl: 'public,max-age=31536000' });
         attachmentUrl = await getDownloadURL(snap.ref);
       }
@@ -272,7 +223,7 @@ export default function FeesMyExpenses() {
           module: 'fees_accounting',
           targetId: editingExpense.id,
           targetName: expenseData.details || chosenCategory,
-          performedBy: email,
+          performedBy: enteredByMe,
           details: {
             amount: { from: editingExpense.amount ?? null, to: newAmount },
             category: { from: editingExpense.category ?? null, to: chosenCategory },
@@ -287,14 +238,17 @@ export default function FeesMyExpenses() {
           category: chosenCategory,
           details: expenseData.details,
           attachmentUrl: attachmentUrl,
-          createdBy: email,
+          createdBy: enteredByMe,
           // parseISODate: LOCAL midnight — new Date('YYYY-MM-DD') parses as UTC midnight.
           timestamp: isToday ? serverTimestamp() : parseISODate(expenseData.date)
         };
 
+        // Who entered it, as their staff record; the server stamps it when this is unknown.
+        if (staffId) payload.createdByStaffId = staffId;
+
         if (expenseData.source === 'staff_wallet') {
           payload.staffId = staffId;
-          payload.staffEmail = email;
+          if (email) payload.staffEmail = email;
         }
 
         const newExpenseRef = await addDoc(collection(firestore, 'expenses'), payload);
@@ -304,7 +258,7 @@ export default function FeesMyExpenses() {
           module: 'fees_accounting',
           targetId: newExpenseRef.id,
           targetName: expenseData.details || chosenCategory,
-          performedBy: email,
+          performedBy: enteredByMe,
           details: { source: expenseData.source, amount: payload.amount, category: chosenCategory }
         });
       }
@@ -329,7 +283,7 @@ export default function FeesMyExpenses() {
         module: 'fees_accounting',
         targetId: expense.id,
         targetName: expense.details || expense.category,
-        performedBy: email,
+        performedBy: enteredByMe,
         details: { source: expense.source, amount: expense.amount, category: expense.category }
       });
     } catch (err) {
@@ -450,7 +404,7 @@ export default function FeesMyExpenses() {
                         ) : '-'}
                       </td>
                       <td className="px-6 py-4 text-right">
-                        {t.createdBy === email ? (
+                        {isMine(t) ? (
                           <div className="inline-flex items-center gap-1">
                             <Button
                               variant="ghost" size="icon" icon={Pencil}
@@ -507,7 +461,7 @@ export default function FeesMyExpenses() {
                   )}
                   <span>{dateStr}</span>
                 </div>
-                {(t.attachmentUrl || t.createdBy === email) && (
+                {(t.attachmentUrl || isMine(t)) && (
                   <div className="flex items-center gap-2 mt-2">
                     {t.attachmentUrl && (
                       <Button
@@ -518,7 +472,7 @@ export default function FeesMyExpenses() {
                         Receipt
                       </Button>
                     )}
-                    {t.createdBy === email && (
+                    {isMine(t) && (
                       <>
                         <Button
                           icon={Pencil}

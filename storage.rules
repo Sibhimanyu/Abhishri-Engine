@@ -11,6 +11,17 @@ service firebase.storage {
         && request.auth.token.get('email_verified', false) == true;
     }
 
+    // Someone signed in with a staff code (no email): the server mints these sessions with
+    // uid teacher_<staffId> and the claim via 'arattai-teacher'; clients can't set either.
+    // Their access record must still exist (it is removed when sign-in is switched off).
+    function isOwnCodeFolder(folder) {
+      return request.auth != null
+        && request.auth.token.get('via', '') == 'arattai-teacher'
+        && request.auth.uid.matches('teacher_.+')
+        && request.auth.uid == folder
+        && firestore.exists(/databases/(default)/documents/allowed_users/$(request.auth.uid));
+    }
+
     function getUserData() {
       let email = request.auth.token.email.lower();
       return firestore.exists(/databases/(default)/documents/allowed_users/$(request.auth.uid))
@@ -75,16 +86,18 @@ service firebase.storage {
       // {userEmail} path segment, letting any staff member read/overwrite another staff
       // member's receipt folder. Own-path access is already covered by the email match below;
       // cross-user access now requires exp_all (or admin), same as the Firestore expenses rule.
-      allow read: if isAuthenticated() && (
+      // Code-sign-in staff have no email, so their receipts go under their uid
+      // (expenses/teacher_<staffId>/...), theirs alone (isOwnCodeFolder).
+      allow read: if (isAuthenticated() && (
         (request.auth.token.email.lower() == userEmail.lower()) ||
         isAdmin() ||
         getPerm('fees_accounting', 'exp_all')
-      );
-      allow write: if isAuthenticated() && (
+      )) || isOwnCodeFolder(userEmail);
+      allow write: if ((isAuthenticated() && (
         (request.auth.token.email.lower() == userEmail.lower()) ||
         isAdmin() ||
         getPerm('fees_accounting', 'exp_all')
-      ) && (
+      )) || isOwnCodeFolder(userEmail)) && (
         request.resource == null || (
           request.resource.size < 10 * 1024 * 1024 &&
           request.resource.contentType.matches('image/.*|application/pdf')

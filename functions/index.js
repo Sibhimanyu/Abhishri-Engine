@@ -63,6 +63,8 @@ exports.syncStudentEnrollmentChanges = feeTriggers.syncStudentEnrollmentChanges;
 exports.syncStaffWalletBalance = feeTriggers.syncStaffWalletBalance;
 exports.dailyFeeReconciliation = feeTriggers.dailyFeeReconciliation;
 exports.dailyWalletReconciliation = feeTriggers.dailyWalletReconciliation;
+// Stamps createdByStaffId (who entered it) on new expenses that arrive without it.
+exports.stampExpenseEnteredBy = require("./src/fees/expenseEnteredBy").stampExpenseEnteredBy;
 
 const payments = require("./src/fees/payments");
 exports.logPayment = payments.logPayment;
