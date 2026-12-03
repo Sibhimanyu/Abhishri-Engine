@@ -221,7 +221,7 @@ export default function StudentDirectory() {
               <div 
                 key={student.id} 
                 onClick={() => setSelectedStudentId(student.id)}
-                className={`group border rounded-xl p-5 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-brand-primary/5 transition-all cursor-pointer bg-brand-card ${isDiscontinued(student) ? 'border-amber-500/40' : 'border-brand-card-border hover:border-brand-primary/40'}`}
+                className={`group border rounded-xl p-5 hover:shadow-lg hover:shadow-brand-primary/5 transition-all cursor-pointer bg-brand-card ${isDiscontinued(student) ? 'border-amber-500/40' : 'border-brand-card-border hover:border-brand-primary/40'}`}
               >
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex items-center gap-3">

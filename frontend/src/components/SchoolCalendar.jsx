@@ -347,7 +347,7 @@ export default function SchoolCalendar() {
               <div 
                 key={evt.dateStr}
                 onClick={() => handleDayClick(evt.dateStr)}
-                className={`p-4 border rounded-2xl cursor-pointer hover:scale-[1.01] hover:shadow-sm transition-all flex items-start gap-3.5 ${
+                className={`p-4 border rounded-2xl cursor-pointer hover:shadow-md transition-all flex items-start gap-3.5 ${
                   evt.type === 'holiday' 
                     ? 'bg-red-500/5 hover:bg-red-500/10 border-red-500/20' 
                     : 'bg-blue-500/5 hover:bg-blue-500/10 border-blue-500/20'
