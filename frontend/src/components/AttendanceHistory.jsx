@@ -1,8 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
 import { ref, get } from 'firebase/database';
-import { X } from 'lucide-react';
 import { rtdb } from '../firebase';
 import { Spinner } from './Spinner';
+import Modal from '../ui/Modal';
+import Alert from '../ui/Alert';
+import { controlClass } from '../ui/styles';
 import { localKey, parseISODate, startOfMonth, endOfMonth, addDays } from '../utils/reportUtils';
 import { summarize } from '../utils/attendanceHistory';
 
@@ -65,35 +67,18 @@ export default function AttendanceHistory({ entity, modulePath, staff, initialRa
     return () => { cancelled = true; };
   }, [keys, modulePath, loadKey]);
 
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   const ready = loaded.key === loadKey;
   const summary = useMemo(() => (ready ? summarize(loaded.days, entity, { staff }) : null), [ready, loaded, entity, staff]);
   const name = entity.name || entity.email;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-sm"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-    >
-      <div role="dialog" aria-modal="true" aria-label={`Attendance history for ${name}`} className="bg-brand-card border border-brand-card-border rounded-t-2xl sm:rounded-2xl shadow-2xl w-full sm:max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
-        <div className="px-5 py-4 border-b border-brand-card-border flex items-center justify-between bg-black/5 dark:bg-white/5">
-          <h2 className="text-lg font-bold text-brand-text truncate">{name}</h2>
-          <button onClick={onClose} aria-label="Close" className="text-brand-text-dim hover:text-brand-text p-2 hover:bg-black/5 rounded-full transition-colors">
-            <X size={20} />
-          </button>
-        </div>
-
-        <div className="p-5 overflow-y-auto space-y-5">
+    <Modal title={name} onClose={onClose}>
+        <div className="space-y-5">
           <select
             value={rangeId}
             onChange={(e) => setRangeId(e.target.value)}
             aria-label="Date range"
-            className="bg-brand-bg border border-brand-card-border rounded-md py-2 px-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary w-full text-brand-text font-medium"
+            className={`${controlClass} w-full font-medium`}
           >
             {RANGES.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
           </select>
@@ -101,7 +86,7 @@ export default function AttendanceHistory({ entity, modulePath, staff, initialRa
           {!ready ? (
             <div className="py-10 flex justify-center"><Spinner /></div>
           ) : loaded.failed ? (
-            <p className="py-6 text-center text-sm text-brand-text-dim">Could not load attendance. Check your connection and try again.</p>
+            <Alert tone="error">Could not load attendance. Check your connection and try again.</Alert>
           ) : (
             <>
               <div className="grid grid-cols-4 gap-2 text-center">
@@ -149,7 +134,6 @@ export default function AttendanceHistory({ entity, modulePath, staff, initialRa
             </>
           )}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

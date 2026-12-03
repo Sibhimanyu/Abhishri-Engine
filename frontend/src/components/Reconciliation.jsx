@@ -1,17 +1,21 @@
-import { CenteredSpinner, Spinner } from './Spinner';
+import { CenteredSpinner } from './Spinner';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import {
   Landmark, Lock, LockOpen, AlertCircle, CheckCircle2, Banknote,
-  FileWarning, RefreshCw, X
+  FileWarning, RefreshCw
 } from 'lucide-react';
 import { INR, localKey } from '../utils/reportUtils';
 import { periodKeyOf } from '../utils/paymentFields';
 import StatementMatch from './StatementMatch';
 import { notify, confirm, ask } from '../ui/dialogs';
 import Alert from '../ui/Alert';
+import Modal from '../ui/Modal';
+import Button from '../ui/Button';
+import { Field } from '../ui/Field';
+import { controlClass } from '../ui/styles';
 
 /**
  * Month-end reconciliation.
@@ -204,18 +208,18 @@ export default function Reconciliation() {
             {closed ? <Lock size={12} /> : <LockOpen size={12} />}
             {closed ? 'Closed' : 'Open'}
           </span>
-          <button onClick={load} disabled={loading} className="flex items-center gap-2 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-brand-text px-3 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50">
-            {loading ? <Spinner className="h-4 w-4" /> : <RefreshCw size={14} />} Recheck
-          </button>
+          <Button icon={RefreshCw} onClick={load} loading={loading}>
+            Recheck
+          </Button>
           {canClose && !closed && (
-            <button onClick={runClose} disabled={!!busy} className="flex items-center gap-2 bg-brand-primary hover:bg-brand-primary-hover text-white px-4 py-2 rounded-lg font-bold text-sm transition-colors disabled:opacity-50">
-              {busy === 'close' ? <Spinner className="h-4 w-4" /> : <Lock size={14} />} Close month
-            </button>
+            <Button variant="primary" icon={Lock} onClick={runClose} disabled={!!busy} loading={busy === 'close'}>
+              Close month
+            </Button>
           )}
           {isAdmin && closed && (
-            <button onClick={runReopen} disabled={!!busy} className="flex items-center gap-2 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-brand-text px-4 py-2 rounded-lg font-medium text-sm transition-colors disabled:opacity-50">
-              {busy === 'reopen' ? <Spinner className="h-4 w-4" /> : <LockOpen size={14} />} Reopen
-            </button>
+            <Button icon={LockOpen} onClick={runReopen} disabled={!!busy} loading={busy === 'reopen'}>
+              Reopen
+            </Button>
           )}
         </div>
       </div>
@@ -274,13 +278,9 @@ export default function Reconciliation() {
             </p>
           </div>
           {periodCashRows.length > 0 && (
-            <button
-              onClick={() => setDepositOpen(true)}
-              disabled={!selected.length || !!busy}
-              className="flex items-center gap-2 bg-brand-primary hover:bg-brand-primary-hover text-white px-4 py-2 rounded-lg font-bold text-sm transition-colors disabled:opacity-40"
-            >
-              <Banknote size={14} /> Record deposit{selected.length ? ` (${selected.length})` : ''}
-            </button>
+            <Button variant="primary" icon={Banknote} onClick={() => setDepositOpen(true)} disabled={!selected.length || !!busy}>
+              Record deposit{selected.length ? ` (${selected.length})` : ''}
+            </Button>
           )}
         </div>
 
@@ -383,61 +383,50 @@ export default function Reconciliation() {
       <StatementMatch key={periodKey} periodKey={periodKey} />
       {/* Deposit modal */}
       {depositOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-brand-card border border-brand-card-border rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
-            <div className="px-6 py-4 border-b border-brand-card-border flex items-center justify-between bg-black/5 dark:bg-white/5">
-              <h2 className="text-lg font-bold text-brand-text flex items-center gap-2">
-                <Banknote className="text-brand-primary" size={20} /> Record deposit
-              </h2>
-              <button onClick={() => setDepositOpen(false)} className="text-brand-text-dim hover:text-brand-text"><X size={20} /></button>
-            </div>
-            <form onSubmit={runDeposit} className="p-6 space-y-4">
+        <Modal
+          size="sm"
+          icon={Banknote}
+          title="Record deposit"
+          onClose={() => setDepositOpen(false)}
+          dirty={!!(depositForm.reference || depositForm.bankLabel)}
+          onSubmit={runDeposit}
+          footer={
+            <Button type="submit" variant="primary" icon={Banknote} loading={busy === 'deposit'} className="w-full">
+              Record deposit
+            </Button>
+          }
+        >
+            <div className="space-y-4">
               <div className="bg-brand-bg border border-brand-card-border rounded-lg px-4 py-3">
                 <p className="text-xs text-brand-text-dim">Banking</p>
                 <p className="text-xl font-black text-brand-text tabular-nums">{rupees(selectedMinor)}</p>
                 <p className="text-xs text-brand-text-dim">{selected.length} payment{selected.length === 1 ? '' : 's'}</p>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-brand-text-dim mb-1">
-                  Slip reference <span className="text-red-500">*</span>
-                </label>
+              <Field label="Slip reference" required labelClassName="block text-sm font-medium text-brand-text-dim mb-1" hint="This is what ties the deposit to the bank statement line.">
                 <input
                   type="text" value={depositForm.reference}
                   onChange={(e) => setDepositForm({ ...depositForm, reference: e.target.value })}
                   placeholder="Counterfoil / slip number"
-                  className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                  className={`w-full ${controlClass}`}
                 />
-                <p className="text-[10px] text-brand-text-dim mt-1">This is what ties the deposit to the bank statement line.</p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-brand-text-dim mb-1">Bank / account (optional)</label>
+              </Field>
+              <Field label="Bank / account (optional)" labelClassName="block text-sm font-medium text-brand-text-dim mb-1">
                 <input
                   type="text" value={depositForm.bankLabel}
                   onChange={(e) => setDepositForm({ ...depositForm, bankLabel: e.target.value })}
                   placeholder="e.g. Current a/c ...4821"
-                  className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                  className={`w-full ${controlClass}`}
                 />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-brand-text-dim mb-1">Deposited on</label>
+              </Field>
+              <Field label="Deposited on" labelClassName="block text-sm font-medium text-brand-text-dim mb-1" hint="The banking date, which may differ from when the cash was collected.">
                 <input
                   type="date" value={depositForm.depositedAt}
                   onChange={(e) => setDepositForm({ ...depositForm, depositedAt: e.target.value })}
-                  className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                  className={`w-full ${controlClass}`}
                 />
-                <p className="text-[10px] text-brand-text-dim mt-1">
-                  The banking date, which may differ from when the cash was collected.
-                </p>
-              </div>
-              <button
-                type="submit" disabled={busy === 'deposit'}
-                className="w-full flex items-center justify-center gap-2 bg-brand-primary hover:bg-brand-primary-hover text-white px-6 py-3 rounded-md font-bold text-sm transition-colors disabled:opacity-50"
-              >
-                {busy === 'deposit' ? <Spinner className="h-4 w-4" /> : <Banknote size={16} />} Record deposit
-              </button>
-            </form>
-          </div>
-        </div>
+              </Field>
+            </div>
+        </Modal>
       )}
     </div>
   );
