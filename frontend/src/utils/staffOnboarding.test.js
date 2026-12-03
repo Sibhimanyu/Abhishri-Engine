@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { planStaffOnboarding, SIGN_IN } from './staffOnboarding';
+import { planStaffOnboarding } from './staffOnboarding';
 
 const base = { name: 'Lakshmi', email: '', phone: '', designation: 'Teacher' };
 const newId = 'auto123';
 
 describe('planStaffOnboarding', () => {
   it('Arattai code: needs a mobile; email optional; record gets its own id and sign-in on', () => {
-    const p = planStaffOnboarding({ ...base, signIn: SIGN_IN.ARATTAI, phone: '95665 62440' }, { newId });
+    const p = planStaffOnboarding({ ...base, signInArattai: true, phone: '95665 62440' }, { newId });
     expect(p.error).toBeNull();
     expect(p.staffId).toBe('auto123');
     expect(p.staff).toMatchObject({ phone: '+919566562440', arattaiSignIn: true, email: '' });
@@ -14,35 +14,46 @@ describe('planStaffOnboarding', () => {
   });
 
   it('Arattai code without a usable mobile is refused', () => {
-    expect(planStaffOnboarding({ ...base, signIn: SIGN_IN.ARATTAI }, { newId }).error).toMatch(/mobile number/i);
-    expect(planStaffOnboarding({ ...base, signIn: SIGN_IN.ARATTAI, phone: '98765' }, { newId }).error).toMatch(/“98765”/);
+    expect(planStaffOnboarding({ ...base, signInArattai: true }, { newId }).error).toMatch(/mobile number/i);
+    expect(planStaffOnboarding({ ...base, signInArattai: true, phone: '98765' }, { newId }).error).toMatch(/“98765”/);
   });
 
   it('Arattai code refuses a mobile another active staff member already signs in with', () => {
-    const p = planStaffOnboarding({ ...base, signIn: SIGN_IN.ARATTAI, phone: '9566562440' }, { newId, signInPhones: { '+919566562440': 'Kala' } });
+    const p = planStaffOnboarding({ ...base, signInArattai: true, phone: '9566562440' }, { newId, signInPhones: { '+919566562440': 'Kala' } });
     expect(p.error).toMatch(/Kala/);
   });
 
   it('Email: needs a valid email; the email is the record id and gets teacher access', () => {
-    const p = planStaffOnboarding({ ...base, signIn: SIGN_IN.EMAIL, email: ' Lakshmi@School.in ' }, { newId });
+    const p = planStaffOnboarding({ ...base, signInEmail: true, email: ' Lakshmi@School.in ' }, { newId });
     expect(p.error).toBeNull();
     expect(p.staffId).toBe('lakshmi@school.in');
     expect(p.staff).toMatchObject({ email: 'lakshmi@school.in', arattaiSignIn: false });
     expect(p.access).toEqual({ id: 'lakshmi@school.in', data: { email: 'lakshmi@school.in', displayName: 'Lakshmi', role: 'teacher' } });
-    expect(planStaffOnboarding({ ...base, signIn: SIGN_IN.EMAIL, email: '' }, { newId }).error).toMatch(/email/i);
-    expect(planStaffOnboarding({ ...base, signIn: SIGN_IN.EMAIL, email: 'not-an-email' }, { newId }).error).toMatch(/email/i);
+    expect(planStaffOnboarding({ ...base, signInEmail: true, email: '' }, { newId }).error).toMatch(/email/i);
+    expect(planStaffOnboarding({ ...base, signInEmail: true, email: 'not-an-email' }, { newId }).error).toMatch(/email/i);
   });
 
   it('No app login: nothing required beyond the name; no access', () => {
-    const p = planStaffOnboarding({ ...base, signIn: SIGN_IN.NONE }, { newId });
+    const p = planStaffOnboarding({ ...base, signInEmail: false }, { newId });
     expect(p.error).toBeNull();
     expect(p.staffId).toBe('auto123');
     expect(p.staff.arattaiSignIn).toBe(false);
     expect(p.access).toBeNull();
   });
 
+  it('Email and Arattai together: id is the email, access record, and Arattai sign-in on', () => {
+    const p = planStaffOnboarding({ ...base, signInEmail: true, signInArattai: true, email: 'a@b.in', phone: '9566562440' }, { newId });
+    expect(p.error).toBeNull();
+    expect(p.staffId).toBe('a@b.in');
+    expect(p.staff).toMatchObject({ arattaiSignIn: true, phone: '+919566562440' });
+    expect(p.staff.signInEmail).toBeUndefined();
+    expect(p.access).toMatchObject({ id: 'a@b.in' });
+    expect(planStaffOnboarding({ ...base, signInEmail: true, signInArattai: true, email: 'a@b.in' }, { newId }).error).toMatch(/mobile/i);
+    expect(planStaffOnboarding({ ...base, signInEmail: true, signInArattai: true, phone: '9566562440' }, { newId }).error).toMatch(/email/i);
+  });
+
   it('always needs a name, and checks an optional phone too', () => {
-    expect(planStaffOnboarding({ ...base, name: ' ', signIn: SIGN_IN.NONE }, { newId }).error).toMatch(/name/i);
-    expect(planStaffOnboarding({ ...base, signIn: SIGN_IN.NONE, phone: '12345' }, { newId }).error).toMatch(/“12345”/);
+    expect(planStaffOnboarding({ ...base, name: ' ', signInEmail: false }, { newId }).error).toMatch(/name/i);
+    expect(planStaffOnboarding({ ...base, signInEmail: false, phone: '12345' }, { newId }).error).toMatch(/“12345”/);
   });
 });
