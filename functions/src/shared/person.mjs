@@ -146,7 +146,9 @@ export function planAccountSync({ staffId, before, after, accounts = {} }) {
   const role = ownRoleOf(after);
   const name = String(after.name || '').trim();
   const mine = (acct) => !!acct && (!acct.staffId || acct.staffId === staffId);
-  const remove = (id, reason) => actions.push(isAdminAccount(accounts[id]) ? { type: 'skipAdmin', id, reason } : { type: 'deleteAccess', id, reason });
+  // Admin after this write: the record's role when it has one, else what the account says.
+  const staysAdmin = (acct) => (role ? role === 'admin' : isAdminAccount(acct));
+  const remove = (id, reason) => actions.push(staysAdmin(accounts[id]) ? { type: 'skipAdmin', id, reason } : { type: 'deleteAccess', id, reason });
 
   // The email account.
   const email = lower(after.email);

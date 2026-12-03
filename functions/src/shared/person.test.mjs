@@ -127,6 +127,9 @@ test('emailSignIn false removes their email account; an admin\'s is kept and log
   assert.deepEqual(sync(T, { ...T, emailSignIn: false }, { 'l@x.in': { role: 'teacher' } }), [{ type: 'deleteAccess', id: 'l@x.in', reason: 'emailOff' }]);
   assert.deepEqual(sync(T, { ...T, emailSignIn: false }, { 'l@x.in': { isAdmin: true } }), [{ type: 'skipAdmin', id: 'l@x.in', reason: 'emailOff' }]);
   assert.deepEqual(sync(T, { ...T, emailSignIn: false }, {}), []);
+  // Demoted in the same save: no longer an admin, so the account goes.
+  assert.deepEqual(sync(T, { ...T, appRole: 'teacher', emailSignIn: false }, { 'l@x.in': { isAdmin: true } }), [{ type: 'deleteAccess', id: 'l@x.in', reason: 'emailOff' }]);
+  assert.deepEqual(sync(T, { ...T, appRole: 'admin', emailSignIn: false }, { 'l@x.in': { role: 'teacher' } }), [{ type: 'skipAdmin', id: 'l@x.in', reason: 'emailOff' }]);
 });
 
 test('an email account that belongs to another staff record is never touched', () => {

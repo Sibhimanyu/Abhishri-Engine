@@ -10,19 +10,19 @@ import { notify } from '../ui/dialogs';
 import Button from '../ui/Button';
 import { ProfileShell } from '../ui/Layout';
 import StaffForm from './StaffDetails';
-import { accessAuditEntry } from '../utils/userAccess';
 import { planStaffOnboarding } from '../utils/staffOnboarding';
 import { normalizePhone } from '../../../functions/src/shared/phone.mjs';
 
-export default function StaffOnboardingForm({ onBack, onSuccess }) {
+// `prefill` ({ email, name }) starts the form for someone who asked for access (Settings > Users).
+export default function StaffOnboardingForm({ onBack, onSuccess, prefill }) {
   const { currentUser } = useAuth();
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({
-    signInEmail: false,
-    signInArattai: true,
+    signInEmail: !!prefill?.email,
+    signInArattai: !prefill?.email,
     accessRole: 'teacher',
-    email: '',
-    name: '',
+    email: prefill?.email || '',
+    name: prefill?.name || '',
     designation: '',
     phone: '',
     dob: '',
@@ -54,7 +54,14 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
           if (p) signInPhones[p] = s.name || 'Another staff member';
         });
       }
-      plan = planStaffOnboarding(formData, { newId: doc(collection(firestore, 'staff')).id, signInPhones });
+      // An email already on a staff record is that person: each person has one record.
+      const emailTakenBy = {};
+      const email = String(formData.email || '').trim().toLowerCase();
+      if (email) {
+        const snap = await getDocs(query(collection(firestore, 'staff'), where('email', '==', email)));
+        snap.docs.forEach(d => { emailTakenBy[email] = d.data().name || 'Another staff member'; });
+      }
+      plan = planStaffOnboarding(formData, { newId: doc(collection(firestore, 'staff')).id, signInPhones, emailTakenBy });
     } catch (err) {
       setSaving(false);
       notify(err, 'error');
@@ -91,23 +98,16 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
         updatedAt: serverTimestamp()
       }, { merge: true });
 
-      // 2. Email sign-in only: the access record (Arattai-code accounts are made by the server
-      // on first sign-in; staff without app login get none).
-      if (plan.access) {
-        await setDoc(doc(firestore, 'allowed_users', plan.access.id), { ...plan.access.data, updatedAt: serverTimestamp() }, { merge: true });
-      }
-
-      if (plan.access) {
-        logAudit(accessAuditEntry({ email: plan.access.id, displayName: plan.access.data.displayName, role: plan.access.data.role, isAdmin: false, existing: null, performedBy: currentUser?.email }));
-      }
-
+      // Their sign-in accounts are made by the server from the record: the email account now
+      // (staffAccessTrigger), an Arattai-code account on first sign-in.
       logAudit({
         action: 'STAFF_ONBOARDED',
         module: 'staff_directory',
         targetId: staffId,
         targetName: formData.name,
+        staffId,
         performedBy: currentUser?.email,
-        details: { signInEmail: !!formData.signInEmail, signInArattai: !!formData.signInArattai, designation: formData.designation, worksInPreschool: formData.worksInPreschool, worksInTuition: formData.worksInTuition }
+        details: { role: plan.staff.appRole || null, signInEmail: !!formData.signInEmail, signInArattai: !!formData.signInArattai, designation: formData.designation, worksInPreschool: formData.worksInPreschool, worksInTuition: formData.worksInTuition }
       });
 
       notify('Staff member registered successfully!', 'success');
