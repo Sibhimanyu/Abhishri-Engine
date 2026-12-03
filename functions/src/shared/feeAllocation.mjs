@@ -3,12 +3,15 @@
  * by, and how a payment is split across them.
  *
  * Shared by the dues engine (reconcileStudent in functions/src/fees/triggers.js, which
- * writes plan_details.componentPayments) and the logPayment callable (which writes each
- * payment's breakdown). Before this module the dues engine built requirements in one
+ * writes plan_details.componentPayments and financialSummary), the logPayment callable
+ * (which writes each payment's breakdown) and the ledger screen (feeStanding). Before this module the dues engine built requirements in one
  * place and the ledger screen split payments in another, and for plans saved without
  * academicStartYear the two used different keys, so such plans never showed a month as
  * paid. Same shared-ESM arrangement as feeTx.mjs and enrollment.mjs.
  */
+
+import { classifyIncomeTx } from './feeTx.mjs';
+import { billingSchedule, isDiscontinued } from './enrollment.mjs';
 
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -110,4 +113,167 @@ export function allocatePayment({ plan, schedule, amount, selectedKeys = [] }) {
     breakdownNames.Unallocated = 'Unallocated Funds';
   }
   return { breakdown, breakdownNames };
+}
+
+/**
+ * Cash paid and concessions granted, from a student's transactions, as the dues engine
+ * counts them. A voided original and every reversal ('void' rows) are skipped, so a voided
+ * payment or concession leaves the totals as if it never existed.
+ */
+export function ledgerTotals(transactions) {
+  let paid = 0;
+  let discounted = 0;
+  (transactions || []).forEach(tx => {
+    // A voided original is skipped, so its reversal must be too, whatever it reversed: a
+    // concession's reversal is classified as a (negative) concession for the cash reports,
+    // which also count the voided original, but here it would be subtracted a second time.
+    if (tx.isVoided || tx.type === 'void') return;
+    const kind = classifyIncomeTx(tx);
+    if (kind === 'discount') discounted += (tx.amount || 0);
+    else paid += (tx.amount || 0);
+  });
+  return { paid, discounted };
+}
+
+const isChargeableLine = (r, schedule) => r.frequency !== 'monthly' || (r.relativeIdx !== undefined && schedule.isChargeable(r.relativeIdx));
+
+/**
+ * What the dues engine stores on plan_details: the totals, and cash plus concessions
+ * spread over the chargeable lines in order (componentPayments). Only chargeable lines
+ * take money: what a leaver paid beyond their exit month shows as aheadBy (a refund)
+ * rather than being parked against months they will never attend.
+ */
+export function reconcilePlan(plan, transactions, student, now = new Date()) {
+  const f = plan || {};
+  const { paid, discounted } = ledgerTotals(transactions);
+  const schedule = billingSchedule(f, student || {}, now);
+  const chargeable = buildRequirements(f).filter(r => isChargeableLine(r, schedule));
+  const componentPayments = {};
+  let remaining = paid + discounted;
+  chargeable.forEach(r => {
+    if (remaining <= 0) return;
+    const take = Math.min(remaining, r.effectiveAmount);
+    if (take > 0) {
+      componentPayments[componentKey(r, f)] = take;
+      remaining -= take;
+    }
+  });
+  const total = chargeable.reduce((a, r) => a + r.effectiveAmount, 0);
+  return { paid, discounted, componentPayments, total };
+}
+
+/**
+ * A student's standing: what is billed, owed, ahead, and which lines and months are
+ * covered. Reads the plan as the dues engine stored it (paid, discounted,
+ * componentPayments); the engine itself calls this with the plan it is about to store
+ * (see reconcilePlan), so the ledger screen and financialSummary cannot disagree.
+ *
+ *   requirements            every line (buildRequirements) plus appliedDiscount (the
+ *                           share of a negative one-time component) and
+ *                           structuralDiscount (baseAmount - amount)
+ *   expectedToDate          lines billed as of `now`
+ *   adjustedExpectedToDate  the same less concessions, never below 0 (what
+ *                           financialSummary.expectedToDate stores)
+ *   dueNow / aheadBy        owed now / paid beyond what is billed now
+ *   balanceToDate           paid - adjustedExpectedToDate (negative when owing)
+ *   annualNetFee            every chargeable line: the full cycle, or through the exit
+ *                           month for a leaver (the final settlement)
+ *   annualRemaining         still to pay of that, never below 0
+ *   settlementBalance       paid - (annualNetFee - concessions); positive = refund due
+ *   concessionTotal         concessions + structural + negative one-time discounts
+ *   status                  'unconfigured' | 'ahead' | 'arrears' | 'clear'
+ *   overdue[]               billed lines not yet covered (only when dueNow > 0):
+ *                           { name, detail, due, targetKey, req }
+ *   timeline                twelve months from the plan's start month:
+ *                           { month, status: 'covered'|'pending'|'upcoming'|'excluded' }
+ *   statusMonth             the month a status card speaks for: the first pending one,
+ *                           else the latest billed: { idx, month, status }
+ */
+export function feeStanding(plan, student, now = new Date()) {
+  const f = plan || {};
+  const components = f.components || [];
+  const stored = f.componentPayments || {};
+  const paid = f.paid || 0;
+  const discounted = f.discounted || 0;
+  const startMonth = f.startMonth !== undefined ? f.startMonth : 5;
+  const schedule = billingSchedule(f, student || {}, now);
+
+  const requirements = buildRequirements(f).map(r => ({
+    ...r,
+    appliedDiscount: r.amount - r.effectiveAmount,
+    structuralDiscount: Math.max(0, r.baseAmount - r.amount),
+  }));
+  const keyOf = (r) => componentKey(r, f);
+  const isPaid = (r) => !r || r.effectiveAmount <= 0 || (stored[keyOf(r)] || 0) >= r.effectiveAmount;
+  const sum = (rs, field) => rs.reduce((a, r) => a + r[field], 0);
+
+  const billed = requirements.filter(r => expected(r, schedule));
+  const chargeable = requirements.filter(r => isChargeableLine(r, schedule));
+
+  const expectedToDate = sum(billed, 'effectiveAmount');
+  const adjustedExpectedToDate = Math.max(0, expectedToDate - discounted);
+  const dueNow = Math.max(0, adjustedExpectedToDate - paid);
+  const balanceToDate = paid - adjustedExpectedToDate;
+  const aheadBy = Math.max(0, balanceToDate);
+  const annualBaseFee = sum(chargeable, 'baseAmount');
+  const annualNetFee = sum(chargeable, 'effectiveAmount');
+  const annualAdjustedExpected = Math.max(0, annualNetFee - discounted);
+  const annualRemaining = Math.max(0, annualAdjustedExpected - paid);
+  const settlementBalance = paid - annualAdjustedExpected;
+  const concessionTotal = discounted + sum(requirements, 'structuralDiscount') + sum(requirements, 'appliedDiscount');
+
+  let status = 'clear';
+  if (dueNow > 0) status = 'arrears';
+  if (aheadBy > 0) status = 'ahead';
+  if (components.length === 0) status = 'unconfigured';
+
+  const overdue = dueNow > 0
+    ? billed.filter(r => !isPaid(r)).map(r => ({
+      name: r.name, detail: r.month, due: r.effectiveAmount - (stored[keyOf(r)] || 0), targetKey: keyOf(r), req: r,
+    }))
+    : [];
+
+  const monthStatus = (month) => {
+    const reqs = requirements.filter(r => r.month === month);
+    if (reqs.length === 0) return 'excluded';
+    if (reqs.every(isPaid)) return 'covered';
+    const idx = reqs[0].relativeIdx;
+    // Months never billed (past the exit month, or while away) are "not applicable".
+    if (idx !== undefined && !schedule.isChargeable(idx)) return 'excluded';
+    if (idx !== undefined && !schedule.isDue(idx)) return 'upcoming';
+    return 'pending';
+  };
+  const timeline = [];
+  for (let i = 0; i < 12; i++) {
+    const month = MONTHS[(startMonth + i) % 12];
+    timeline.push({ month, status: monthStatus(month) });
+  }
+  const firstPending = timeline.findIndex(m => m.status === 'pending');
+  const statusIdx = firstPending >= 0 ? firstPending : schedule.lastDueIndex;
+
+  return {
+    schedule,
+    requirements,
+    isPaid,
+    paid,
+    discounted,
+    expectedToDate,
+    adjustedExpectedToDate,
+    dueNow,
+    aheadBy,
+    balanceToDate,
+    annualBaseFee,
+    annualNetFee,
+    annualRemaining,
+    settlementBalance,
+    concessionTotal,
+    status,
+    enrollmentStatus: isDiscontinued(student) ? 'discontinued' : 'active',
+    installmentsBilled: schedule.due.length,
+    overdue,
+    oneTimePaid: requirements.filter(r => r.frequency !== 'monthly').every(isPaid),
+    hasOneTimeLines: requirements.some(r => r.frequency !== 'monthly'),
+    timeline,
+    statusMonth: { idx: statusIdx, month: MONTHS[(startMonth + statusIdx) % 12], status: timeline[statusIdx] && timeline[statusIdx].status },
+  };
 }

@@ -9,6 +9,7 @@ import { Wallet, Search, ArrowUpCircle, ArrowDownCircle, FileText, Upload, X, Tr
 import { logAudit } from '../utils/auditLog';
 import { useExpenseCategories } from '../utils/useExpenseCategories';
 import { notify, confirm } from '../ui/dialogs';
+import { walletRows, walletTotals } from '../../../functions/src/shared/wallet.mjs';
 import imageCompression from 'browser-image-compression';
 
 export default function FeesStaffWallets() {
@@ -71,19 +72,9 @@ export default function FeesStaffWallets() {
     fetchData();
   }, []);
 
-  const getStaffWalletTotals = (staffId) => {
-    const sObj = staff.find(s => s.id === staffId);
-    const sEmail = (sObj?.email || '').toLowerCase();
-    let credits = 0;
-    let debits = 0;
-    expenses.forEach(e => {
-      if (e.staffId === staffId || (sEmail && e.staffEmail === sEmail)) {
-        if (e.type === 'funding') credits += (e.amount || 0);
-        else debits += (e.amount || 0);
-      }
-    });
-    return { credits, debits, balance: credits - debits };
-  };
+  // The one wallet rule (shared/wallet.mjs): rows by staffId, the same rule the stored
+  // balance and My Expenses use.
+  const getStaffWalletTotals = (staffId) => walletTotals(expenses, { staffId });
 
   const hasStaffWallet = (staffId) => true;
 
@@ -185,11 +176,7 @@ export default function FeesStaffWallets() {
   }
 
   const statementTxs = selectedStaff && showModal === 'statement' 
-    ? expenses.filter(e => {
-        const sObj = staff.find(s => s.id === selectedStaff);
-        const sEmail = (sObj?.email || '').toLowerCase();
-        return e.staffId === selectedStaff || (sEmail && e.staffEmail === sEmail);
-      }).sort((a, b) => {
+    ? walletRows(expenses, { staffId: selectedStaff }).sort((a, b) => {
         const d1 = a.timestamp?.toDate ? a.timestamp.toDate() : new Date(a.timestamp);
         const d2 = b.timestamp?.toDate ? b.timestamp.toDate() : new Date(b.timestamp);
         return d2 - d1;

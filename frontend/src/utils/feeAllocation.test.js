@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildRequirements, componentKey, allocatePayment } from '../../../functions/src/shared/feeAllocation.mjs';
+import { buildRequirements, componentKey, allocatePayment, feeStanding, reconcilePlan, ledgerTotals } from '../../../functions/src/shared/feeAllocation.mjs';
 import { billingSchedule } from '../../../functions/src/shared/enrollment.mjs';
 
 /**
@@ -85,5 +85,130 @@ describe('allocatePayment', () => {
     const p = plan({ componentPayments: { '2026-adm': 4000 }, paid: 4000 });
     const { breakdown } = allocatePayment({ plan: p, schedule: sched(p), amount: 1500 });
     expect(breakdown).toEqual({ '2026-adm': 1000, '2026-tui-June': 500 });
+  });
+});
+
+/**
+ * Characterization fixtures. SCREEN pins what the ledger screen showed and SERVER what
+ * the dues engine stored before feeStanding existed (the engine side is checked against
+ * the real reconcileStudent in functions/src/fees/triggers.test.js). The screen read
+ * the plan with paid/discounted/componentPayments as the engine stored them.
+ */
+import { FIXTURES, NOW } from '../../../functions/src/shared/fixtures/feeStanding.mjs';
+import SCREEN from '../../../functions/src/shared/fixtures/feeStanding.screen.golden.json';
+import SERVER from '../../../functions/src/shared/fixtures/feeStanding.server.golden.json';
+
+const screenPlan = (name) => ({ ...FIXTURES[name].plan, ...SERVER[name].plan });
+const pickedKeys = (name) => SCREEN[name].overdueItems.slice(-2).map(o => o.targetKey).reverse();
+
+describe('allocatePayment on the characterization fixtures', () => {
+  it("splits concessions and corrections as the screen's own allocateFunds did", () => {
+    for (const name of Object.keys(FIXTURES)) {
+      const p = screenPlan(name);
+      const schedule = billingSchedule(p, FIXTURES[name].student, NOW);
+      expect(allocatePayment({ plan: p, schedule, amount: 500 }), name).toEqual(SCREEN[name].alloc.auto500);
+      expect(allocatePayment({ plan: p, schedule, amount: 20000 }), name).toEqual(SCREEN[name].alloc.auto20000);
+      expect(allocatePayment({ plan: p, schedule, amount: 800, selectedKeys: pickedKeys(name) }), name).toEqual(SCREEN[name].alloc.picked);
+    }
+  });
+});
+
+/**
+ * feeStanding is the one place a student's standing is worked out. Fed the plan as the
+ * dues engine stored it, it must give exactly what the screen showed and what the
+ * engine stored before it existed (the two golden files above).
+ */
+const standingAsScreen = (name) => {
+  const s = feeStanding(screenPlan(name), FIXTURES[name].student, NOW);
+  return {
+    figures: {
+      realizedToDate: s.paid, expectedToDate: s.expectedToDate, adjustedExpectedToDate: s.adjustedExpectedToDate,
+      dueNow: s.dueNow, netBalanceToDate: s.balanceToDate, concessionTotal: s.concessionTotal,
+      annualBaseFee: s.annualBaseFee, annualNetFee: s.annualNetFee, annualRemaining: s.annualRemaining, settlementBalance: s.settlementBalance,
+    },
+    standingStatus: s.dueNow > 0 ? `DUE: ${s.dueNow}` : s.aheadBy > 0 ? `AHEAD: ${s.aheadBy}` : 'CLEAR',
+    oneTimeStatus: s.oneTimePaid ? 'covered' : 'pending',
+    oneTimeCount: s.requirements.filter(r => r.frequency !== 'monthly').length,
+    months: s.timeline.map(m => m.month),
+    monthStatuses: s.timeline.map(m => m.status),
+    targetRelativeIdx: s.statusMonth.idx,
+    currentStatus: s.statusMonth.status,
+    overdueItems: s.overdue.map(({ name, detail, due, targetKey }) => ({ name, detail, due, targetKey })),
+  };
+};
+
+describe('feeStanding', () => {
+  for (const name of Object.keys(FIXTURES)) {
+    it(`${name}: matches what the ledger screen showed`, () => {
+      const pinned = { ...SCREEN[name] };
+      delete pinned.alloc;
+      expect(standingAsScreen(name)).toEqual(pinned);
+    });
+
+    it(`${name}: matches what the dues engine stored`, () => {
+      const { plan, student, transactions } = FIXTURES[name];
+      const engine = reconcilePlan(plan, transactions, student, NOW);
+      expect(engine).toEqual(SERVER[name].plan);
+      const s = feeStanding({ ...plan, ...engine }, student, NOW);
+      expect({
+        status: s.status,
+        enrollmentStatus: s.enrollmentStatus,
+        installmentsBilled: s.installmentsBilled,
+        dueNow: s.dueNow,
+        aheadBy: s.aheadBy,
+        totalPaid: s.paid,
+        totalDiscounted: s.discounted,
+        annualRemaining: s.annualRemaining,
+        annualNetFee: s.annualNetFee,
+        expectedToDate: s.adjustedExpectedToDate,
+      }).toEqual(SERVER[name].summary);
+    });
+  }
+
+  it('a voided concession leaves totals, allocation and dues exactly as if it never existed', () => {
+    const withVoided = FIXTURES.voidedConcession;
+    const without = FIXTURES.partPayment;
+    const a = reconcilePlan(withVoided.plan, withVoided.transactions, withVoided.student, NOW);
+    const b = reconcilePlan(without.plan, without.transactions, without.student, NOW);
+    expect(a).toEqual(b);
+    const sa = feeStanding({ ...withVoided.plan, ...a }, withVoided.student, NOW);
+    const sb = feeStanding({ ...without.plan, ...b }, without.student, NOW);
+    expect([sa.dueNow, sa.aheadBy, sa.annualRemaining, sa.concessionTotal, sa.overdue.length])
+      .toEqual([sb.dueNow, sb.aheadBy, sb.annualRemaining, sb.concessionTotal, sb.overdue.length]);
+  });
+
+  it('reads a missing plan as unconfigured', () => {
+    const s = feeStanding(undefined, {}, NOW);
+    expect(s.status).toBe('unconfigured');
+    expect(s.dueNow).toBe(0);
+    expect(s.timeline.every(m => m.status === 'excluded')).toBe(true);
+  });
+
+  it('marks a line paid once its stored payments cover it', () => {
+    const s = feeStanding(screenPlan('partPayment'), {}, NOW);
+    const [adm, june, july] = s.requirements;
+    expect([s.isPaid(adm), s.isPaid(june), s.isPaid(july)]).toEqual([true, true, false]);
+  });
+});
+
+describe('ledgerTotals', () => {
+  it('skips voided originals and plain reversals, and splits cash from concessions', () => {
+    expect(ledgerTotals([
+      { amount: 1000, type: 'incoming' },
+      { amount: 400, type: 'incoming', isVoided: true },
+      { amount: -400, type: 'void', category: 'General Fees' },
+      { amount: 250, type: 'discount' },
+      { type: 'incoming' },
+    ])).toEqual({ paid: 1000, discounted: 250 });
+  });
+
+  it('nets a voided concession and its reversal to zero, as it does a voided payment', () => {
+    expect(ledgerTotals([
+      { amount: 1000, type: 'incoming' },
+      { amount: 300, type: 'discount', category: 'Discount', isVoided: true },
+      { amount: -300, type: 'void', category: 'Discount', method: 'Concession' },
+      { amount: 200, type: 'discount', category: 'Fee Concession', isVoided: true },
+      { amount: -200, type: 'void', category: 'Fee Concession' },
+    ])).toEqual({ paid: 1000, discounted: 0 });
   });
 });
