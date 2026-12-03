@@ -7,7 +7,7 @@ const admin = require("firebase-admin");
 // which made every write here throw when run locally.
 const { FieldValue } = require("firebase-admin/firestore");
 
-async function reconcileStudent(studentId, db) {
+async function reconcileStudent(studentId, db, now = new Date()) {
     // Shared with the frontend reports (see functions/src/shared/feeTx.mjs). Loaded
     // with a dynamic import because this file is CommonJS and the shared rule is ESM;
     // Node caches the module after the first call, so this is free per-invocation.
@@ -50,7 +50,6 @@ async function reconcileStudent(studentId, db) {
         }
     });
 
-    const now = new Date();
     const student = studentDoc.exists ? studentDoc.data() : {};
     const studentLeft = isDiscontinued(student);
     // Which months are billed. A discontinued student stops accruing at their exit
@@ -229,6 +228,10 @@ exports.syncStudentEnrollmentChanges = onDocumentWritten("students/{studentId}",
 
     await reconcileStudent(studentId, db);
 });
+
+// Exported for its tests (triggers.test.js); index.js re-exports only the triggers.
+exports.reconcileStudent = reconcileStudent;
+exports.resyncWalletBalance = resyncWalletBalance;
 
 async function performReconciliation() {
     const db = admin.firestore();

@@ -1,0 +1,244 @@
+{
+ "partPayment": {
+  "plan": {
+   "paid": 6500,
+   "discounted": 0,
+   "componentPayments": {
+    "2026-adm": 5000,
+    "2026-tui-June": 1000,
+    "2026-tui-July": 500
+   },
+   "total": 17000
+  },
+  "summary": {
+   "status": "arrears",
+   "enrollmentStatus": "active",
+   "installmentsBilled": 4,
+   "dueNow": 2500,
+   "aheadBy": 0,
+   "totalPaid": 6500,
+   "totalDiscounted": 0,
+   "annualRemaining": 10500,
+   "annualNetFee": 17000,
+   "expectedToDate": 9000
+  }
+ },
+ "noAcademicStartYear": {
+  "plan": {
+   "paid": 9000,
+   "discounted": 0,
+   "componentPayments": {
+    "adm": 5000,
+    "tui-June": 1000,
+    "tui-July": 1000,
+    "tui-August": 1000,
+    "tui-September": 1000
+   },
+   "total": 17000
+  },
+  "summary": {
+   "status": "clear",
+   "enrollmentStatus": "active",
+   "installmentsBilled": 4,
+   "dueNow": 0,
+   "aheadBy": 0,
+   "totalPaid": 9000,
+   "totalDiscounted": 0,
+   "annualRemaining": 8000,
+   "annualNetFee": 17000,
+   "expectedToDate": 9000
+  }
+ },
+ "negativeOneTimeDiscount": {
+  "plan": {
+   "paid": 2000,
+   "discounted": 500,
+   "componentPayments": {
+    "2026-tui-July": 1000,
+    "2026-tui-August": 1000,
+    "2026-tui-September": 500
+   },
+   "total": 11000
+  },
+  "summary": {
+   "status": "arrears",
+   "enrollmentStatus": "active",
+   "installmentsBilled": 4,
+   "dueNow": 500,
+   "aheadBy": 0,
+   "totalPaid": 2000,
+   "totalDiscounted": 500,
+   "annualRemaining": 8500,
+   "annualNetFee": 11000,
+   "expectedToDate": 2500
+  }
+ },
+ "overpaidAhead": {
+  "plan": {
+   "paid": 12000,
+   "discounted": 0,
+   "componentPayments": {
+    "2026-adm": 5000,
+    "2026-tui-June": 1000,
+    "2026-tui-July": 1000,
+    "2026-tui-August": 1000,
+    "2026-tui-September": 1000,
+    "2026-tui-October": 1000,
+    "2026-tui-November": 1000,
+    "2026-tui-December": 1000
+   },
+   "total": 17000
+  },
+  "summary": {
+   "status": "ahead",
+   "enrollmentStatus": "active",
+   "installmentsBilled": 4,
+   "dueNow": 0,
+   "aheadBy": 3000,
+   "totalPaid": 12000,
+   "totalDiscounted": 0,
+   "annualRemaining": 5000,
+   "annualNetFee": 17000,
+   "expectedToDate": 9000
+  }
+ },
+ "discontinued": {
+  "plan": {
+   "paid": 8000,
+   "discounted": 0,
+   "componentPayments": {
+    "2026-adm": 5000,
+    "2026-tui-June": 1000,
+    "2026-tui-July": 1000
+   },
+   "total": 7000
+  },
+  "summary": {
+   "status": "ahead",
+   "enrollmentStatus": "discontinued",
+   "installmentsBilled": 2,
+   "dueNow": 0,
+   "aheadBy": 1000,
+   "totalPaid": 8000,
+   "totalDiscounted": 0,
+   "annualRemaining": 0,
+   "annualNetFee": 7000,
+   "expectedToDate": 7000
+  }
+ },
+ "discontinuedExitAhead": {
+  "plan": {
+   "paid": 6000,
+   "discounted": 0,
+   "componentPayments": {
+    "2026-adm": 5000,
+    "2026-tui-June": 1000
+   },
+   "total": 11000
+  },
+  "summary": {
+   "status": "arrears",
+   "enrollmentStatus": "discontinued",
+   "installmentsBilled": 4,
+   "dueNow": 3000,
+   "aheadBy": 0,
+   "totalPaid": 6000,
+   "totalDiscounted": 0,
+   "annualRemaining": 5000,
+   "annualNetFee": 11000,
+   "expectedToDate": 9000
+  }
+ },
+ "reEnrolled": {
+  "plan": {
+   "paid": 7000,
+   "discounted": 0,
+   "componentPayments": {
+    "2026-adm": 5000,
+    "2026-tui-June": 1000,
+    "2026-tui-August": 1000
+   },
+   "total": 16000
+  },
+  "summary": {
+   "status": "arrears",
+   "enrollmentStatus": "active",
+   "installmentsBilled": 3,
+   "dueNow": 1000,
+   "aheadBy": 0,
+   "totalPaid": 7000,
+   "totalDiscounted": 0,
+   "annualRemaining": 9000,
+   "annualNetFee": 16000,
+   "expectedToDate": 8000
+  }
+ },
+ "voidsAndLegacyRows": {
+  "plan": {
+   "paid": 4000,
+   "discounted": -400,
+   "componentPayments": {
+    "2026-adm": 3600
+   },
+   "total": 17000
+  },
+  "summary": {
+   "status": "arrears",
+   "enrollmentStatus": "active",
+   "installmentsBilled": 4,
+   "dueNow": 5400,
+   "aheadBy": 0,
+   "totalPaid": 4000,
+   "totalDiscounted": -400,
+   "annualRemaining": 13400,
+   "annualNetFee": 17000,
+   "expectedToDate": 9400
+  }
+ },
+ "shortCycle": {
+  "plan": {
+   "paid": 9000,
+   "discounted": 0,
+   "componentPayments": {
+    "2026-adm": 5000,
+    "2026-tui-June": 1000,
+    "2026-tui-July": 1000,
+    "2026-tui-August": 1000,
+    "2026-tui-September": 1000
+   },
+   "total": 15000
+  },
+  "summary": {
+   "status": "clear",
+   "enrollmentStatus": "active",
+   "installmentsBilled": 4,
+   "dueNow": 0,
+   "aheadBy": 0,
+   "totalPaid": 9000,
+   "totalDiscounted": 0,
+   "annualRemaining": 6000,
+   "annualNetFee": 15000,
+   "expectedToDate": 9000
+  }
+ },
+ "unconfigured": {
+  "plan": {
+   "paid": 1000,
+   "discounted": 0,
+   "componentPayments": {},
+   "total": 0
+  },
+  "summary": {
+   "status": "unconfigured",
+   "enrollmentStatus": "active",
+   "installmentsBilled": 4,
+   "dueNow": 0,
+   "aheadBy": 1000,
+   "totalPaid": 1000,
+   "totalDiscounted": 0,
+   "annualRemaining": 0,
+   "annualNetFee": 0,
+   "expectedToDate": 0
+  }
+ }
+}
