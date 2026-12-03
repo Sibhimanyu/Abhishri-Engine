@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
-import { doc, setDoc, updateDoc, deleteField } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, deleteField, collection } from 'firebase/firestore';
+import { getDocs } from '../utils/firestoreRead';
 import { httpsCallable } from 'firebase/functions';
 import { firestore, functions } from '../firebase';
 import { planPhoneChange, phoneSourceLabel } from '../utils/staffPhones';
+import { staffPhoneIssue } from '../utils/phoneIssues';
 import { formatPhone } from '../../../functions/src/shared/phone.mjs';
 import { RefreshCw, AlertCircle } from 'lucide-react';
 
@@ -55,6 +57,9 @@ function Row({ r, onChange }) {
         ) : (
           <p className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400"><AlertCircle size={13} /> No number, won’t get messages</p>
         )}
+        {!editing && r.phoneIssue && (
+          <p className="inline-flex items-start gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-0.5"><AlertCircle size={13} className="shrink-0" /> Staff record needs fixing: {r.phoneIssue}</p>
+        )}
         {error && <p className="text-[11px] text-red-500">{error}</p>}
         {!editing && moveable && (
           <p className="text-[11px] text-brand-text-dim mt-0.5">A number set here overrides the staff record. <button type="button" disabled={busy} onClick={() => run(planPhoneChange(r, r.overridePhone))} className="text-brand-primary font-medium hover:underline disabled:opacity-50">Move to staff record</button></p>
@@ -70,7 +75,16 @@ export default function AdminStaffPhones() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const fetchRows = () => httpsCallable(functions, 'listStaffNotificationRecipients')().then(res => res.data.recipients || []);
+  // The server says which number each person's messages use; the staff records say what is
+  // stored there, so a number that can't be read shows as needing fixing on its row.
+  const fetchRows = async () => {
+    const [res, staffSnap] = await Promise.all([
+      httpsCallable(functions, 'listStaffNotificationRecipients')(),
+      getDocs(collection(firestore, 'staff')),
+    ]);
+    const storedPhone = Object.fromEntries(staffSnap.docs.map(d => [d.id, d.data().phone]));
+    return (res.data.recipients || []).map(r => ({ ...r, phoneIssue: r.staffId ? staffPhoneIssue(storedPhone[r.staffId]) : null }));
+  };
   const load = async () => {
     setLoading(true);
     try { setRows(await fetchRows()); setError(''); }
@@ -80,6 +94,7 @@ export default function AdminStaffPhones() {
   useEffect(() => { fetchRows().then(setRows).catch(err => { setError(err.message); setRows([]); }); }, []);
 
   const missing = (rows || []).filter(r => !r.phone).length;
+  const needFixing = (rows || []).filter(r => r.phoneIssue).length;
 
   return (
     <div className="space-y-4">
@@ -92,7 +107,7 @@ export default function AdminStaffPhones() {
       {error && <div className="p-3 rounded-md text-sm font-medium border bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20">Couldn’t load: {error}</div>}
       {rows === null ? <p className="text-sm text-brand-text-dim">Loading…</p> : (
         <>
-          <p className="text-xs text-brand-text-dim">{rows.length} people · {missing} without a number</p>
+          <p className="text-xs text-brand-text-dim">{rows.length} people · {missing} without a number{needFixing > 0 && <span className="font-bold text-amber-600 dark:text-amber-400"> · {needFixing} {needFixing === 1 ? 'number needs' : 'numbers need'} fixing</span>}</p>
           <ul className="divide-y divide-brand-card-border border border-brand-card-border rounded-lg">
             {rows.map(r => <Row key={r.staffId || r.email} r={r} onChange={load} />)}
           </ul>
