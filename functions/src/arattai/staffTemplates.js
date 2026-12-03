@@ -15,6 +15,7 @@
 const admin = require("firebase-admin");
 const logger = require("firebase-functions/logger");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { FieldValue, Timestamp } = require("firebase-admin/firestore");
 const { resolveAccess } = require("../shared/access");
 const { getProvider } = require("./provider");
@@ -140,17 +141,26 @@ async function recordStatus(key, config, result) {
   }
 }
 
-/** Ask Arattai for the current status of every template that has been created. */
-const refreshStaffTemplates = onCall(async (request) => {
-  await requireAdmin(request.auth);
+const IN_REVIEW = new Set(["draft", "under_review"]);
+
+/**
+ * Ask Arattai for the status of the event templates and record any change. `onlyInReview`
+ * checks just the ones still waiting for a decision (what the schedule does); the admin's
+ * "Refresh statuses" checks all of them.
+ */
+async function syncStatuses({ onlyInReview = false } = {}) {
   const { m, doc, config, provider } = await context();
-  if (provider.mode !== "live") return { ok: true, mode: "sandbox", checked: 0 };
+  if (provider.mode !== "live") return { mode: "sandbox", checked: 0 };
   liveReady(config);
   let checked = 0;
   for (const key of Object.keys(m.EVENTS)) {
     const state = doc[key]?.arattai;
     // The pending one last: if it is approved it replaces the live one.
-    for (const id of [state?.templateId, state?.pending?.templateId].filter(Boolean)) {
+    const ids = [
+      [state?.templateId, state?.status],
+      [state?.pending?.templateId, state?.pending?.status],
+    ].filter(([id, status]) => id && (!onlyInReview || IN_REVIEW.has(status))).map(([id]) => id);
+    for (const id of ids) {
       try {
         const t = await step(key, "read template status", () => live.getTemplate(config, id));
         const result = applyStatus(state, id, t.status, t.reason);
@@ -162,7 +172,24 @@ const refreshStaffTemplates = onCall(async (request) => {
       }
     }
   }
-  return { ok: true, mode: "live", checked };
+  return { mode: "live", checked };
+}
+
+/** Ask Arattai for the current status of every template that has been created. */
+const refreshStaffTemplates = onCall(async (request) => {
+  await requireAdmin(request.auth);
+  return { ok: true, ...(await syncStatuses()) };
+});
+
+/**
+ * Arattai's approval webhook doesn't always arrive (the sign-in template's approval on
+ * 2026-12-03 never did), and nothing else asked again, so a template could sit at "under
+ * review" here long after Arattai approved it. The webhook stays the fast path; this makes
+ * the status converge on its own.
+ */
+const syncStaffTemplateStatuses = onSchedule({ schedule: "every 30 minutes", timeZone: "Asia/Kolkata" }, async () => {
+  const { checked } = await syncStatuses({ onlyInReview: true });
+  if (checked) logger.info("Staff templates: statuses updated from Arattai", { checked });
 });
 
 /** Delete the event's template (and any pending one) at Arattai and forget them here. The wording is kept. */
@@ -198,4 +225,4 @@ async function applyTemplateApproval({ templateId, status, reason }) {
   return true;
 }
 
-module.exports = { submitStaffTemplate, refreshStaffTemplates, deleteStaffTemplate, applyTemplateApproval };
+module.exports = { submitStaffTemplate, refreshStaffTemplates, syncStaffTemplateStatuses, deleteStaffTemplate, applyTemplateApproval };
