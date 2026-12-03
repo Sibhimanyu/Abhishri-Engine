@@ -1,13 +1,13 @@
 import { feeAccess } from '../utils/feeAccess';
 import { CenteredSpinner } from './Spinner';
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { collection, query, where, getDocs, doc, getDoc, setDoc, orderBy, addDoc, serverTimestamp, onSnapshot, limit, writeBatch } from 'firebase/firestore';
 import { firestore, functions } from '../firebase';
 import { httpsCallable } from 'firebase/functions';
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
-import { localKey, parseISODate, toDate, isDiscontinued, getDiscontinuationDate, billingSchedule } from '../utils/reportUtils';
-import { componentKey } from '../../../functions/src/shared/feeAllocation.mjs';
+import { localKey, parseISODate, toDate, isDiscontinued, getDiscontinuationDate } from '../utils/reportUtils';
+import { feeStanding, allocatePayment } from '../../../functions/src/shared/feeAllocation.mjs';
 import { requiresReference, validateReference, newIdempotencyKey, buildPaymentAuditFields } from '../utils/paymentFields';
 import { ArrowLeft, PlusCircle, Printer, AlertTriangle, Layers, ListChecks, Settings2, X, Check, Trash2, CircleSlash2, Plus, IndianRupee, MessageCircle, Edit2 } from 'lucide-react';
 import PaymentReceipt from './PaymentReceipt';
@@ -272,62 +272,19 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
 
 
 
-  // The key a line's payments are stored under (componentPayments / breakdown), from the
-  // same shared module the dues engine and logPayment use. It used to be rebuilt here
-  // with an always-on year prefix, so plans saved without academicStartYear (stored
-  // unprefixed) never showed a month as paid.
-  const keyOf = (r) => componentKey(r, fees || {});
-
-  const isRequirementPaid = (r, paymentsDict) => {
-    if (!r || r.effectiveAmount <= 0) return true;
-    const paid = paymentsDict[keyOf(r)] || 0;
-    return paid >= r.effectiveAmount;
-  };
-
   const f = fees || {};
   const components = f.components || [];
-  const compPayments = f.componentPayments || {};
-
   const now = new Date();
-  const startMonth = f.startMonth !== undefined ? f.startMonth : 5;
 
-
-  const effectiveRequirements = useMemo(() => {
-    const allReqs = [];
-    components.filter(c => (c.frequency || '').toLowerCase() !== 'monthly' && c.amount >= 0).forEach(c => {
-      allReqs.push({ uid: c.uid, key: c.uid || c.name, name: c.name, baseAmount: c.baseAmount !== undefined ? c.baseAmount : c.amount, amount: c.amount, frequency: 'onetime', month: null });
-    });
-    for (let i = 0; i < (f.billingCycle || 12); i++) {
-      const mIdx = (startMonth + i) % 12;
-      const mName = MONTHS[mIdx];
-      components.filter(c => (c.frequency || '').toLowerCase() === 'monthly').forEach(c => {
-        allReqs.push({
-          uid: c.uid, key: c.uid ? `${c.uid}-${mName}` : `${c.name}-${mName}`, name: c.name, baseAmount: c.baseAmount !== undefined ? c.baseAmount : c.amount, amount: c.amount, frequency: 'monthly', month: mName, relativeIdx: i
-        });
-      });
-    }
-
-    const totalDiscount = components.filter(c => (c.frequency || '').toLowerCase() !== 'monthly' && c.amount < 0)
-      .reduce((acc, c) => acc + Math.abs(c.amount), 0);
-    let remainingDiscount = totalDiscount;
-    return allReqs.map(req => {
-      const deduction = Math.min(req.amount, remainingDiscount);
-      remainingDiscount -= deduction;
-      const structDiscount = Math.max(0, req.baseAmount - req.amount);
-      return { ...req, effectiveAmount: req.amount - deduction, appliedDiscount: deduction, structuralDiscount: structDiscount };
-    });
-  }, [components, f.billingCycle, startMonth]);
-
-  // Which months are billed: billing stops at the exit month for a discontinued
+  // Everything this screen shows about what is owed comes from feeStanding, the same
+  // shared module the dues engine (reconcileStudent) stores financialSummary with, so
+  // the two cannot disagree. It reads paid/discounted/componentPayments as the engine
+  // stored them on the plan. Billing stops at the exit month for a discontinued
   // student, and months away between an earlier exit and a re-enrollment are skipped.
-  // Same shared rule the backend dues engine uses, so this screen and the arrears
-  // reports cannot disagree.
+  const standing = feeStanding(f, student, now);
+  const { schedule } = standing;
   const studentLeft = isDiscontinued(student);
   const exitDate = getDiscontinuationDate(student);
-  const schedule = billingSchedule(f, student || {}, now);
-
-  // We no longer use Hybrid Allocation on the frontend. The backend correctly computes and stores this in componentPayments.
-  const reallocatedPayments = compPayments;
 
   if (loading) return (
     <CenteredSpinner />
@@ -335,54 +292,17 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
 
   if (!student) return <div className="p-8 text-center text-brand-text-dim">Student not found.</div>;
 
-  const totalAppliedDiscount = effectiveRequirements.reduce((acc, r) => acc + (r.appliedDiscount || 0), 0);
-  const lifetimeStructuralDiscount = effectiveRequirements.reduce((acc, r) => acc + (r.structuralDiscount || 0), 0);
-  
   // Realized is strictly cash paid
-  const realizedToDate = f.paid || 0;
-  
-  const totalEffectiveExpectedToDate = effectiveRequirements
-    .filter(r => (r.frequency || '').toLowerCase() !== 'monthly' || (r.relativeIdx !== undefined && schedule.isDue(r.relativeIdx)))
-    .reduce((acc, r) => acc + r.effectiveAmount, 0);
+  const realizedToDate = standing.paid;
+  const currentDuesToDisplay = standing.dueNow;
+  const displayedDiscountTotal = standing.concessionTotal;
 
-  const currentDuesToDisplay = Math.max(0, totalEffectiveExpectedToDate - (f.paid || 0) - (f.discounted || 0));
-  
-  const displayedDiscountTotal = (f.discounted || 0) + lifetimeStructuralDiscount + totalAppliedDiscount;
-
-  const getMonthStatus = (mIdx) => {
-    const mName = MONTHS[mIdx];
-    const reqs = effectiveRequirements.filter(r => r.month === mName);
-    if (reqs.length === 0) return 'excluded';
-    const isFullyPaid = reqs.every(r => isRequirementPaid(r, reallocatedPayments));
-    if (isFullyPaid) return 'covered';
-    const reqIdx = reqs[0].relativeIdx;
-    // Months that will never be billed (past the exit month, or while the student was
-    // away) read as excluded ("not applicable") rather than 'upcoming' ("not due yet").
-    if (reqIdx !== undefined && !schedule.isChargeable(reqIdx)) return 'excluded';
-    if (reqIdx !== undefined && !schedule.isDue(reqIdx)) return 'upcoming';
-    return 'pending';
-  };
-
-  const oneTimeRequirements = effectiveRequirements.filter(r => (r.frequency || '').toLowerCase() !== 'monthly');
-  const oneTimePaid = oneTimeRequirements.every(r => isRequirementPaid(r, reallocatedPayments));
+  const oneTimePaid = standing.oneTimePaid;
   const oneTimeStatus = oneTimePaid ? 'covered' : 'pending';
-
-  const months = [];
-  const monthStatuses = [];
-  for (let i = 0; i < 12; i++) {
-    const mIdx = (startMonth + i) % 12;
-    months.push(MONTHS[mIdx]);
-    monthStatuses.push(getMonthStatus(mIdx));
-  }
-
-  let firstUnpaidRelativeIdx = 12;
-  for (let i = 0; i < 12; i++) {
-    if (monthStatuses[i] === 'pending') { firstUnpaidRelativeIdx = i; break; }
-  }
-
-  const targetRelativeIdx = (firstUnpaidRelativeIdx < 12) ? firstUnpaidRelativeIdx : schedule.lastDueIndex;
-  const targetMonthName = MONTHS[(startMonth + targetRelativeIdx) % 12];
-  const currentStatus = monthStatuses[targetRelativeIdx];
+  const months = standing.timeline.map(m => m.month);
+  const monthStatuses = standing.timeline.map(m => m.status);
+  // The month the status card speaks for: the first pending one, else the latest billed.
+  const { month: targetMonthName, status: currentStatus } = standing.statusMonth;
 
   const isConfigured = (f.components && f.components.length > 0) || f.total > 0;
 
@@ -405,47 +325,22 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
     displayStatusValue = 'UPCOMING'; displayStatusColor = 'text-brand-text-dim'; displayStatusBorder = 'border-black/20 dark:border-white/20';
   }
 
-  // Net Balance uses Effective Expected (which already subtracts structural discount).
-  // We explicitly subtract manual discounts from the Expected to get an Adjusted Expected,
-  // then compare that to cash paid.
-  const adjustedEffectiveExpectedToDate = Math.max(0, totalEffectiveExpectedToDate - (f.discounted || 0));
-  const netBalanceToDate = realizedToDate - adjustedEffectiveExpectedToDate;
-
   // Total Fees displayed. Once a student has left, their "annual" figures collapse to
   // what they are billed through the exit month — that total IS the final settlement,
   // not a full year they will never attend. Months spent away are left out too.
-  const chargeableRequirements = effectiveRequirements
-    .filter(r => (r.frequency || '').toLowerCase() !== 'monthly' || (r.relativeIdx !== undefined && schedule.isChargeable(r.relativeIdx)));
-  const annualBaseFee = chargeableRequirements.reduce((acc, r) => acc + r.baseAmount, 0);
-  const annualNetFee = chargeableRequirements.reduce((acc, r) => acc + r.effectiveAmount, 0);
-  const annualAdjustedExpected = Math.max(0, annualNetFee - (f.discounted || 0));
-  const annualRemaining = Math.max(0, annualAdjustedExpected - realizedToDate);
-  // For a student who has left: positive = refund owed against the final settlement.
-  const settlementBalance = realizedToDate - annualAdjustedExpected;
+  // settlementBalance, for a student who has left: positive = refund owed.
+  const { annualBaseFee, annualRemaining, settlementBalance } = standing;
 
   let standingStatus = 'CLEAR', standingColor = 'text-green-500';
   if (currentDuesToDisplay > 0) {
     standingStatus = `DUE: ₹${currentDuesToDisplay.toLocaleString('en-IN')}`;
     standingColor = 'text-red-500';
-  } else if (netBalanceToDate > 0) {
-    standingStatus = `AHEAD: ₹${netBalanceToDate.toLocaleString('en-IN')}`;
+  } else if (standing.aheadBy > 0) {
+    standingStatus = `AHEAD: ₹${standing.aheadBy.toLocaleString('en-IN')}`;
     standingColor = 'text-green-500';
   }
 
-  const overdueItems = [];
-  if (currentDuesToDisplay > 0) {
-    effectiveRequirements.forEach(r => {
-      const isExpected = (r.frequency || '').toLowerCase() !== 'monthly' || (r.relativeIdx !== undefined && schedule.isDue(r.relativeIdx));
-      if (!isExpected) return;
-
-      if (!isRequirementPaid(r, reallocatedPayments)) {
-        const primaryKey = keyOf(r);
-        
-        const paid = reallocatedPayments[primaryKey] || 0;
-        overdueItems.push({ name: r.name, detail: r.month, due: r.effectiveAmount - paid, targetKey: primaryKey, req: r });
-      }
-    });
-  }
+  const overdueItems = standing.overdue;
 
   const getStyleClasses = (status) => {
     if (status === 'covered') return 'bg-green-500 text-white font-bold border-transparent';
@@ -635,75 +530,6 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
     }
   };
 
-  const allocateFunds = (amountToAllocate, currentCompPayments, manualSelectedDues = []) => {
-    const breakdown = {};
-    const breakdownNames = {};
-    let remaining = amountToAllocate;
-
-    if (manualSelectedDues && manualSelectedDues.length > 0) {
-      manualSelectedDues.forEach(targetKey => {
-         const matchedItem = overdueItems.find(o => o.targetKey === targetKey);
-         if (matchedItem && remaining > 0) {
-             const allocate = Math.min(remaining, matchedItem.due);
-             breakdown[targetKey] = (breakdown[targetKey] || 0) + allocate;
-             breakdownNames[targetKey] = matchedItem.name;
-             remaining -= allocate;
-         }
-      });
-    } else {
-      if (currentDuesToDisplay > 0 && remaining > 0) {
-        effectiveRequirements.forEach(r => {
-          if (remaining <= 0) return;
-          const isExpected = (r.frequency || '').toLowerCase() !== 'monthly' || (r.relativeIdx !== undefined && schedule.isDue(r.relativeIdx));
-          if (!isExpected) return;
-
-          if (!isRequirementPaid(r, currentCompPayments)) {
-            const primaryKey = keyOf(r);
-            
-            const p = currentCompPayments[primaryKey] || 0;
-            const due = r.effectiveAmount - p;
-            
-            if (due > 0) {
-              const allocate = Math.min(remaining, due);
-              breakdown[primaryKey] = (breakdown[primaryKey] || 0) + allocate;
-              breakdownNames[primaryKey] = r.name;
-              remaining -= allocate;
-            }
-          }
-        });
-      }
-
-      if (remaining > 0) {
-        effectiveRequirements.forEach(r => {
-          if (remaining <= 0) return;
-          const isExpected = (r.frequency || '').toLowerCase() !== 'monthly' || (r.relativeIdx !== undefined && schedule.isDue(r.relativeIdx));
-          if (isExpected) return; 
-          // Advance payments only go to months that will actually be billed.
-          if (r.relativeIdx !== undefined && !schedule.isChargeable(r.relativeIdx)) return;
-
-          if (!isRequirementPaid(r, currentCompPayments)) {
-            const targetKey = keyOf(r);
-            
-            const currentP = currentCompPayments[targetKey] || 0;
-            const due = r.effectiveAmount - currentP;
-            if (due > 0) {
-               const allocate = Math.min(remaining, due);
-               breakdown[targetKey] = (breakdown[targetKey] || 0) + allocate;
-               breakdownNames[targetKey] = r.name;
-               remaining -= allocate;
-            }
-          }
-        });
-      }
-    }
-
-    if (remaining > 0) {
-       breakdown['Unallocated'] = remaining;
-       breakdownNames['Unallocated'] = 'Unallocated Funds';
-    }
-
-    return { breakdown, breakdownNames };
-  };
   const handlePaymentSubmit = async (e) => {
     e.preventDefault();
     if (!paymentForm.amount || isNaN(paymentForm.amount) || Number(paymentForm.amount) <= 0) {
@@ -771,8 +597,8 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
         addedBy: userData?.email || 'Unknown'
       };
 
-      // Auto-allocator logic for breakdown
-      const { breakdown, breakdownNames } = allocateFunds(pAmt, compPayments, selectedDues);
+      // Split across fee lines with the same rules logPayment uses for payments.
+      const { breakdown, breakdownNames } = allocatePayment({ plan: f, schedule, amount: pAmt, selectedKeys: selectedDues });
 
       txData.breakdown = breakdown;
       txData.breakdownNames = breakdownNames;
@@ -837,7 +663,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
     try {
       const pAmt = editPaymentForm.type === 'void' ? -Number(editPaymentForm.amount) : Number(editPaymentForm.amount);
 
-      const { breakdown, breakdownNames } = allocateFunds(Math.abs(pAmt), compPayments, []);
+      const { breakdown, breakdownNames } = allocatePayment({ plan: f, schedule, amount: Math.abs(pAmt) });
       const originalTx = transactions.find(t => t.id === editPaymentForm.id);
 
       // A reference is required when RECORDING a payment (staff have it to hand), but not
@@ -1194,7 +1020,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
           </div>
         </div>
         <div className="flex gap-2 w-full overflow-x-auto pb-2 custom-scrollbar">
-          {oneTimeRequirements.length > 0 && (
+          {standing.hasOneTimeLines && (
             <div className={`shrink-0 w-16 h-12 flex items-center justify-center rounded-lg text-[10px] font-bold tracking-wider uppercase ${getStyleClasses(oneTimeStatus)}`}>SETUP</div>
           )}
           {months.map((m, i) => (

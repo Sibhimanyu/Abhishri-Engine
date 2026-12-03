@@ -8,16 +8,11 @@ const admin = require("firebase-admin");
 const { FieldValue } = require("firebase-admin/firestore");
 
 async function reconcileStudent(studentId, db, now = new Date()) {
-    // Shared with the frontend reports (see functions/src/shared/feeTx.mjs). Loaded
-    // with a dynamic import because this file is CommonJS and the shared rule is ESM;
-    // Node caches the module after the first call, so this is free per-invocation.
-    const { classifyIncomeTx } = await import("../shared/feeTx.mjs");
-    // Same shared-module arrangement: the billing cutoff for a discontinued student
-    // must be identical here and in the ledger screen, or the two disagree on dues.
-    const { billingSchedule, isDiscontinued } = await import("../shared/enrollment.mjs");
-    // Line items and their keys come from the same module logPayment splits payments
-    // with, so a payment's breakdown and componentPayments always use one key scheme.
-    const { buildRequirements, componentKey } = await import("../shared/feeAllocation.mjs");
+    // The standing rules are shared with the ledger screen and logPayment
+    // (functions/src/shared/feeAllocation.mjs): this engine stores exactly what the
+    // screen would show for the same plan. Loaded with a dynamic import because this
+    // file is CommonJS and the shared module is ESM; Node caches it after the first call.
+    const { reconcilePlan, feeStanding } = await import("../shared/feeAllocation.mjs");
     const studentRef = db.collection("students").doc(studentId);
     const planRef = studentRef.collection("fee_ledger").doc("plan_details");
     const txRef = studentRef.collection("transactions");
@@ -29,77 +24,19 @@ async function reconcileStudent(studentId, db, now = new Date()) {
     ]);
 
     const f = planDoc.exists ? planDoc.data() : { components: [], billingCycle: 12, startMonth: 5 };
-    const components = f.components || [];
-
-    let totalPaid = 0;
-    let totalDiscounted = 0;
-
-    txSnap.docs.forEach(doc => {
-        const tx = doc.data();
-        // A voided original and its reversal cancel each other, so both sides are
-        // skipped. Classification itself comes from the shared rule so this engine
-        // can never disagree with the Reports tab about what counts as cash/discount.
-        if (tx.isVoided) return;
-        const kind = classifyIncomeTx(tx);
-        if (kind === 'void') return;
-
-        if (kind === 'discount') {
-            totalDiscounted += (tx.amount || 0);
-        } else {
-            totalPaid += (tx.amount || 0);
-        }
-    });
-
     const student = studentDoc.exists ? studentDoc.data() : {};
-    const studentLeft = isDiscontinued(student);
-    // Which months are billed. A discontinued student stops accruing at their exit
-    // month, and months spent away between an earlier exit and a re-enrollment are
-    // skipped. `chargeable` is the whole obligation: the full cycle for an active
-    // student, and the final settlement (through the exit month) for one who has left.
-    const schedule = billingSchedule(f, student, now);
-    const installmentsExpected = schedule.due.length;
 
-    const effectiveRequirements = buildRequirements(f);
-
-    const expectedToDate = effectiveRequirements
-        .filter(r => (r.frequency || '').toLowerCase() !== 'monthly' || (r.relativeIdx !== undefined && schedule.isDue(r.relativeIdx)))
-        .reduce((acc, r) => acc + r.effectiveAmount, 0);
-
-    const chargeableRequirements = effectiveRequirements
-        .filter(r => (r.frequency || '').toLowerCase() !== 'monthly' || (r.relativeIdx !== undefined && schedule.isChargeable(r.relativeIdx)));
-
-    const annualNetFee = chargeableRequirements.reduce((acc, r) => acc + r.effectiveAmount, 0);
-
-    const componentPayments = {};
-    let remainingFunds = totalPaid + totalDiscounted;
-
-    // Allocate only against chargeable rows: money a departed student paid beyond
-    // their exit month must surface as aheadBy (a refund) rather than being parked
-    // against months they will never attend (or months they were away).
-    chargeableRequirements.forEach(req => {
-        if (remainingFunds <= 0) return;
-        const primaryKey = componentKey(req, f);
-        const allocation = Math.min(remainingFunds, req.effectiveAmount);
-        if (allocation > 0) {
-            componentPayments[primaryKey] = allocation;
-            remainingFunds -= allocation;
-        }
-    });
-
-    const adjustedExpectedToDate = Math.max(0, expectedToDate - totalDiscounted);
-    const dueNow = Math.max(0, adjustedExpectedToDate - totalPaid);
-    const aheadBy = Math.max(0, totalPaid - adjustedExpectedToDate);
-    const annualAdjustedExpected = Math.max(0, annualNetFee - totalDiscounted);
-    const annualRemaining = Math.max(0, annualAdjustedExpected - totalPaid);
-
-    let status = 'clear';
-    if (dueNow > 0) status = 'arrears';
-    if (aheadBy > 0) status = 'ahead';
-    if (!planDoc.exists || components.length === 0) status = 'unconfigured';
+    // Totals and componentPayments from the transactions; then the standing of the plan
+    // as it is about to be stored.
+    const engine = reconcilePlan(f, txSnap.docs.map(doc => doc.data()), student, now);
+    const { paid: totalPaid, discounted: totalDiscounted, componentPayments, total: annualNetFee } = engine;
+    const standing = feeStanding({ ...f, ...engine }, student, now);
+    // A missing plan reads as no components, so its status is 'unconfigured'.
+    const { status, dueNow, aheadBy, annualRemaining, adjustedExpectedToDate, installmentsBilled: installmentsExpected, enrollmentStatus } = standing;
 
     const financialSummary = {
         status,
-        enrollmentStatus: studentLeft ? 'discontinued' : 'active',
+        enrollmentStatus,
         installmentsBilled: installmentsExpected,
         dueNow,
         aheadBy,
@@ -149,7 +86,7 @@ async function reconcileStudent(studentId, db, now = new Date()) {
         existingSummary.annualRemaining !== annualRemaining ||
         existingSummary.annualNetFee !== annualNetFee ||
         existingSummary.installmentsBilled !== installmentsExpected ||
-        existingSummary.enrollmentStatus !== (studentLeft ? 'discontinued' : 'active') ||
+        existingSummary.enrollmentStatus !== enrollmentStatus ||
         existingSummary.expectedToDate !== adjustedExpectedToDate);
 
     // Required, not defensive: syncStudentEnrollmentChanges watches students/{id},

@@ -89,12 +89,11 @@ describe('allocatePayment', () => {
 });
 
 /**
- * Characterization: what the ledger screen shows today, pinned per fixture. The plan is
- * fed in the way the screen sees it, with paid/discounted/componentPayments as the dues
- * engine stored them (feeStanding.server.golden.json, pinned by
- * functions/src/fees/triggers.test.js). Nothing here judges whether a figure is right.
+ * Characterization fixtures. SCREEN pins what the ledger screen showed and SERVER what
+ * the dues engine stored before feeStanding existed (the engine side is checked against
+ * the real reconcileStudent in functions/src/fees/triggers.test.js). The screen read
+ * the plan with paid/discounted/componentPayments as the engine stored them.
  */
-import { legacyLedgerScreen } from './__characterization__/legacyLedgerScreen';
 import { FIXTURES, NOW } from '../../../functions/src/shared/fixtures/feeStanding.mjs';
 import SCREEN from '../../../functions/src/shared/fixtures/feeStanding.screen.golden.json';
 import SERVER from '../../../functions/src/shared/fixtures/feeStanding.server.golden.json';
@@ -102,26 +101,8 @@ import SERVER from '../../../functions/src/shared/fixtures/feeStanding.server.go
 const screenPlan = (name) => ({ ...FIXTURES[name].plan, ...SERVER[name].plan });
 const pickedKeys = (name) => SCREEN[name].overdueItems.slice(-2).map(o => o.targetKey).reverse();
 
-describe('ledger screen today (characterization)', () => {
-  for (const name of Object.keys(FIXTURES)) {
-    it(`${name}: figures, timeline, overdue list and payment splits`, () => {
-      const s = legacyLedgerScreen(screenPlan(name), FIXTURES[name].student, NOW);
-      const pinned = SCREEN[name];
-      expect(s.figures).toEqual(pinned.figures);
-      expect(s.standingStatus).toBe(pinned.standingStatus);
-      expect(s.oneTimeStatus).toBe(pinned.oneTimeStatus);
-      expect(s.months).toEqual(pinned.months);
-      expect(s.monthStatuses).toEqual(pinned.monthStatuses);
-      expect(s.targetRelativeIdx).toBe(pinned.targetRelativeIdx);
-      expect(s.currentStatus).toBe(pinned.currentStatus);
-      expect(s.overdueItems).toEqual(pinned.overdueItems);
-      expect(s.allocate(500)).toEqual(pinned.alloc.auto500);
-      expect(s.allocate(20000)).toEqual(pinned.alloc.auto20000);
-      expect(s.allocate(800, pickedKeys(name))).toEqual(pinned.alloc.picked);
-    });
-  }
-
-  it("the screen's allocateFunds and the shared allocatePayment split every fixture the same", () => {
+describe('allocatePayment on the characterization fixtures', () => {
+  it("splits concessions and corrections as the screen's own allocateFunds did", () => {
     for (const name of Object.keys(FIXTURES)) {
       const p = screenPlan(name);
       const schedule = billingSchedule(p, FIXTURES[name].student, NOW);
@@ -159,7 +140,8 @@ const standingAsScreen = (name) => {
 describe('feeStanding', () => {
   for (const name of Object.keys(FIXTURES)) {
     it(`${name}: matches what the ledger screen showed`, () => {
-      const { alloc, ...pinned } = SCREEN[name];
+      const pinned = { ...SCREEN[name] };
+      delete pinned.alloc;
       expect(standingAsScreen(name)).toEqual(pinned);
     });
 
