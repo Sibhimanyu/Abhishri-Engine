@@ -95,20 +95,31 @@ function createTeacherSignIn({ store, clock, random, sender, log = () => {} }) {
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return invalid;
 
     await store.deleteCode(key); // single use
+    return admit(phone);
+  }
+
+  /**
+   * The number is already proven (a correct code, or Arattai itself sharing it with the mini
+   * app). Checks it is an allowed staff member, whose account isn't switched off, and makes
+   * or refreshes allowed_users/teacher_<staffId>. { ok: true, uid, name, claims } or
+   * { ok: false, reason: "invalid" | "disabled" }. One copy of the rule for both ways in.
+   * `extraClaims` is merged into the token claims (the mini app adds { source: "miniapp" }).
+   */
+  async function admit(phone, extraClaims = {}) {
     const staff = await eligibleStaff(phone);
-    if (!staff) return invalid;
+    if (!staff) return { ok: false, reason: "invalid" };
 
     const uid = `teacher_${staff.id}`;
     const account = await store.getAccount(uid);
     if (account && (account.disabled === true || account.revoked === true)) return { ok: false, reason: "disabled" };
     // Teacher or staff only: an account an admin turned into anything else is refused.
-    if (account && account.role !== "teacher" && account.role !== "staff") return invalid;
+    if (account && account.role !== "teacher" && account.role !== "staff") return { ok: false, reason: "invalid" };
     const {arattaiRoleFor} = await import("../shared/signInRules.mjs");
     await store.upsertAccount(uid, { role: arattaiRoleFor(staff), name: staff.name || "", staffId: staff.id, phone, via: "arattai" });
-    return { ok: true, uid, name: staff.name || "", claims: { via: "arattai-teacher", staffId: staff.id } };
+    return { ok: true, uid, name: staff.name || "", claims: { via: "arattai-teacher", staffId: staff.id, ...extraClaims } };
   }
 
-  return { requestCode, verifyCode };
+  return { requestCode, verifyCode, admit };
 }
 
 module.exports = { createTeacherSignIn, normalizePhone, CODE_TTL_MS, RESEND_GAP_MS, MAX_CODES_PER_HOUR, MAX_ATTEMPTS };

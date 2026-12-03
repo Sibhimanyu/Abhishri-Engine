@@ -40,6 +40,11 @@ change a role, update this file in the same PR.
    teacher). Permissions come from `permission_groups/<role>`, and the account has no email, so
    it can't use
    features keyed on an email (approval notifications, audit-log entries, own-expense lookups).
+   - **Also in the Arattai mini app:** the same people (same switch, same exclusions) can open
+     the mini app and get this account without a code, because Arattai shares their verified
+     number (`startArattaiMiniApp` calls the same `admit()`; the token also has `source:
+     'miniapp'`). If the number is also a parent's they choose teacher or parent. See
+     `docs/parent-portal.md`.
    - **Changing the role:** edit `appRole` (the tiles); the `revokeStaffAccess` trigger updates
      an existing `allowed_users/teacher_<staffId>`, and each sign-in re-applies it. Only
      'teacher' and 'staff' are honoured (`arattaiRoleFor`), whatever the field holds.
@@ -129,3 +134,5 @@ change a role, update this file in the same PR.
   the web app. A missing group document now means no permissions.
 - 2026-12-03: Arattai-code sign-in is no longer always teacher: Teacher or Staff, chosen per
   person (`appRole` on the staff record). Admins and front office stay email-only.
+- 2026-12-03: teachers (Arattai-code sign-in switched on) can also open the Arattai mini app, signed in
+  as their staff account; item 7.

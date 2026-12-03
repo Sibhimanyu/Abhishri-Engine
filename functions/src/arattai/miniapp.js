@@ -9,7 +9,12 @@ const { getMiniAppSession, closeMiniAppSession, asHttps } = require("./live");
  * key for the parent's name and phone, and if that number is a parent on a student record,
  * hands back a Firebase custom token so the existing parent portal opens without an SMS code.
  *
- * The session is uid `arattai_<digits>` with claims { portalPhone, via: "arattai" }. It has no
+ * A number that is also an active staff member with Arattai sign-in on gets a teacher session
+ * too (uid teacher_<staffId>, claims { via: "arattai-teacher", staffId, source: "miniapp" }),
+ * the same as the website's code sign-in; a number that is both gets both tokens and the page
+ * asks which to open.
+ *
+ * The parent session is uid `arattai_<digits>` with claims { portalPhone, via: "arattai" }. It has no
  * email, so it can never match a staff account, and the rules/callables treat it like a
  * phone-code parent (see isPhoneSession in shared/access.js and firestore.rules).
  */
@@ -65,24 +70,36 @@ exports.startArattaiMiniApp = onCall(async (request) => {
   const last4 = phone.slice(-4);
 
   const { childrenFor } = require("../students/portal");
+  const { signIn, mintTeacherToken } = require("../auth/teacherSignIn");
+  const { miniAppOptions } = require("./miniappOptions");
   const children = await childrenFor(phone);
-  if (!children.length) {
-    logger.info("Arattai mini app: number not registered", { last4 });
+  // Teachers too: Arattai has verified this number, so it stands in for the one-time code.
+  // admit() is the same check the website's code sign-in makes (switched on, not left, not
+  // email-only, account not disabled).
+  const staff = await signIn().admit(phone, { source: "miniapp" });
+  const { options, staffDisabled } = miniAppOptions({ childCount: children.length, staff });
+  if (!options.length) {
+    logger.info("Arattai mini app: number not registered", { last4, staffDisabled });
     await closeMiniAppSession(config, key);
-    return { ok: false, reason: "not-registered", name: session.name };
+    return { ok: false, reason: "not-registered", name: session.name, ...(staffDisabled ? { staffDisabled: true } : {}) };
   }
 
-  const uid = `arattai_${phone.replace(/\D/g, "")}`;
-  const auth = admin.auth();
-  try {
-    await auth.getUser(uid);
-  } catch (err) {
-    if (err.code !== "auth/user-not-found") throw err;
-    await auth.createUser({ uid, displayName: session.name || undefined });
+  const tokens = {};
+  if (options.includes("staff")) tokens.staff = await mintTeacherToken(staff);
+  if (options.includes("parent")) {
+    const uid = `arattai_${phone.replace(/\D/g, "")}`;
+    const auth = admin.auth();
+    try {
+      await auth.getUser(uid);
+    } catch (err) {
+      if (err.code !== "auth/user-not-found") throw err;
+      await auth.createUser({ uid, displayName: session.name || undefined });
+    }
+    tokens.parent = await auth.createCustomToken(uid, { portalPhone: phone, via: "arattai" });
   }
-  const token = await auth.createCustomToken(uid, { portalPhone: phone, via: "arattai" });
 
   await closeMiniAppSession(config, key);
-  logger.info("Arattai mini app: parent signed in", { last4, children: children.length });
-  return { ok: true, token, name: session.name };
+  logger.info("Arattai mini app: signed in", { last4, options, children: children.length });
+  // `token` (the parent's, else the teacher's) keeps an older cached page working.
+  return { ok: true, token: tokens.parent || tokens.staff, options, tokens, name: session.name };
 });
