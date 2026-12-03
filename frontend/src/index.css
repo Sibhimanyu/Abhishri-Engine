@@ -109,6 +109,7 @@ html {
     -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
     mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
   }
+  .edge-fade.mask-none { -webkit-mask-image: none; mask-image: none; }
 }
 
 body {

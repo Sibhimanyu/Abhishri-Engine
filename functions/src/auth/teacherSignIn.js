@@ -53,6 +53,10 @@ const store = {
       return rec;
     });
   },
+  async childCountForPhone(phone) {
+    const { childrenFor } = require("../students/portal");
+    return (await childrenFor(phone)).length;
+  },
   async getAccount(uid) {
     const snap = await db().collection("allowed_users").doc(uid).get();
     return snap.exists ? snap.data() : null;
@@ -118,8 +122,8 @@ const verifyTeacherCode = onCall(async (request) => {
     if (result.reason === "disabled") throw new HttpsError("permission-denied", "This account has been switched off. Contact the school office.");
     throw new HttpsError("invalid-argument", "That code didn't work. Check it, or ask for a new one.");
   }
-  const token = await mintTeacherToken(result);
-  return { token, name: result.name };
+  const token = result.parent ? await mintParentToken(result.phone, "", { source: "web" }) : await mintTeacherToken(result);
+  return { token, name: result.name || "" };
 });
 
 /**
@@ -143,4 +147,21 @@ async function mintTeacherToken(result) {
   return token;
 }
 
-module.exports = { requestTeacherCode, verifyTeacherCode, MAX_ATTEMPTS, signIn, mintTeacherToken };
+/**
+ * The parent session (uid arattai_<digits>, claims { portalPhone, via: "arattai" }), minted
+ * for a number whoIsThis placed as a parent. Shared by the mini app and the website's code
+ * sign-in, so both are the same session (getParentPortal accepts it; no email, never staff).
+ * `extraClaims` records the way in ({ source: "web" }).
+ */
+async function mintParentToken(phone, name, extraClaims = {}, auth = admin.auth()) {
+  const uid = `arattai_${phone.replace(/\D/g, "")}`;
+  try {
+    await auth.getUser(uid);
+  } catch (err) {
+    if (err.code !== "auth/user-not-found") throw err;
+    await auth.createUser({ uid, displayName: name || undefined });
+  }
+  return auth.createCustomToken(uid, { portalPhone: phone, via: "arattai", ...extraClaims });
+}
+
+module.exports = { mintParentToken, requestTeacherCode, verifyTeacherCode, MAX_ATTEMPTS, signIn, mintTeacherToken };

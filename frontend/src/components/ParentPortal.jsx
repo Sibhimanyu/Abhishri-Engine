@@ -2,7 +2,8 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 import { getDocs } from '../utils/firestoreRead';
-import { functions, firestore } from '../firebase';
+import { signOut } from 'firebase/auth';
+import { auth, functions, firestore } from '../firebase';
 import SchoolCalendar from './SchoolCalendar';
 import { pickMenuFor, todayIST, weekRangeLabel } from '../utils/menuImport';
 import { CheckCircle, XCircle, Clock, MinusCircle, ChevronLeft, ChevronRight, CalendarDays, Utensils, CalendarCheck, AlertCircle, RefreshCw } from 'lucide-react';
@@ -376,7 +377,13 @@ export default function ParentPortal() {
       <header className={`shrink-0 relative flex items-center justify-between gap-3 px-5 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] bg-brand-bg border-b transition-colors duration-150 ${collapsed ? 'border-brand-card-border' : 'border-transparent'}`}>
         <Logo className="h-8" />
         <p aria-hidden={!collapsed} className={`absolute inset-x-24 bottom-3 text-center text-[15px] font-bold truncate transition-opacity duration-150 ${collapsed ? 'opacity-100' : 'opacity-0'}`}>{child.name}</p>
-        <p className="text-sm font-semibold text-brand-text-dim">{greeting()}</p>
+        <div className="flex items-center gap-3">
+          <p className="text-sm font-semibold text-brand-text-dim">{greeting()}</p>
+          {/* In the Arattai mini app the chat owns the session; on the website parents sign out here. */}
+          {window.location.pathname !== '/arattai-app' && (
+            <button type="button" onClick={() => signOut(auth)} className="min-h-9 px-3 rounded-full border border-brand-card-border text-sm font-semibold text-brand-text-dim hover:text-brand-text">Sign out</button>
+          )}
+        </div>
       </header>
 
       <main onScroll={(e) => { const c = e.currentTarget.scrollTop > 56; setCollapsed(prev => prev === c ? prev : c); }} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-2 pb-6 [scrollbar-width:none] [-webkit-overflow-scrolling:touch]">

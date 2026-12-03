@@ -126,7 +126,7 @@ export default function AuthAction() {
           <p className="text-sm text-brand-text-dim">
             {mode === 'verifyEmail'
               ? 'Sign in again and press "Email me a link" for a new one.'
-              : 'On the sign-in page choose Staff, type your email and press "First time here, or forgot your password?" for a new link.'}
+              : 'This password link is no longer valid. Sign in with Google or with your phone number instead, or ask the school office for help.'}
           </p>
           <button onClick={toSignIn} className={primaryButton}>Go to sign-in</button>
         </div>
