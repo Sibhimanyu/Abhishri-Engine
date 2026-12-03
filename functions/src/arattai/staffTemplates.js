@@ -209,6 +209,26 @@ const deleteStaffTemplate = onCall(async (request) => {
   return { ok: true };
 });
 
+/**
+ * Send one approved template as a test to one of the test numbers (shared/staffMessages.mjs
+ * TEST_NUMBERS), with the event's sample values. Admin-only. Not behind the staff-notifications
+ * switch: it is how an admin checks a template before switching anything on.
+ */
+const sendStaffTemplateTest = onCall(async (request) => {
+  await requireAdmin(request.auth);
+  const key = String(request.data?.key || "");
+  const { m, doc, config, provider } = await context();
+  checkKey(m, key);
+  const plan = m.templateTestPlan(key, Object.fromEntries(Object.entries(doc).map(([k, v]) => [k, v?.arattai])), request.data?.phone);
+  if (plan.error) throw new HttpsError("failed-precondition", plan.error);
+  if (provider.mode === "live") liveReady(config);
+  const template = { name: plan.templateId, arattai: { id: plan.templateId, type: plan.type, language: "en" } };
+  await step(key, "send test", () => provider.sendNotification({ to: { phone: plan.to }, message: { event: key, values: plan.values }, template }))
+    .catch((err) => { throw new HttpsError("internal", `Arattai didn't send it: ${String(err?.message || err).slice(0, 300)}`); });
+  logger.info("Staff templates: test sent", { event: key, by: request.auth.uid, mode: provider.mode });
+  return { ok: true, mode: provider.mode };
+});
+
 /** The messagetemplate.approval.updated webhook: find the event by templateId and record the outcome. */
 async function applyTemplateApproval({ templateId, status, reason }) {
   const snap = await messagesRef().get();
@@ -225,4 +245,4 @@ async function applyTemplateApproval({ templateId, status, reason }) {
   return true;
 }
 
-module.exports = { submitStaffTemplate, refreshStaffTemplates, syncStaffTemplateStatuses, deleteStaffTemplate, applyTemplateApproval };
+module.exports = { submitStaffTemplate, sendStaffTemplateTest, refreshStaffTemplates, syncStaffTemplateStatuses, deleteStaffTemplate, applyTemplateApproval };

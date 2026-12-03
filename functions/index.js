@@ -46,6 +46,7 @@ exports.submitStaffTemplate = require("./src/arattai/staffTemplates").submitStaf
 exports.refreshStaffTemplates = require("./src/arattai/staffTemplates").refreshStaffTemplates;
 exports.deleteStaffTemplate = require("./src/arattai/staffTemplates").deleteStaffTemplate;
 exports.syncStaffTemplateStatuses = require("./src/arattai/staffTemplates").syncStaffTemplateStatuses;
+exports.sendStaffTemplateTest = require("./src/arattai/staffTemplates").sendStaffTemplateTest;
 exports.listArattaiTemplates = require("./src/arattai/templates").listArattaiTemplates;
 exports.saveArattaiTemplate = require("./src/arattai/templates").saveArattaiTemplate;
 exports.deleteArattaiTemplate = require("./src/arattai/templates").deleteArattaiTemplate;

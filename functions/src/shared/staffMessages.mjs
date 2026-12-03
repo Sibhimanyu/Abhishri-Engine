@@ -17,6 +17,7 @@
 //     own line disappears when there is no note; extra blank lines are collapsed.
 
 import { NOTIFICATIONS } from './notifications.mjs';
+import { normalizePhone as normalizeE164, arattaiNumber } from './phone.mjs';
 
 const PENDING = 'pending';
 const APPROVED = 'approved';
@@ -501,4 +502,32 @@ export function testSendPlan(staffTemplates, appUrl = DEFAULT_APP_URL) {
   const vars = {};
   for (const n of names) vars[n] = n === 'link' ? link : (TEST_VALUES[n] ?? 'Test');
   return { event, label: EVENTS[event].label, vars };
+}
+
+// ---------------------------------------------------------------------------------------
+// Sending one approved template as a test from its page in Settings › Templates. Only to
+// these numbers, so a test can never reach a parent or a teacher by mistake. The server
+// checks the number (sendStaffTemplateTest); the page only offers these.
+
+export const TEST_NUMBERS = ['+918825622360', '+919566562440', '+918825765505'];
+
+/**
+ * What to send for a test of `eventKey`'s approved template to `phone`:
+ * { to, templateId, type, values } or { error }. The values are the event's sample values
+ * (the ones shown on the page), filled into the approved text's placeholders.
+ */
+export function templateTestPlan(eventKey, staffTemplates, phone) {
+  const ev = Object.prototype.hasOwnProperty.call(EVENTS, eventKey) ? EVENTS[eventKey] : null;
+  if (!ev) return { error: 'Unknown notification.' };
+  const e164 = normalizeE164(phone);
+  if (!e164 || !TEST_NUMBERS.includes(e164)) return { error: 'Tests can only go to the test numbers.' };
+  const state = staffTemplates?.[eventKey];
+  if (state?.status !== APPROVED || !state.templateId) return { error: "This template isn't approved by Arattai yet, so it can't be sent." };
+  const vars = { ...TEST_VALUES, ...ev.sample };
+  return {
+    to: arattaiNumber(e164),
+    templateId: state.templateId,
+    type: ev.category === 'authentication' ? 'authentication' : 'transaction',
+    values: templateValues(state.submittedText || {}, vars),
+  };
 }
