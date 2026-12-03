@@ -1,11 +1,10 @@
 import { CenteredSpinner } from './Spinner';
 import React, { useState, useEffect } from 'react';
-import { doc, collection, setDoc } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
 import { getDoc } from '../utils/firestoreRead';
 import { httpsCallable } from 'firebase/functions';
 import { firestore, functions } from '../firebase';
-import { MessageCircle, CheckCircle, AlertCircle, RefreshCw, Trash2, Wallet, Save } from 'lucide-react';
-import { confirm } from '../ui/dialogs';
+import { CheckCircle, AlertCircle, Wallet, Save } from 'lucide-react';
 
 export default function AdminWhatsAppConfig() {
   const [config, setConfig] = useState({
@@ -17,7 +16,6 @@ export default function AdminWhatsAppConfig() {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [syncing, setSyncing] = useState(false);
   const [walletBalance, setWalletBalance] = useState('--');
   const [message, setMessage] = useState('');
 
@@ -70,31 +68,6 @@ export default function AdminWhatsAppConfig() {
     }
   };
 
-  const handleSyncTemplates = async () => {
-    setSyncing(true);
-    setMessage('');
-    try {
-      const syncFn = httpsCallable(functions, 'syncWhatsAppTemplates');
-      const res = await syncFn();
-      setMessage(`Templates synced. Total: ${res.data?.count || 0}`);
-    } catch (err) {
-      setMessage('Failed to sync templates: ' + err.message);
-    } finally {
-      setSyncing(false);
-    }
-  };
-
-  const handleClearLogs = async () => {
-    if (!(await confirm({ message: "Clear all WhatsApp debug logs?", confirmLabel: 'Clear', danger: true }))) return;
-    try {
-      const clearFn = httpsCallable(functions, 'clearWhatsAppLogs');
-      await clearFn();
-      setMessage("Logs cleared.");
-    } catch (err) {
-      setMessage("Failed to clear logs: " + err.message);
-    }
-  };
-
   if (loading) {
     return (
       <CenteredSpinner />
@@ -124,29 +97,10 @@ export default function AdminWhatsAppConfig() {
               <h2 className="font-bold text-brand-text text-lg m-0">API Status</h2>
             </div>
             <p className="text-brand-text-dim text-sm mb-6">
-              {isConnected ? 'WhatsApp Business API via Fast2SMS is active.' : 'Configure your Fast2SMS credentials to enable bulk messaging.'}
+              {isConnected ? 'WhatsApp Business API via Fast2SMS is active. Parents’ messages arrive in Communications › WhatsApp › Live Chats.' : 'Configure your Fast2SMS credentials so parents’ WhatsApp messages reach the chat inbox.'}
             </p>
           </div>
 
-          {isConnected && (
-            <div className="space-y-3">
-              <button 
-                onClick={handleSyncTemplates}
-                disabled={syncing}
-                className="w-full flex items-center justify-center gap-2 bg-brand-bg hover:bg-black/5 dark:hover:bg-white/5 border border-brand-card-border text-brand-text px-4 py-2 rounded-md font-medium text-sm transition-colors disabled:opacity-50"
-              >
-                <RefreshCw size={16} className={syncing ? "animate-spin" : ""} />
-                {syncing ? 'Syncing...' : 'Sync Message Templates'}
-              </button>
-              <button 
-                onClick={handleClearLogs}
-                className="w-full flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 dark:bg-red-900/10 dark:hover:bg-red-900/20 text-red-500 border border-red-100 dark:border-red-900/30 px-4 py-2 rounded-md font-medium text-sm transition-colors"
-              >
-                <Trash2 size={16} />
-                Clear Debug Logs
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Wallet Balance Card */}

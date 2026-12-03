@@ -2,16 +2,15 @@ import { isOnRolls } from '../utils/reportUtils';
 import React, { useState, useEffect } from 'react';
 import { collection, onSnapshot, getDocs, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { httpsCallable, getFunctions } from 'firebase/functions';
-import { ref as storageRef, uploadBytes, getDownloadURL, listAll } from 'firebase/storage';
 import { ref as rtdbRef, get as rtdbGet } from 'firebase/database';
-import { firestore, storage, rtdb } from '../firebase';
+import { firestore, rtdb } from '../firebase';
 import { useAuth } from '../context/AuthContext';
-import { Radio, Users, LayoutTemplate, Shield, ShieldCheck, Send, FlaskConical, Eye, UploadCloud, Image as ImageIcon, X } from 'lucide-react';
-import imageCompression from 'browser-image-compression';
-import { CHANNELS } from '../utils/messagingChannels';
+import { Radio, Users, LayoutTemplate, Shield, ShieldCheck, Send, FlaskConical, Eye, X } from 'lucide-react';
 import { notify } from '../ui/dialogs';
 
-export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
+// Template broadcasts to an audience list. Arattai only: WhatsApp broadcasts were retired
+// (docs/adr/0006-whatsapp-inbox-kept-broadcasts-retired.md).
+export default function WhatsAppBroadcast({ channel }) {
   const { userData } = useAuth();
   const [lists, setLists] = useState({});
   const [templates, setTemplates] = useState([]);
@@ -23,10 +22,6 @@ export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
   const [loading, setLoading] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [preparedData, setPreparedData] = useState(null);
-  const [headerImageUrl, setHeaderImageUrl] = useState('');
-  const [uploadingImage, setUploadingImage] = useState(false);
-  const [existingHeaders, setExistingHeaders] = useState([]);
-  const [loadingHeaders, setLoadingHeaders] = useState(false);
 
   // Scanner state
   const [showScannerModal, setShowScannerModal] = useState(false);
@@ -56,54 +51,6 @@ export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
   }, [channel.configDoc]);
 
   const activeTemplateObj = templates.find(t => (t.template_name || t.name) === selectedTemplate);
-  // Header images are only wired up for channels with a storage folder for them.
-  const needsImageHeader = !!channel.headersFolder && activeTemplateObj?.components?.some(c => c.type === 'HEADER' && c.format === 'IMAGE');
-
-  useEffect(() => {
-    if (needsImageHeader) {
-      setLoadingHeaders(true);
-      const listRef = storageRef(storage, channel.headersFolder);
-      listAll(listRef).then(async (res) => {
-        const urls = await Promise.all(res.items.map(async (itemRef) => {
-          const url = await getDownloadURL(itemRef);
-          return { name: itemRef.name, url };
-        }));
-        setExistingHeaders(urls);
-      }).catch(err => {
-        console.error("Failed to fetch headers", err);
-      }).finally(() => {
-        setLoadingHeaders(false);
-      });
-    }
-  }, [needsImageHeader, channel.headersFolder]);
-
-  const handleImageUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) return notify('File size must be under 5MB', 'error');
-    
-    setUploadingImage(true);
-    try {
-      let fileToUpload = file;
-      if (fileToUpload.type.startsWith('image/')) {
-        try {
-          const options = { maxSizeMB: 0.2, maxWidthOrHeight: 1280, useWebWorker: true };
-          fileToUpload = await imageCompression(fileToUpload, options);
-        } catch (e) {
-          console.warn('Compression failed, using original', e);
-        }
-      }
-      const sRef = storageRef(storage, `${channel.headersFolder}/${Date.now()}_${fileToUpload.name}`);
-      await uploadBytes(sRef, fileToUpload, { cacheControl: 'public,max-age=31536000' });
-      const url = await getDownloadURL(sRef);
-      setHeaderImageUrl(url);
-    } catch (err) {
-      console.error("Image upload failed:", err);
-      notify('Failed to upload image. Please try again.', 'error');
-    }
-    setUploadingImage(false);
-  };
-
   const runScanner = async () => {
     if (!selectedTemplate || !selectedList) return notify('Please select a template and audience list.', 'error');
     setScannerLoading(true);
@@ -180,7 +127,6 @@ export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
 
   const handlePrepare = async () => {
     if (!selectedTemplate || !selectedList) return notify('Please select a template and audience list.', 'error');
-    if (needsImageHeader && !headerImageUrl) return notify('This template requires an Image Header. Please upload an image.', 'error');
     setLoading(true);
 
     try {
@@ -256,8 +202,7 @@ export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
         estimatedCost,
         ratePerMsg,
         category,
-        excludedCount,
-        headerImageUrl: needsImageHeader ? headerImageUrl : null
+        excludedCount
       });
       setShowConfirmModal(true);
     } catch (err) {
@@ -276,7 +221,7 @@ export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
     const sendBroadcast = httpsCallable(functions, channel.fn.broadcast);
     
     try {
-      const { listName, recipients, headerImageUrl } = preparedData;
+      const { listName, recipients } = preparedData;
       
       const broadcastRef = doc(collection(firestore, channel.history));
       const broadcastId = broadcastRef.id;
@@ -310,7 +255,6 @@ export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
           variables: Object.values(variables),
           broadcastId: broadcastId,
           contactsCount: recipients.length,
-          headerImageUrl: headerImageUrl || null,
           excludedNumbers: appliedExcludedNumbers,
           isSimulation: false
         });
@@ -381,7 +325,6 @@ export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
               onChange={e => {
                 setSelectedTemplate(e.target.value);
                 setVariables({});
-                setHeaderImageUrl('');
                 setAppliedExcludedNumbers([]);
                 setScannerResults(null);
               }}
@@ -394,51 +337,6 @@ export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
               })}
             </select>
           </div>
-
-          {needsImageHeader && (
-            <div className="bg-blue-500/10 dark:bg-blue-500/5 p-4 rounded-xl border border-blue-500/20 mb-4">
-              <label className="block text-sm font-bold text-blue-700 dark:text-blue-400 mb-2 flex items-center gap-2"><ImageIcon size={16} /> Header Image Required</label>
-              
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-brand-text mb-1">Select from Storage ({channel.headersFolder}/)</label>
-                  <select
-                    className="w-full bg-brand-bg border border-brand-card-border rounded-lg py-2 px-3 focus:border-brand-primary outline-none text-sm"
-                    value={headerImageUrl}
-                    onChange={(e) => setHeaderImageUrl(e.target.value)}
-                  >
-                    <option value="">-- Choose an image --</option>
-                    {loadingHeaders ? (
-                      <option disabled>Loading...</option>
-                    ) : (
-                      existingHeaders.map(h => (
-                        <option key={h.name} value={h.url}>{h.name}</option>
-                      ))
-                    )}
-                  </select>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="h-px bg-brand-card-border flex-1"></div>
-                  <span className="text-[10px] text-brand-text-dim font-bold uppercase tracking-widest">Or Upload New</span>
-                  <div className="h-px bg-brand-card-border flex-1"></div>
-                </div>
-
-                <div className="flex items-center gap-4">
-                  <div className="flex-1">
-                    <input 
-                      type="file" 
-                      accept="image/*"
-                      onChange={handleImageUpload}
-                      disabled={uploadingImage}
-                      className="w-full text-sm text-brand-text-dim file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-500/10 file:text-blue-600 hover:file:bg-blue-500/20 file:cursor-pointer disabled:opacity-50 outline-none"
-                    />
-                  </div>
-                  {uploadingImage && <span className="text-xs text-brand-text-dim font-bold animate-pulse">Uploading...</span>}
-                </div>
-              </div>
-            </div>
-          )}
 
           {uniqueVars.length > 0 && (
             <div className="bg-black/5 dark:bg-white/5 p-4 rounded-xl border border-brand-card-border">
@@ -476,12 +374,12 @@ export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
           </div>
           <button 
             onClick={handlePrepare}
-            disabled={loading || uploadingImage}
+            disabled={loading}
             className={`w-full py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-colors shadow-sm ${
-              (loading || uploadingImage) ? 'bg-brand-card-border text-brand-text-dim cursor-not-allowed' : 'bg-brand-primary text-white hover:bg-brand-primary/90'
+              loading ? 'bg-brand-card-border text-brand-text-dim cursor-not-allowed' : 'bg-brand-primary text-white hover:bg-brand-primary/90'
             }`}
           >
-            {(loading || uploadingImage) ? 'Processing...' : <><Send size={18} /> Launch Broadcast</>}
+            {loading ? 'Processing...' : <><Send size={18} /> Launch Broadcast</>}
           </button>
         </div>
       </div>
@@ -509,11 +407,6 @@ export default function WhatsAppBroadcast({ channel = CHANNELS.whatsapp }) {
           <div className="flex-1 p-4 relative" style={{ backgroundImage: 'url("https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png")', backgroundSize: 'cover', backgroundBlendMode: 'multiply' }}>
             {selectedTemplate ? (
               <div className="bg-white dark:bg-[#202c33] text-black dark:text-[#e9edef] rounded-lg p-1 shadow-sm max-w-[90%] float-left clear-both text-sm relative pb-6 flex flex-col">
-                {needsImageHeader && headerImageUrl ? (
-                  <img src={headerImageUrl} alt="Header" className="w-full h-32 object-cover rounded mb-2" loading="lazy" />
-                ) : needsImageHeader ? (
-                  <div className="w-full h-32 bg-brand-bg rounded mb-2 flex items-center justify-center text-brand-text-dim border border-brand-card-border"><ImageIcon size={24}/></div>
-                ) : null}
                 <div className="px-2 pb-1 whitespace-pre-wrap">{previewText}</div>
                 <span className="absolute bottom-1 right-2 text-[10px] text-gray-500">12:00</span>
               </div>

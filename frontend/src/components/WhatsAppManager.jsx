@@ -13,7 +13,8 @@ import { Routes, Route, Link, useLocation, Navigate } from 'react-router-dom';
 import PageTabs from './PageTabs';
 
 // Communications: WhatsApp at /whatsapp/*, Arattai at /whatsapp/arattai/*. Both use the
-// same four screens, pointed at their own channel.
+// same screens, pointed at their own channel; WhatsApp has only the chat inbox
+// (CHANNELS[*].views).
 export default function WhatsAppManager() {
   const { userData } = useAuth();
   const wa = channelPerms(CHANNELS.whatsapp, userData);
@@ -57,7 +58,8 @@ function ChannelView({ channel, perms, available }) {
     { id: 'broadcast', label: 'Broadcast', icon: Radio, show: perms.broadcast },
     { id: 'lists', label: 'Audience Lists', icon: Users, show: perms.manage },
     { id: 'history', label: 'History', icon: History, show: perms.manage }
-  ];
+  ].filter(t => channel.views.includes(t.id));
+  const has = (view) => channel.views.includes(view);
 
   return (
     <div className="h-full flex-1 min-h-0 flex flex-col bg-brand-bg">
@@ -95,9 +97,9 @@ function ChannelView({ channel, perms, available }) {
         <Routes>
           <Route path="/" element={<Navigate to="chats" replace />} />
           <Route path="chats" element={<WhatsAppChats key={channel.id} channel={channel} />} />
-          <Route path="broadcast" element={<WhatsAppBroadcast key={channel.id} channel={channel} />} />
-          <Route path="lists" element={<WhatsAppLists key={channel.id} channel={channel} />} />
-          <Route path="history" element={<WhatsAppHistory key={channel.id} channel={channel} />} />
+          {has('broadcast') && <Route path="broadcast" element={<WhatsAppBroadcast key={channel.id} channel={channel} />} />}
+          {has('lists') && <Route path="lists" element={<WhatsAppLists key={channel.id} channel={channel} />} />}
+          {has('history') && <Route path="history" element={<WhatsAppHistory key={channel.id} channel={channel} />} />}
           <Route path="*" element={<Navigate to={`${channel.basePath}/chats`} replace />} />
         </Routes>
       </div>

@@ -80,7 +80,7 @@ change a role, update this file in the same PR.
 | | exp_own / exp_all | Own expenses / everyone's expenses |
 | | wallet_view_own / wallet_edit_own | Own staff wallet |
 | | salaries_view / salaries_process | Salaries (in some groups only) |
-| whatsapp_sender | access / broadcast / manage | WhatsApp sending |
+| whatsapp_sender | access / broadcast / manage | WhatsApp chat inbox (any of the three opens it). WhatsApp broadcasts were retired on 2026-12-03, so `broadcast` and `manage` no longer unlock anything else |
 | arattai_sender | access / broadcast / manage | Arattai sending. No group sets these, so they are false for everyone except admins |
 | smart_campus | view / control / scenes / config | Smart Campus devices |
 
