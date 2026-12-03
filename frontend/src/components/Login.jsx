@@ -173,7 +173,7 @@ export default function Login() {
         {method === 'email' ? (
           <form onSubmit={handleEmailLogin} className="space-y-4">
             <Field label="Email" look="form" labelClassName={LABEL}>
-              <TextInput type="email" autoComplete="email" value={email} onChange={setEmail} className={INPUT} placeholder="you@abhishri.edu.in" required />
+              <TextInput type="email" autoComplete="email" value={email} onChange={setEmail} className={INPUT} placeholder="name@abhishriacademy.in" required />
             </Field>
             <Field label="Password" look="form" labelClassName={LABEL}>
               <TextInput type="password" autoComplete="current-password" value={password} onChange={setPassword} className={INPUT} placeholder="••••••••" required />
