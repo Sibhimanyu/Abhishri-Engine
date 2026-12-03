@@ -4,7 +4,7 @@ import { collection, query, onSnapshot, doc, where } from 'firebase/firestore';
 import { firestore } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { useLocation } from 'react-router-dom';
-import { Search, ChevronRight, UserPlus, AlertTriangle } from 'lucide-react';
+import { Search, ChevronRight, UserPlus } from 'lucide-react';
 import { isDiscontinued, isOnRolls, getDiscontinuationDate } from '../utils/reportUtils';
 import { studentsInClass, NO_CLASS } from '../utils/reportClasses';
 import { useReportClasses } from '../utils/useReportClasses';
@@ -13,6 +13,16 @@ import StudentAdmissionForm from './StudentAdmissionForm';
 import { formatPhones } from '../../../functions/src/shared/phone.mjs';
 import { studentsWithPhoneIssues } from '../utils/phoneIssues';
 import { PHONE_HELP } from '../utils/phoneFields';
+import Button from '../ui/Button';
+import Alert from '../ui/Alert';
+import Segmented from '../ui/Segmented';
+import { EmptyState } from '../ui/Layout';
+import { controlClass } from '../ui/styles';
+
+const WINGS = [
+  { value: 'preschool', label: 'Preschool' },
+  { value: 'tuition', label: 'Tuition' },
+];
 import { access } from '../utils/access';
 
 export default function StudentDirectory() {
@@ -105,10 +115,7 @@ export default function StudentDirectory() {
 
   if (!canView) {
     return (
-      <div className="bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800 p-8 rounded-xl text-center">
-        <h3 className="text-xl font-bold text-brand-text mb-2">Access Denied</h3>
-        <p className="text-brand-text-dim">You do not have permission to view the Student Directory.</p>
-      </div>
+      <Alert tone="error" title="Access Denied">You do not have permission to view the Student Directory.</Alert>
     );
   }
 
@@ -134,33 +141,26 @@ export default function StudentDirectory() {
       
       <div className="bg-brand-card border border-brand-card-border rounded-xl shadow-sm overflow-hidden">
         <div className="p-4 md:p-6 border-b border-brand-card-border flex flex-col lg:flex-row justify-between gap-4">
-          <div className="flex bg-black/5 dark:bg-white/5 rounded-lg p-1 self-start">
-            <button onClick={() => setWingFilter('preschool')} className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${wingFilter === 'preschool' ? 'bg-white dark:bg-brand-card shadow-sm text-brand-text' : 'text-brand-text-dim hover:text-brand-text'}`}>Preschool</button>
-            <button onClick={() => setWingFilter('tuition')} className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${wingFilter === 'tuition' ? 'bg-white dark:bg-brand-card shadow-sm text-brand-text' : 'text-brand-text-dim hover:text-brand-text'}`}>Tuition</button>
-          </div>
+          <Segmented options={WINGS} value={wingFilter} onChange={setWingFilter} ariaLabel="Wing" className="self-start" />
           
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1 lg:justify-end">
-            <div className="flex bg-black/5 dark:bg-white/5 rounded-lg p-1 self-start">
-              {[
-                { id: 'active', label: `On rolls (${activeCount})` },
-                { id: 'discontinued', label: `Discontinued (${discontinuedCount})` },
-                { id: 'all', label: 'All' }
-              ].map(opt => (
-                <button
-                  key={opt.id}
-                  onClick={() => setStatusFilter(opt.id)}
-                  className={`px-3 py-2 sm:py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${statusFilter === opt.id ? 'bg-white dark:bg-brand-card shadow-sm text-brand-text' : 'text-brand-text-dim hover:text-brand-text'}`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              options={[
+                { value: 'active', label: `On rolls (${activeCount})` },
+                { value: 'discontinued', label: `Discontinued (${discontinuedCount})` },
+                { value: 'all', label: 'All' }
+              ]}
+              value={statusFilter}
+              onChange={setStatusFilter}
+              ariaLabel="Which students"
+              className="self-start max-w-full"
+            />
             {wingFilter === 'preschool' && (
               <select
                 value={classFilter}
                 onChange={(e) => setClassFilter(e.target.value)}
                 aria-label="Filter by class"
-                className="bg-brand-bg border border-brand-card-border rounded-md py-2 sm:py-1.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary text-brand-text"
+                className={controlClass}
               >
                 <option value="">All classes</option>
                 {classes.map(c => <option key={c} value={c}>{c}</option>)}
@@ -171,26 +171,21 @@ export default function StudentDirectory() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-text-dim" size={16} />
               <input 
                 type="text" placeholder="Search by name..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
-                className="bg-brand-bg border border-brand-card-border rounded-md py-1.5 pl-9 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary w-full sm:w-64 text-brand-text"
+                aria-label="Search by name"
+                className={`${controlClass} pl-9 w-full sm:w-64`}
               />
             </div>
             {canEdit && (
               <div className="flex flex-col sm:flex-row gap-2">
                 {wingFilter === 'preschool' && (
-                  <button 
-                    onClick={() => setAddingStudentType('preschool')}
-                    className="flex items-center justify-center gap-2 bg-brand-primary hover:bg-brand-primary-hover text-white px-3 md:px-4 py-2 rounded-md font-medium text-sm transition-colors shadow-sm whitespace-nowrap"
-                  >
-                    <UserPlus size={16} /> Preschool Admission
-                  </button>
+                  <Button variant="primary" icon={UserPlus} onClick={() => setAddingStudentType('preschool')} className="whitespace-nowrap">
+                    Preschool Admission
+                  </Button>
                 )}
                 {wingFilter === 'tuition' && (
-                  <button 
-                    onClick={() => setAddingStudentType('tuition')}
-                    className="flex items-center justify-center gap-2 bg-brand-secondary hover:brightness-95 text-white px-3 md:px-4 py-2 rounded-md font-medium text-sm transition-colors shadow-sm whitespace-nowrap"
-                  >
-                    <UserPlus size={16} /> Tuition Admission
-                  </button>
+                  <Button variant="primary" icon={UserPlus} onClick={() => setAddingStudentType('tuition')} className="whitespace-nowrap bg-brand-secondary! hover:bg-brand-secondary! hover:brightness-95">
+                    Tuition Admission
+                  </Button>
                 )}
               </div>
             )}
@@ -198,31 +193,29 @@ export default function StudentDirectory() {
         </div>
 
         {phoneIssueCount > 0 && (
-          <div className="px-4 md:px-6 py-3 border-b border-amber-500/20 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2" role="status">
-            <div className="flex items-start gap-2 text-sm text-amber-800 dark:text-amber-300">
-              <AlertTriangle size={16} className="shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold">
-                  {phoneIssueCount === 1 ? '1 student has a phone number' : `${phoneIssueCount} students have phone numbers`} that need fixing
-                </p>
-                {showingPhoneIssues && <p className="text-xs mt-0.5 text-amber-700 dark:text-amber-400">Open a student and edit the number. {PHONE_HELP}</p>}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setPhoneFilter(f => !f)}
-              aria-pressed={showingPhoneIssues}
-              className="self-start sm:self-auto shrink-0 px-3 py-1.5 rounded-md text-xs font-bold border border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/15 transition-colors"
-            >
-              {showingPhoneIssues ? 'Show everyone' : 'Show them'}
-            </button>
-          </div>
+          <Alert
+            tone="warning"
+            className="rounded-none border-x-0 border-t-0 px-4 md:px-6"
+            title={`${phoneIssueCount === 1 ? '1 student has a phone number' : `${phoneIssueCount} students have phone numbers`} that need fixing`}
+            action={
+              <Button
+                size="sm"
+                onClick={() => setPhoneFilter(f => !f)}
+                aria-pressed={showingPhoneIssues}
+                className="font-bold bg-transparent! border-amber-500/40! text-amber-800! dark:text-amber-300! hover:bg-amber-500/15!"
+              >
+                {showingPhoneIssues ? 'Show everyone' : 'Show them'}
+              </Button>
+            }
+          >
+            {showingPhoneIssues && <p className="text-xs">Open a student and edit the number. {PHONE_HELP}</p>}
+          </Alert>
         )}
 
         {/* Directory Grid/List */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 p-6">
           {filteredStudents.length === 0 ? (
-            <div className="col-span-full py-12 text-center text-brand-text-dim">No students match your criteria.</div>
+            <EmptyState className="col-span-full" icon={Search} title="No students match your criteria." />
           ) : (
             filteredStudents.map(student => (
               <div 

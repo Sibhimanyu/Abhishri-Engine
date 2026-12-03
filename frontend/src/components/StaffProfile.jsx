@@ -3,13 +3,17 @@ import React, { useState, useEffect } from 'react';
 import { doc, setDoc, deleteField, serverTimestamp } from 'firebase/firestore';
 import { getDoc } from '../utils/firestoreRead';
 import { firestore } from '../firebase';
-import { ArrowLeft, Edit3, MapPin, Phone, Mail, User, Briefcase, HeartPulse, DollarSign, Wallet, Save, X, Calendar, UserMinus, UserCheck, Loader, Star } from 'lucide-react';
+import { ArrowLeft, Edit3, MapPin, Phone, Mail, User, Briefcase, HeartPulse, DollarSign, Wallet, Save, X, Calendar, UserMinus, UserCheck, Star, UserX } from 'lucide-react';
 import { calculateNakshatra, TAMIL_NATCHATRAMS, TAMIL_MONTHS } from '../utils/astrologyApi';
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
 import { notify, confirm } from '../ui/dialogs';
 import { identityOf } from '../utils/identity';
 import PhoneField from '../ui/PhoneField';
+import Button from '../ui/Button';
+import { Field } from '../ui/Field';
+import { EmptyState } from '../ui/Layout';
+import { controlClass } from '../ui/styles';
 import { storePhoneFields } from '../utils/phoneFields';
 import { formatPhones } from '../../../functions/src/shared/phone.mjs';
 
@@ -301,86 +305,51 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
 
   if (!profile && !loading) {
     return (
-      <div className="flex flex-col justify-center items-center h-full min-h-[50vh] text-center space-y-4">
-        <div className="p-4 rounded-full bg-red-100 text-red-600 dark:bg-red-900/20">
-          <X size={32} />
-        </div>
-        <div>
-          <h2 className="text-xl font-bold text-brand-text">Access Denied or Profile Not Found</h2>
-          <p className="text-brand-text-dim text-sm mt-2 max-w-md">We couldn't load this profile. Your permissions may have been recently changed or revoked, or the profile no longer exists.</p>
-        </div>
-        <button 
-          onClick={onBack}
-          className="mt-4 px-4 py-2 bg-brand-primary hover:bg-brand-primary-hover text-white rounded-md text-sm font-bold transition-colors"
-        >
-          Return to Directory
-        </button>
-      </div>
+      <EmptyState
+        className="min-h-[50vh]"
+        icon={UserX}
+        title="Access Denied or Profile Not Found"
+        hint="We couldn't load this profile. Your permissions may have been recently changed or revoked, or the profile no longer exists."
+        action={<Button variant="primary" onClick={onBack}>Return to Directory</Button>}
+      />
     );
   }
 
-  const inputClass = "w-full bg-brand-bg border border-brand-card-border rounded-lg px-3 py-1.5 text-brand-text text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary transition-all";
+  const inputClass = `w-full ${controlClass}`;
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
       {/* Header / Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <button 
-          onClick={onBack}
-          disabled={saving}
-          className="flex items-center gap-2 text-brand-text-dim hover:text-brand-text transition-colors font-medium bg-black/5 dark:bg-white/5 px-3 py-2 whitespace-nowrap rounded-lg disabled:opacity-50"
-        >
-          <ArrowLeft size={18} /> <span className="sm:hidden">Back</span><span className="hidden sm:inline">Back to Directory</span>
-        </button>
+        <Button icon={ArrowLeft} onClick={onBack} disabled={saving} className="whitespace-nowrap">
+          <span className="sm:hidden">Back</span><span className="hidden sm:inline">Back to Directory</span>
+        </Button>
         {canEdit && (
           <div className="flex flex-wrap items-center gap-2">
             {isEditing ? (
               <>
                 {isAdmin && !hasLeft && (
-                  <button 
-                    onClick={handleMarkLeft}
-                    disabled={saving}
-                    className="flex items-center gap-1.5 whitespace-nowrap bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 dark:bg-red-900/20 dark:border-red-900/30 dark:hover:bg-red-900/40 px-4 py-2 rounded-md font-medium text-sm transition-colors shadow-sm disabled:opacity-50"
-                  >
-                    <UserMinus size={16} /> Mark as left
-                  </button>
+                  <Button variant="danger" icon={UserMinus} onClick={handleMarkLeft} disabled={saving} className="whitespace-nowrap">
+                    Mark as left
+                  </Button>
                 )}
-                <button 
-                  onClick={() => setIsEditing(false)}
-                  disabled={saving}
-                  className="flex items-center gap-1.5 whitespace-nowrap bg-brand-bg border border-brand-card-border hover:bg-black/5 dark:hover:bg-white/5 px-4 py-2 rounded-md font-medium text-sm transition-colors text-brand-text shadow-sm disabled:opacity-50"
-                >
-                  <X size={16} /> Cancel
-                </button>
-                <button 
-                  onClick={handleSave}
-                  disabled={saving}
-                  className="flex items-center justify-center gap-1.5 bg-brand-primary hover:bg-brand-primary-hover text-white px-4 py-2 rounded-md font-bold text-sm transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed min-w-[140px]"
-                >
-                  {saving ? (
-                    <><Loader className="animate-spin" size={16} /> Saving...</>
-                  ) : (
-                    <><Save size={16} /> Save Changes</>
-                  )}
-                </button>
+                <Button icon={X} onClick={() => setIsEditing(false)} disabled={saving} className="whitespace-nowrap">
+                  Cancel
+                </Button>
+                <Button variant="primary" icon={Save} onClick={handleSave} loading={saving} className="min-w-[140px]">
+                  {saving ? 'Saving...' : 'Save Changes'}
+                </Button>
               </>
             ) : (
               <>
               {isAdmin && hasLeft && (
-                <button 
-                  onClick={handleMarkReturned}
-                  disabled={saving}
-                  className="flex items-center gap-2 whitespace-nowrap bg-brand-bg border border-brand-card-border hover:bg-black/5 dark:hover:bg-white/5 px-4 py-2 rounded-md font-medium text-sm transition-colors text-brand-text shadow-sm disabled:opacity-50"
-                >
-                  <UserCheck size={16} /> Mark as returned
-                </button>
+                <Button icon={UserCheck} onClick={handleMarkReturned} disabled={saving} className="whitespace-nowrap">
+                  Mark as returned
+                </Button>
               )}
-              <button 
-                onClick={() => setIsEditing(true)}
-                className="flex items-center gap-2 bg-brand-bg border border-brand-card-border hover:bg-black/5 dark:hover:bg-white/5 px-4 py-2 rounded-md font-medium text-sm transition-colors text-brand-text shadow-sm"
-              >
-                <Edit3 size={16} /> Edit Profile
-              </button>
+              <Button icon={Edit3} onClick={() => setIsEditing(true)}>
+                Edit Profile
+              </Button>
               </>
             )}
           </div>
@@ -395,8 +364,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         <div className="flex-1 w-full text-center md:text-left">
           {isEditing ? (
             <div className="space-y-4 max-w-xl">
-              <div>
-                <label className="text-xs font-bold text-brand-text-dim uppercase block mb-1">Full Name</label>
+              <Field label="Full Name" labelClassName="text-xs font-bold text-brand-text-dim uppercase block mb-1">
                 <input 
                   type="text" 
                   value={editForm.name} 
@@ -404,10 +372,9 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
                   className={`${inputClass} text-lg font-bold`}
                   placeholder="Enter Full Name"
                 />
-              </div>
+              </Field>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-bold text-brand-text-dim uppercase block mb-1">Designation</label>
+                <Field label="Designation" labelClassName="text-xs font-bold text-brand-text-dim uppercase block mb-1">
                   <input 
                     type="text" 
                     value={editForm.designation} 
@@ -415,9 +382,9 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
                     className={inputClass}
                     placeholder="e.g. Lead Teacher"
                   />
-                </div>
-                <div className="col-span-1 sm:col-span-2">
-                  <label className="text-xs font-bold text-brand-text-dim uppercase block mb-2">Program Assignment</label>
+                </Field>
+                <fieldset className="col-span-1 sm:col-span-2">
+                  <legend className="text-xs font-bold text-brand-text-dim uppercase block mb-2">Program Assignment</legend>
                   <div className="flex gap-4">
                     <label className="flex items-center gap-2 cursor-pointer bg-black/5 dark:bg-white/5 border border-brand-card-border px-3 py-2 rounded-lg hover:border-brand-primary transition-colors">
                       <input 
@@ -438,7 +405,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
                       <span className="text-sm font-bold text-brand-text">Tuition</span>
                     </label>
                   </div>
-                </div>
+                </fieldset>
               </div>
             </div>
           ) : (
@@ -512,8 +479,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
                     </label>
                   </div>
                 )}
-                <div>
-                  <label className="text-brand-text-dim text-xs block mb-1">Blood Group</label>
+                <Field label="Blood Group" labelClassName="text-brand-text-dim text-xs block mb-1">
                   <input 
                     type="text" 
                     value={editForm.bloodGroup} 
@@ -521,20 +487,18 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
                     className={inputClass} 
                     placeholder="e.g. O+, A-"
                   />
-                </div>
+                </Field>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-brand-text-dim text-xs block mb-1">Joining Date</label>
+                <Field label="Joining Date" labelClassName="text-brand-text-dim text-xs block mb-1">
                   <input 
                     type="date" 
                     value={editForm.joiningDate} 
                     onChange={e => setEditForm({...editForm, joiningDate: e.target.value})} 
                     className={inputClass} 
                   />
-                </div>
-                <div>
-                  <label className="text-brand-text-dim text-xs block mb-1">Wing / Unit</label>
+                </Field>
+                <Field label="Wing / Unit" labelClassName="text-brand-text-dim text-xs block mb-1">
                   <select 
                     value={editForm.wing} 
                     onChange={e => setEditForm({...editForm, wing: e.target.value})} 
@@ -546,10 +510,9 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
                     <option value="admin">Administration</option>
                     <option value="operations">Operations</option>
                   </select>
-                </div>
+                </Field>
               </div>
-              <div>
-                <label className="text-brand-text-dim text-xs block mb-1">Home Address</label>
+              <Field label="Home Address" labelClassName="text-brand-text-dim text-xs block mb-1">
                 <textarea 
                   rows={3} 
                   value={editForm.address} 
@@ -557,7 +520,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
                   className={`${inputClass} resize-none`}
                   placeholder="Street Address, City, State, ZIP"
                 />
-              </div>
+              </Field>
             </div>
           ) : (
             <div className="space-y-4 text-sm">
@@ -637,8 +600,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
           </h3>
           {isEditing ? (
             <div className="space-y-4 text-sm">
-              <div>
-                <label className="text-brand-text-dim text-xs block mb-1">Emergency Contact Details</label>
+              <Field label="Emergency Contact Details" labelClassName="text-brand-text-dim text-xs block mb-1">
                 <input 
                   type="text" 
                   value={editForm.emergencyContact} 
@@ -646,7 +608,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
                   className={inputClass} 
                   placeholder="e.g. Jane Doe (Spouse) - 9876543210"
                 />
-              </div>
+              </Field>
             </div>
           ) : (
             <div className="bg-orange-50 dark:bg-orange-950/20 p-5 rounded-xl border border-orange-100 dark:border-orange-900/30 flex items-center gap-4">
