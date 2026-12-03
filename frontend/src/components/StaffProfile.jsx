@@ -13,10 +13,8 @@ import Button from '../ui/Button';
 import { ProfileShell, EmptyState } from '../ui/Layout';
 import StaffForm from './StaffDetails';
 import { storePhoneFields } from '../utils/phoneFields';
-import { isEmailOnlyAccess } from '../../../functions/src/shared/signInRules.mjs';
 import { access as accessOf } from '../utils/access';
-import { accessRoleOf, planRoleChange, effectiveAccess, appRoleFor, arattaiRoleFor } from '../utils/userAccess';
-import { saveUserAccess } from '../utils/saveUserAccess';
+import { accessRoleOf, roleOf, emailSignInOf, planAccessSave, accessAuditEntry } from '../utils/userAccess';
 import { deletionBlock } from '../utils/staffDeletion';
 
 export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
@@ -48,8 +46,8 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
   const isAdmin = accessOf(userData).isAdmin;
   const feesPerms = userData?.permissions?.fees_accounting || {};
   
-  // They can view their own wallet if they have the perm and it's their profile
-  const isOwnProfile = profile && currentUser?.email && profile.email?.toLowerCase() === currentUser.email.toLowerCase();
+  // Their own profile: the signed-in person's staff record (AuthContext, shared/person.mjs).
+  const isOwnProfile = !!userData?.staffId && userData.staffId === uid;
   const canViewOwnWallet = feesPerms.wallet_view_own && isOwnProfile;
   
   // Can they see the financials block?
@@ -98,24 +96,28 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
     fetchStaffProfile();
   }, [uid, defaultName]);
 
-  // Admins and front office sign in with email only (shared/signInRules.mjs, enforced by the
-  // server); their profile doesn't offer an Arattai code.
+  // Their email account (allowed_users/{email}), for the role and email sign-in of older records
+  // that don't hold them yet. Read where the rules allow it; otherwise unknown.
   const accessEmail = (profile?.email || '').toLowerCase().trim();
   const [access, setAccess] = useState({ email: null, data: null });
   useEffect(() => {
-    if (!accessEmail || !isAdmin) return undefined;
+    if (!accessEmail) return undefined;
     let live = true;
     getDoc(doc(firestore, 'allowed_users', accessEmail))
       .then((snap) => { if (live) setAccess({ email: accessEmail, data: snap.exists() ? snap.data() : null }); })
-      .catch((err) => notify(`Couldn't read ${accessEmail}'s access: ${err.message}`, 'error'));
+      .catch((err) => {
+        if (err?.code === 'permission-denied') return; // not theirs to see: stays unknown
+        notify(`Couldn't read ${accessEmail}'s access: ${err.message}`, 'error');
+      });
     return () => { live = false; };
-  }, [accessEmail, isAdmin]);
-  const emailKeyed = !!profile?.email && String(uid).toLowerCase() === profile.email.toLowerCase();
-  const accessKnown = access.email === accessEmail;
-  // Your own access is never changed from your own profile (you could lock yourself out).
-  const accessState = !isAdmin || !accessKnown ? undefined : (!access.data ? 'none' : (isOwnProfile ? 'own' : 'doc'));
-  // The email account's role; for someone with no email account, their Arattai role.
-  const accessRole = emailKeyed ? accessRoleOf(access.data) : arattaiRoleFor(profile);
+  }, [accessEmail]);
+  const accessKnown = !accessEmail || access.email === accessEmail;
+  const emailAccount = accessKnown && accessEmail ? access.data : null;
+  // Access is changed only by an admin, and never on their own profile (they could lock themselves out).
+  const accessState = !isAdmin || !accessKnown ? undefined : (isOwnProfile ? 'own' : 'edit');
+  // The role and email sign-in live on the staff record; older records fall back to the account.
+  const accessRole = roleOf(profile, emailAccount);
+  const emailSignIn = accessKnown ? emailSignInOf(profile, emailAccount) : profile?.emailSignIn === true;
 
   useEffect(() => {
     if (profile) {
@@ -137,13 +139,11 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         address: profile.address || '',
         emergencyContact: profile.emergencyContact || '',
         arattaiSignIn: profile.arattaiSignIn === true,
+        emailSignIn,
         accessRole
       });
     }
-  }, [profile, isEditing, accessRole]);
-
-  // Email-only follows the role picked while editing (the same rule the server enforces).
-  const emailOnly = accessKnown && isEmailOnlyAccess(isEditing && access.data ? effectiveAccess(access.data, editForm.accessRole) : access.data);
+  }, [profile, isEditing, accessRole, emailSignIn]);
 
   const handleSave = async () => {
     if (!editForm.name.trim()) {
@@ -157,25 +157,28 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
       notify(phones.error, 'error');
       return;
     }
-    const { accessRole: pickedRole, ...staffForm } = editForm;
-    const saved = { ...staffForm, ...phones.updates };
-    const roleChange = isAdmin && !isOwnProfile && !hasLeft && emailKeyed && access.data ? planRoleChange(access.data, pickedRole) : null;
-    const appRole = appRoleFor(pickedRole);
+    // The profile's own fields (access is planned separately below).
+    const saved = { ...editForm, ...phones.updates };
+    delete saved.accessRole;
+    delete saved.emailSignIn;
+    // Access (role, email and code sign-in) goes on the staff record; the server copies it onto
+    // their accounts (staffAccessTrigger). Only an admin, never on their own profile.
+    const editAccess = accessState === 'edit' && !hasLeft;
+    const accessPlan = editAccess ? planAccessSave({ profile, emailAccount, form: { ...editForm, phone: saved.phone } }) : null;
+    if (accessPlan?.error) {
+      notify(accessPlan.error, 'error');
+      return;
+    }
     try {
       setSaving(true);
-      const emailLower = editForm.email.toLowerCase();
-      const signInAllowed = !hasLeft && !emailOnly && editForm.arattaiSignIn === true && !!(editForm.phone || '').trim();
-      
-      // The role first: if it fails nothing else is saved. Same write and log as User Access.
-      if (roleChange) {
-        await saveUserAccess({
-          email: accessEmail,
-          displayName: access.data.displayName ?? editForm.name,
-          ...roleChange,
-          existing: access.data,
-          performedBy: currentUser?.email,
-        });
-        setAccess({ email: accessEmail, data: { ...access.data, ...roleChange } });
+      const emailLower = (editAccess ? editForm.email : profile?.email || '').trim().toLowerCase();
+      // Each person has their own email: another record with it is someone else.
+      if (emailLower && emailLower !== (profile?.email || '').trim().toLowerCase()) {
+        const taken = (await getDocs(query(collection(firestore, 'staff'), where('email', '==', emailLower)))).docs.find(d => d.id !== uid);
+        if (taken) {
+          notify(`${taken.data().name || 'Another staff member'} already has ${emailLower}.`, 'error');
+          return;
+        }
       }
 
       const staffRef = doc(firestore, 'staff', uid);
@@ -196,16 +199,15 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         bloodGroup: editForm.bloodGroup || '',
         address: editForm.address || '',
         emergencyContact: editForm.emergencyContact || '',
-        // Admin-only, and only for someone with a phone to send the code to.
-        ...(isAdmin ? { arattaiSignIn: signInAllowed } : {}),
-        // The Arattai account's role. With an email account it matches that account's role
-        // (when teacher/staff); an admin/front-office email account has no Arattai sign-in.
-        ...(isAdmin && appRole && (signInAllowed || profile?.appRole != null) ? { appRole } : {}),
+        ...(accessPlan ? accessPlan.fields : {}),
         updatedAt: serverTimestamp(),
       }, { merge: true });
 
-      // Switching sign-in off is enforced by the server (revokeStaffAccess): it removes the
-      // teacher's account record and ends their sessions.
+      // The server (staffAccessTrigger) makes, updates or removes their accounts from this:
+      // switching sign-in off removes the account and ends their sessions.
+      if (accessPlan?.audit) {
+        logAudit(accessAuditEntry({ staffId: uid, name: editForm.name, changes: accessPlan.audit, performedBy: currentUser?.email }));
+      }
 
       const changedFields = {};
       Object.keys(saved).forEach(key => {
@@ -214,7 +216,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         }
       });
 
-      setProfile({ ...profile, ...saved, ...(isAdmin && appRole && (signInAllowed || profile?.appRole != null) ? { appRole } : {}), ...(isAdmin ? { arattaiSignIn: signInAllowed } : { arattaiSignIn: profile?.arattaiSignIn === true }), id: uid });
+      setProfile({ ...profile, ...saved, email: emailLower, ...(accessPlan ? accessPlan.fields : {}), id: uid });
       setIsEditing(false);
 
       if (Object.keys(changedFields).length > 0) {
@@ -223,6 +225,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
           module: 'staff_directory',
           targetId: uid,
           targetName: editForm.name,
+          staffId: uid,
           performedBy: currentUser?.email,
           details: { changedFields }
         });
@@ -288,6 +291,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         action: 'STAFF_MARKED_LEFT',
         module: 'staff_directory',
         targetId: uid,
+        staffId: uid,
         targetName: name,
         performedBy: currentUser?.email || by,
         details: { email: profile?.email || null, designation: profile?.designation || null }
@@ -324,6 +328,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         action: 'STAFF_RETURNED',
         module: 'staff_directory',
         targetId: uid,
+        staffId: uid,
         targetName: name,
         performedBy: currentUser?.email || by,
         details: { email: profile?.email || null }
@@ -363,6 +368,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         action: 'STAFF_DELETED',
         module: 'staff_directory',
         targetId: uid,
+        staffId: uid,
         targetName: name,
         performedBy: currentUser?.email || identityOf(currentUser, userData).id,
         details: { email: email || null, phone: profile?.phone || null, designation: profile?.designation || null, leftAt: profile?.leftAt || null }
@@ -398,8 +404,8 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
   }
 
   const setField = (name, value) => setEditForm(prev => ({ ...prev, [name]: value }));
-  // App access isn't on the staff record: it comes from their account (accessRole), in view mode too.
-  const shown = isEditing ? editForm : { ...profile, accessRole };
+  // Older records keep their role and email sign-in on the account: shown from there (roleOf).
+  const shown = isEditing ? editForm : { ...profile, accessRole, emailSignIn };
 
   const actions = canEdit && (isEditing ? (
     <>
@@ -427,8 +433,6 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         onChange={setField}
         isAdmin={isAdmin}
         hasLeft={hasLeft}
-        emailOnly={emailOnly}
-        emailKeyed={emailKeyed}
         accessState={accessState}
         canSeeFinancials={canSeeFinancials}
         onSuggest={handleSuggestNakshatra}

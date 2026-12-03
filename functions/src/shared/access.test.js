@@ -12,12 +12,21 @@ const docs = {
   "allowed_users/orphan@x.in": {email: "orphan@x.in", role: "librarian"},
   "allowed_users/granted@x.in": {email: "granted@x.in", role: "librarian", permissions: {attendance: {view: true}}},
   "permission_groups/pro": {permissions: {fees_accounting: {trans_add: true}, student_directory: {view: true}}},
+  "allowed_users/teacher_Gen1": {role: "teacher", staffId: "Gen1"},
+  "permission_groups/teacher": {permissions: {}},
+  "staff/admin@x.in": {name: "Admin", email: "admin@x.in"},
+  "staff/Gen1": {name: "Lakshmi", phone: "9800000001", arattaiSignIn: true},
+  "staff/Gen2": {name: "Sathya", email: "pro@x.in"},
 };
+const inCollection = (c) => Object.entries(docs).filter(([k]) => k.startsWith(`${c}/`));
 const admin = require("firebase-admin");
 Object.defineProperty(admin, "firestore", {
   value: () => ({
     collection: (c) => ({
       doc: (id) => ({get: async () => ({exists: !!docs[`${c}/${id}`], data: () => docs[`${c}/${id}`]})}),
+      where: (field, op, value) => ({limit: () => ({get: async () => ({
+        docs: inCollection(c).filter(([, v]) => v[field] === value).map(([k, v]) => ({id: k.split("/")[1], data: () => v})),
+      })})}),
     }),
   }),
   configurable: true,
@@ -55,4 +64,11 @@ test("direct grants on the user's record still apply when the group is missing",
 
 test("no staff record means no access at all", async () => {
   assert.strictEqual(await resolveAccess(authFor("nobody@x.in")), null);
+});
+
+test("the caller's staffId: by the record keyed by email, by the email field, by the code account", async () => {
+  assert.strictEqual((await resolveAccess(authFor("admin@x.in"))).staffId, "admin@x.in");
+  assert.strictEqual((await resolveAccess(authFor("pro@x.in"))).staffId, "Gen2");
+  assert.strictEqual((await resolveAccess({uid: "teacher_Gen1", token: {firebase: {sign_in_provider: "custom"}, via: "arattai-teacher"}})).staffId, "Gen1");
+  assert.strictEqual((await resolveAccess(authFor("orphan@x.in"))).staffId, null);
 });

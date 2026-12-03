@@ -1,7 +1,10 @@
-// How someone's app access (allowed_users/{email}: role, isAdmin) is read, decided and recorded,
-// in one place. Used by User Access (Settings) and by the staff form's "App access" choice, so
-// both write the same fields and log the same way (docs/roles-and-permissions.md).
+// Someone's app access, as the staff profile shows and edits it. Access lives on the staff
+// record (the person: functions/src/shared/person.mjs): `appRole` (their role), `emailSignIn`
+// and `arattaiSignIn`. The server copies it onto their sign-in accounts
+// (functions/src/auth/staffAccessTrigger.js); nobody writes allowed_users from the web app.
+// See docs/roles-and-permissions.md and docs/adr/0008-staff-record-is-the-person.md.
 import { isEmailOnlyAccess, arattaiRoleFor } from '../../../functions/src/shared/signInRules.mjs';
+import { roleOf } from '../../../functions/src/shared/person.mjs';
 
 /** The roles the staff form offers, with the one-liners from "Roles in plain words". */
 export const ACCESS_ROLES = [
@@ -14,9 +17,6 @@ export const ACCESS_ROLES = [
 /** The roles an Arattai-code account can have (admins and front office are email-only). */
 export const ARATTAI_ROLES = ['teacher', 'staff'];
 
-/** The staff record's appRole for a picked role: teacher/staff as picked, otherwise undefined (not an Arattai role). */
-export const appRoleFor = (role) => (ARATTAI_ROLES.includes(role) ? role : undefined);
-
 /** The tiles for an Arattai-only person: Teacher and Staff open, Front office and Admin shut with the email-only reason. */
 export function arattaiAccessOptions() {
   return ACCESS_ROLES.map((r) => (ARATTAI_ROLES.includes(r.value) ? r : { ...r, disabled: true, reason: EMAIL_ONLY_REASON }));
@@ -24,7 +24,7 @@ export function arattaiAccessOptions() {
 
 export const EMAIL_ONLY_REASON = 'Admins and front office sign in with email only, because their accounts reach fees.';
 
-export { arattaiRoleFor };
+export { arattaiRoleFor, roleOf };
 
 /** Which role an access record shows as: Super Admin (isAdmin) people show as Admin. */
 export function accessRoleOf(access) {
@@ -33,41 +33,61 @@ export function accessRoleOf(access) {
   return access.role || 'staff';
 }
 
-/**
- * The role and isAdmin the record would hold after picking `role` on the tiles, or null when
- * that changes nothing. Picking Admin keeps the record's own isAdmin flag (as the User Access
- * screen's role list does); picking anything else must clear it, or they would stay Admin.
- */
-export function planRoleChange(existing, role) {
-  if (!role || accessRoleOf(existing) === role) return null;
-  return { role, isAdmin: role === 'admin' ? existing?.isAdmin === true : false };
-}
-
-/** The access the record has once `role` is picked (for rules such as email-only). */
-export function effectiveAccess(existing, role) {
-  const change = planRoleChange(existing, role);
-  return change ? { ...(existing || {}), ...change } : existing || null;
-}
-
 /** Whether picking `role` rules out an Arattai code (admins and front office: email only). */
 export const roleIsEmailOnly = (role) => isEmailOnlyAccess({ role });
 
-/** The allowed_users document the User Access screen writes (merge). */
-export function accessDocData({ email, displayName, role, isAdmin, now = new Date().toISOString() }) {
-  return { email, displayName: displayName || '', role, isAdmin: !!isAdmin, updatedAt: now };
+/**
+ * Whether the person signs in with email: the record's own `emailSignIn` when it has one, else
+ * (older records) whether their email account exists.
+ */
+export function emailSignInOf(staff, emailAccount) {
+  if (staff?.emailSignIn === true || staff?.emailSignIn === false) return staff.emailSignIn;
+  return !!emailAccount;
 }
 
-/** The audit entry for every access-level change: explicit before/after on role and isAdmin. */
-export function accessAuditEntry({ email, displayName, role, isAdmin, existing, performedBy }) {
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * What saving the profile's access choices writes to the staff record, decided in one place.
+ * profile: the staff record as read; emailAccount: allowed_users/{email} data or null;
+ * form: { email, phone, emailSignIn, arattaiSignIn, accessRole }.
+ * Returns { error } or { error: null, fields, audit } where `fields` are the staff fields to
+ * merge and `audit` is { from, to } of what changed (null when nothing did).
+ */
+export function planAccessSave({ profile, emailAccount, form }) {
+  const email = String(form.email || '').trim().toLowerCase();
+  const hasPhone = !!String(form.phone || '').trim();
+  const emailSignIn = form.emailSignIn === true;
+  if (emailSignIn && !EMAIL_RE.test(email)) return { error: 'Enter the email they sign in with.' };
+  const picked = ACCESS_ROLES.some((r) => r.value === form.accessRole) ? form.accessRole : null;
+  // Code sign-in only: Teacher or Staff.
+  const role = !emailSignIn && picked && !ARATTAI_ROLES.includes(picked) ? 'teacher' : picked;
+  const arattaiSignIn = form.arattaiSignIn === true && hasPhone && !roleIsEmailOnly(role);
+
+  const before = {
+    role: roleOf(profile, emailAccount),
+    emailSignIn: emailSignInOf(profile, emailAccount),
+    arattaiSignIn: profile?.arattaiSignIn === true,
+  };
+  const anySignIn = emailSignIn || arattaiSignIn;
+  const fields = { emailSignIn, arattaiSignIn };
+  // A role is kept only for someone who can sign in (or already had one on the record).
+  if (role && (anySignIn || profile?.appRole != null)) fields.appRole = role;
+  const after = { role: fields.appRole ?? before.role, emailSignIn, arattaiSignIn };
+  const changed = Object.keys(after).filter((k) => after[k] !== before[k]);
+  const audit = changed.length ? Object.fromEntries(changed.map((k) => [k, { from: before[k] ?? null, to: after[k] ?? null }])) : null;
+  return { error: null, fields, audit };
+}
+
+/** The audit entry for an access change on the staff record (by staffId, with before/after). */
+export function accessAuditEntry({ staffId, name, changes, performedBy }) {
   return {
-    action: existing ? 'USER_ACCESS_UPDATED' : 'USER_ACCESS_CREATED',
+    action: 'USER_ACCESS_UPDATED',
     module: 'staff_directory',
-    targetId: email,
-    targetName: displayName || email,
+    targetId: staffId,
+    targetName: name || staffId,
+    staffId,
     performedBy,
-    details: {
-      role: { from: existing?.role ?? null, to: role },
-      isAdmin: { from: existing?.isAdmin ?? false, to: !!isAdmin },
-    },
+    details: changes,
   };
 }

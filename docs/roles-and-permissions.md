@@ -7,8 +7,13 @@ change a role, update this file in the same PR.
 ## How access is resolved
 
 1. **Access record:** `allowed_users/{email}` (a few older ones are keyed by UID) holds
-   `role`, `isAdmin` and optionally `permissions` (a per-person override). Without a
-   record the person sees "Access Unauthorized".
+   `role`, `isAdmin`, `staffId` (added as the server syncs it) and optionally `permissions`
+   (a per-person override). Without a record the person sees "Access Unauthorized".
+   **The role lives on the staff record** (`staff/{id}.appRole`: teacher, staff, pro or admin),
+   with `emailSignIn` and `arattaiSignIn`. The `revokeStaffAccess` trigger copies it onto the
+   person's accounts (and makes or removes the email account); the rules still read the
+   account copy. A staff record without `appRole` (older records) keeps its account's role.
+   See `docs/adr/0008-staff-record-is-the-person.md` and `functions/src/shared/person.mjs`.
 2. **Admin:** `isAdmin: true` or `role: 'admin'` can do everything, with no permission checks.
 3. **Role group:** otherwise permissions come from `permission_groups/{role}.permissions`.
    In `firestore.rules`, `permFor()` grants an action if the per-person override **or** the
@@ -25,10 +30,13 @@ change a role, update this file in the same PR.
 5. **Roles the app lets in:** `admin`, `staff`, `teacher` and `pro` (the `authorizedRoles`
    list in `frontend/src/App.jsx`). There is a `coordinator` group, but that role is
    **not** in the list, so a coordinator account would be turned away.
-6. **Editing roles:** there is no screen for it. `AdminUserPermissions.jsx` only sets a
-   person's role and Super Admin flag, and shows a summary. Change
-   `permission_groups/{role}` in Firestore (console or a script). The
-   `onPermissionGroupWrite` function then mirrors the change.
+6. **Editing access:** only on the staff profile (Staff Directory, open the person, Edit):
+   the "Sign-in methods" tiles (Email, Code on Arattai) and the "App access" role tiles. An
+   admin can't change their own. Picking Admin keeps an account's Super Admin (`isAdmin`) flag;
+   any other role clears it. Settings > Users is a read-only list of everyone who can sign in,
+   each row opening their profile (or "Add as staff" for an account with no staff record).
+   Permissions per role: change `permission_groups/{role}` in Firestore (console or a script).
+   The `onPermissionGroupWrite` function then mirrors the change.
 7. **Teachers with their own sign-in (Arattai code).** Besides the shared `staff@` email
    login, an admin can let an individual teacher sign in on the web with a one-time code sent
    on Arattai. In Staff Directory, open the teacher, press Edit, and tick "Allow sign-in with
@@ -138,3 +146,8 @@ change a role, update this file in the same PR.
 - 2026-12-03: teachers (Arattai-code sign-in switched on) can also open the Arattai mini app, signed in
   as their staff account; item 7.
 - 2026-12-03: one standard Login screen (Google, Email, Phone number); the "New here?", "forgot password" and "Teacher? Sign in with Arattai" links are gone. The Arattai mini app no longer asks teacher or parent: staff if `admit()` passes, else parent.
+- 2026-12-03: the staff record is the person: the role is `appRole` on the staff record for
+  everyone (not only code sign-in), copied to their accounts by the server; accounts get
+  `staffId`; new staff get generated ids; Settings > Users is read-only; notifications use only
+  the staff record's phone (`configs/arattai_notify.phoneMap` and the account phone copy are no
+  longer read). An `appRole` of admin or pro switches code sign-in off.

@@ -18,63 +18,74 @@ const dateText = (v) => (v ? new Date(v).toLocaleDateString() : '');
 
 const SELECT = 'w-full';
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 /**
  * The whole staff form. values (create): signInEmail / signInArattai booleans. values (edit/view):
- * arattaiSignIn; `emailKeyed` says whether the record is keyed by its email (set when added).
- * values.accessRole is the "App access" choice; in edit/view `accessState` is 'doc' (the person has an
- * allowed_users record), 'none' (keyed by email but no record) or unknown/undefined (not read: non-admins).
- * Admins pick the role; everyone else sees nothing here.
+ * emailSignIn / arattaiSignIn. values.accessRole is the "App access" choice (their role, kept on
+ * the staff record as appRole). In edit/view `accessState` says what the viewer may do with
+ * access: 'edit' (an admin, on someone else's profile), 'own' (an admin on their own profile),
+ * or undefined (not an admin, or not known yet). Admins pick the role; everyone else sees nothing here.
  */
-export default function StaffForm({ mode, values, onChange, isAdmin = false, hasLeft = false, emailOnly: emailOnlyProp = false, emailKeyed = false, accessState, canSeeFinancials = false, onSuggest, suggesting = false }) {
-  let emailOnly = emailOnlyProp;
+export default function StaffForm({ mode, values, onChange, isAdmin = false, hasLeft = false, accessState, canSeeFinancials = false, onSuggest, suggesting = false }) {
   const create = mode === 'create';
   const view = mode === 'view';
   const phoneText = (values.phone || '').trim();
+  const role = values.accessRole || null;
 
-  if (create) emailOnly = !!values.signInEmail && roleIsEmailOnly(values.accessRole);
-  const emailOn = create ? !!values.signInEmail : emailKeyed;
+  const emailOn = create ? !!values.signInEmail : values.emailSignIn === true;
+  // Admins and front office sign in with email only (shared/signInRules.mjs).
+  const emailOnly = (create ? emailOn : true) && !!role && roleIsEmailOnly(role);
   const arattaiOn = create ? !!values.signInArattai : !hasLeft && !emailOnly && values.arattaiSignIn === true && !!phoneText;
   const methods = [emailOn && 'email', arattaiOn && 'arattai'].filter(Boolean);
+  const canEditAccess = create || (isAdmin && accessState === 'edit' && !hasLeft);
 
-  let arattaiReason;
-  if (emailOnly && create) arattaiReason = EMAIL_ONLY_REASON;
+  let lockReason;
   if (!create) {
-    if (emailOnly) arattaiReason = EMAIL_ONLY_REASON;
-    else if (hasLeft) arattaiReason = 'Marked as left. Mark them as returned first.';
-    else if (!isAdmin) arattaiReason = 'Only an admin can change this.';
-    else if (!phoneText) arattaiReason = 'Add a mobile number first. The code is sent to it.';
+    if (!isAdmin) lockReason = 'Only an admin can change this.';
+    else if (accessState === 'own') lockReason = "You can't change your own sign-in or access. Another admin can.";
+    else if (hasLeft) lockReason = 'Marked as left. Mark them as returned first.';
   }
+  let emailReason = create ? undefined : lockReason;
+  if (!create && !emailReason && !EMAIL_RE.test(String(values.email || '').trim())) emailReason = 'Add their email address first.';
+  let arattaiReason = lockReason;
+  if (!arattaiReason && emailOnly) arattaiReason = EMAIL_ONLY_REASON;
+  else if (!arattaiReason && !create && !phoneText) arattaiReason = 'Add a mobile number first. The code is sent to it.';
   const options = [
-    { value: 'email', title: 'Email', description: 'Google or email and password', disabled: !create, reason: 'Set when they were added' },
+    { value: 'email', title: 'Email', description: 'Google or email and password', disabled: !!emailReason, reason: emailReason },
     { value: 'arattai', title: 'Code on Arattai', description: 'A code is sent to their own mobile', disabled: !!arattaiReason, reason: arattaiReason },
   ];
   const onMethods = (next) => {
+    const email = next.includes('email');
     if (create) {
-      onChange('signInEmail', next.includes('email'));
+      onChange('signInEmail', email);
       onChange('signInArattai', next.includes('arattai') && !emailOnly);
     } else {
+      onChange('emailSignIn', email);
       onChange('arattaiSignIn', next.includes('arattai'));
+      // Without email, only Teacher or Staff are possible.
+      if (!email && role && roleIsEmailOnly(role)) onChange('accessRole', 'teacher');
     }
   };
 
-  // App access: the role of their email account. Someone who signs in only with an Arattai
-  // code has Teacher or Staff (staff.appRole); Front office and Admin are email-only.
+  // App access: their role. Someone who signs in only with an Arattai code has Teacher or
+  // Staff; Front office and Admin are email-only.
   const arattaiTiles = arattaiAccessOptions();
-  const arattaiPick = (role) => arattaiRoleFor({ appRole: role });
+  const arattaiPick = (r) => arattaiRoleFor({ appRole: r });
   let access = null;
   if (create) {
-    if (values.signInEmail) access = { value: values.accessRole || 'teacher', readOnly: false };
-    else if (values.signInArattai) access = { value: arattaiPick(values.accessRole), readOnly: false, options: arattaiTiles };
-  } else if (isAdmin) {
-    if (emailKeyed) {
-      if (accessState === 'none') access = { value: null, readOnly: true, note: 'No app access', hint: 'Give access in User Access.' };
-      else if (accessState === 'own') access = { value: values.accessRole, readOnly: true, hint: view ? undefined : "You can't change your own access. Another admin can." };
-      else if (accessState === 'doc') access = { value: values.accessRole, readOnly: view || hasLeft, hint: hasLeft && !view ? 'Marked as left. Mark them as returned first.' : undefined };
-    } else if (arattaiOn || values.arattaiSignIn === true) access = { value: arattaiPick(values.accessRole), readOnly: view || hasLeft, options: arattaiTiles, hint: hasLeft && !view ? 'Marked as left. Mark them as returned first.' : undefined };
+    if (values.signInEmail) access = { value: role || 'teacher', readOnly: false };
+    else if (values.signInArattai) access = { value: arattaiPick(role), readOnly: false, options: arattaiTiles };
+  } else if (isAdmin && accessState) {
+    const readOnly = view || !canEditAccess;
+    const hint = view ? undefined : (accessState === 'own' ? "You can't change your own access. Another admin can." : hasLeft ? 'Marked as left. Mark them as returned first.' : undefined);
+    if (!emailOn && !arattaiOn) access = { value: null, readOnly: true, note: 'No app access', hint: view || !canEditAccess ? undefined : 'Turn on a sign-in method to give them access.' };
+    else if (emailOn) access = { value: role, readOnly, hint };
+    else access = { value: arattaiPick(role), readOnly, options: arattaiTiles, hint };
   }
-  const onAccess = (role) => {
-    onChange('accessRole', role);
-    if (create && roleIsEmailOnly(role) && values.signInEmail) onChange('signInArattai', false);
+  const onAccess = (r) => {
+    onChange('accessRole', r);
+    if (roleIsEmailOnly(r)) onChange(create ? 'signInArattai' : 'arattaiSignIn', false);
   };
 
   const programs = [values.worksInPreschool && 'preschool', values.worksInTuition && 'tuition'].filter(Boolean);
@@ -131,6 +142,10 @@ export default function StaffForm({ mode, values, onChange, isAdmin = false, has
             </Field>
           ) : view ? (
             <FieldValue label="Email">{values.email}</FieldValue>
+          ) : canEditAccess ? (
+            <Field label={emailOn ? 'Login email' : 'Email'} look={LOOK} required={emailOn} hint={emailOn ? 'They sign in with this email. Changing it moves their sign-in to the new address.' : undefined}>
+              <TextInput type="email" value={values.email} onChange={(v) => onChange('email', v)} className="w-full" placeholder="e.g. staff@school.com" required={emailOn} />
+            </Field>
           ) : (
             <Field label="Email" look={LOOK}>
               <div className="relative">
@@ -143,9 +158,8 @@ export default function StaffForm({ mode, values, onChange, isAdmin = false, has
             <p className="mb-1 text-xs font-medium text-brand-text-dim" id="signin-label">Sign-in methods</p>
             <ChoiceTiles multiple label="Sign-in methods" options={options} value={methods} onChange={onMethods} readOnly={view} />
             {methods.length === 0 && <p className="mt-2 text-xs text-brand-text-dim">No app login — they won't use the app.</p>}
-            {!create && !view && arattaiReason && !hasLeft && isAdmin && <p className="mt-2 text-xs text-brand-text-dim">{arattaiReason}</p>}
-            {!create && !view && hasLeft && <p className="mt-2 text-xs text-brand-text-dim">{arattaiReason}</p>}
-            {!create && !view && <p className="mt-1 text-xs text-brand-text-dim">{emailKeyed ? "Email sign-in was set when they were added and can't change here." : 'Email sign-in can only be chosen when adding someone.'}</p>}
+            {!create && !view && lockReason && <p className="mt-2 text-xs text-brand-text-dim">{lockReason}</p>}
+            {!create && !view && !lockReason && arattaiReason && <p className="mt-2 text-xs text-brand-text-dim">{arattaiReason}</p>}
           </div>
           {access && (
             <div className="sm:col-span-2">

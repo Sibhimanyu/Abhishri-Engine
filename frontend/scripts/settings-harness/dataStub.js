@@ -20,13 +20,13 @@ const docs = {
 };
 const held = [{ id: 'h1', at: day, results: { arattai: { status: 'off' } } }, { id: 'h2', at: day, results: { arattai: { status: 'off' } } }, { id: 'h3', at: day, results: { arattai: { status: 'off' } } }];
 
-const person = (o) => ({ role: 'teacher', isAdmin: false, phoneSource: null, staffId: null, overridePhone: null, phone: null, ...o });
+const person = (o) => ({ role: 'teacher', isAdmin: false, phoneSource: null, staffId: null, phone: null, ...o });
 const recipients = [
   person({ email: 'vineetha@abhishri.in', name: 'Vineetha', role: 'admin', isAdmin: true, phone: '919840011111', phoneSource: 'staff record', staffId: 'S1' }),
-  person({ email: 'arun@abhishri.in', name: 'Arun Kumar', role: 'admin', isAdmin: true, phone: '919840022222', phoneSource: 'user account' }),
+  person({ email: 'arun@abhishri.in', name: 'Arun Kumar', role: 'admin', isAdmin: true }),
   person({ email: 'sathya@abhishri.in', name: 'Sathya', role: 'admin', isAdmin: true, staffId: 'S2' }),
-  person({ email: 'lakshmi@abhishri.in', name: 'Lakshmi R', phone: '919811122233', phoneSource: 'override', overridePhone: '919811122233', staffId: 'S3' }),
-  person({ email: 'meena@abhishri.in', name: 'Meena', phone: '919840033333', phoneSource: 'user account' }),
+  person({ email: 'lakshmi@abhishri.in', name: 'Lakshmi R', phone: '919811122233', phoneSource: 'staff record', staffId: 'S3' }),
+  person({ email: 'meena@abhishri.in', name: 'Meena' }),
   person({ email: '', name: 'Kala', phone: '919840044444', phoneSource: 'staff record', staffId: 'S4' }),
   person({ email: '', name: 'Ravi', staffId: 'S5' }),
 ];
@@ -43,8 +43,27 @@ export const deleteField = () => null;
 export const setDoc = async () => {};
 export const updateDoc = async () => {};
 export const getDoc = async (ref) => ({ exists: () => ref.path in docs, data: () => docs[ref.path] });
+// Settings > Users: accounts and the staff records they belong to.
+const people = {
+  allowed_users: {
+    'vineetha@abhishri.in': { isAdmin: true },
+    'info@abhishri.in': { email: 'info@abhishri.in', role: 'pro', isAdmin: false },
+    'staff@abhishri.in': { role: 'teacher' },
+    teacher_Gen7: { role: 'staff', staffId: 'Gen7', name: 'Kala S' },
+    'newcomer@gmail.com': { role: 'teacher', displayName: 'Newcomer' },
+  },
+  staff: {
+    'vineetha@abhishri.in': { name: 'Vineetha', email: 'vineetha@abhishri.in' },
+    'info@abhishri.in': { name: 'Sathya', email: 'info@abhishri.in' },
+    'staff@abhishri.in': { name: 'Shared staff login', email: 'staff@abhishri.in' },
+    Gen7: { name: 'Kala S', phone: '+919822233344', arattaiSignIn: true, appRole: 'staff' },
+  },
+  unauthorized_logins: { 'priya@gmail.com': { email: 'priya@gmail.com', displayName: 'Priya M', timestamp: day } },
+};
+const snapOf = (m) => { const list = Object.entries(m).map(([id, d]) => ({ id, data: () => d })); return { docs: list, forEach: (f) => list.forEach(f) }; };
 export const onSnapshot = (ref, cb) => {
   if (ref.path === 'notification_log') cb({ docs: held.map(h => ({ id: h.id, data: () => h })) });
+  else if (people[ref.path]) cb(snapOf(people[ref.path]));
   else cb({ docs: [], forEach: () => {}, exists: () => ref.path in docs, data: () => docs[ref.path] });
   return () => {};
 };

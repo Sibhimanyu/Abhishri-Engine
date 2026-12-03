@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
-import { doc, getDoc, setDoc, updateDoc, deleteField, collection } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, collection } from 'firebase/firestore';
 import { getDocs } from '../utils/firestoreRead';
 import { httpsCallable } from 'firebase/functions';
 import { firestore, functions } from '../firebase';
-import { planPhoneChange, phoneSourceLabel } from '../utils/staffPhones';
+import { planPhoneChange } from '../utils/staffPhones';
 import { staffPhoneIssue } from '../utils/phoneIssues';
 import { formatPhone } from '../../../functions/src/shared/phone.mjs';
 import { notificationsFor } from '../../../functions/src/shared/staffNotifyRules.mjs';
@@ -13,19 +13,15 @@ import Alert from '../ui/Alert';
 import { controlClass } from '../ui/styles';
 
 // Settings > Staff phone numbers: the Arattai number of every staff member and app user.
-// The server (functions/src/arattai/notify.js listRecipients) says which number it would use
-// and where it came from. Edits go to the staff record when there is one (planPhoneChange).
+// The server (functions/src/arattai/notify.js listRecipients) says which number it would use:
+// always the staff record's. Edits go to the staff record (planPhoneChange).
 
 const inputClass = `w-full ${controlClass} py-1.5! font-mono`;
 const ghost = 'text-xs font-medium text-brand-primary hover:underline disabled:opacity-50';
 
-// Applies a plan from planPhoneChange: the staff record, and any override to drop or set.
+// Applies a plan from planPhoneChange: the staff record's phone.
 async function applyPlan(plan) {
-  if (plan.staff) await updateDoc(doc(firestore, 'staff', plan.staff.id), { phone: plan.staff.phone });
-  if (plan.override) {
-    const { email, phone } = plan.override;
-    await setDoc(doc(firestore, 'configs', 'arattai_notify'), { phoneMap: { [email]: phone || deleteField() } }, { merge: true });
-  }
+  await updateDoc(doc(firestore, 'staff', plan.staff.id), { phone: plan.staff.phone });
 }
 
 function Row({ r, onChange, settings }) {
@@ -40,7 +36,6 @@ function Row({ r, onChange, settings }) {
     try { await applyPlan(plan); setEditing(false); setError(''); await onChange(); } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
   const start = () => { setValue(r.phone ? formatPhone(r.phone) : ''); setError(''); setEditing(true); };
-  const moveable = r.staffId && r.overridePhone;
   // Same rule the server uses to say who is sent what (functions/src/shared/staffNotifyRules.mjs).
   const gets = settings ? notificationsFor({ isAdmin: r.isAdmin, groupId: settings.groupId, enabled: settings.enabled }) : [];
 
@@ -48,7 +43,7 @@ function Row({ r, onChange, settings }) {
     <li className="px-4 py-3 grid grid-cols-1 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1.6fr)_auto] gap-x-4 gap-y-1.5 items-center">
       <div className="min-w-0">
         <p className="text-sm font-medium text-brand-text truncate">{r.name || r.email} {r.isAdmin && <span className="text-[11px] font-bold text-brand-primary ml-1">Admin</span>}</p>
-        <p className="text-[11px] text-brand-text-dim truncate">{r.email || 'No app login'}{r.staffId ? '' : ' · no staff record'}</p>
+        <p className="text-[11px] text-brand-text-dim truncate">{r.email || 'No app login'}{r.staffId ? '' : ' · no staff record: add them in Staff Directory'}</p>
       </div>
       <div className="min-w-0">
         {editing ? (
@@ -59,7 +54,7 @@ function Row({ r, onChange, settings }) {
             <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>Cancel</Button>
           </div>
         ) : r.phone ? (
-          <p className="text-sm text-brand-text"><span className="font-mono">{formatPhone(r.phone)}</span> <span className="text-[11px] text-brand-text-dim">· {phoneSourceLabel(r.phoneSource)}</span></p>
+          <p className="text-sm text-brand-text font-mono">{formatPhone(r.phone)}</p>
         ) : (
           <p className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400"><AlertCircle size={13} /> No number, won’t get messages</p>
         )}
@@ -67,11 +62,8 @@ function Row({ r, onChange, settings }) {
           <p className="inline-flex items-start gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-0.5"><AlertCircle size={13} className="shrink-0" /> Staff record needs fixing: {r.phoneIssue}</p>
         )}
         {error && <p className="text-[11px] text-red-500">{error}</p>}
-        {!editing && moveable && (
-          <p className="text-[11px] text-brand-text-dim mt-0.5">A number set here overrides the staff record. <button type="button" disabled={busy} onClick={() => run(planPhoneChange(r, r.overridePhone))} className="text-brand-primary font-medium hover:underline disabled:opacity-50">Move to staff record</button></p>
-        )}
       </div>
-      <div className="sm:text-right">{!editing && <button type="button" onClick={start} className={ghost}>{r.phone ? 'Edit' : 'Add number'}</button>}</div>
+      <div className="sm:text-right">{!editing && r.staffId && <button type="button" onClick={start} className={ghost}>{r.phone ? 'Edit' : 'Add number'}</button>}</div>
       {gets.length > 0 && (
         <ul aria-label={`Notifications for ${r.name || r.email}`} className={`sm:col-span-3 flex flex-wrap gap-1 ${r.phone ? '' : 'opacity-50'}`}>
           {gets.map(n => (
