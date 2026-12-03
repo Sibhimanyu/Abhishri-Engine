@@ -125,7 +125,7 @@ exports.getParentAttendance = onCall(async (request) => {
  */
 exports.setParentPortalAccess = onCall(async (request) => {
   const access = await resolveAccess(request.auth);
-  if (!access || !access.isAdmin) throw new HttpsError("permission-denied", "Only an admin can change parent portal access.");
+  if (!access || !access.isAdmin) throw new HttpsError("permission-denied", "Only an admin can change a parent's app access.");
   const { PARENT_ROLES, portalPhonesFor } = await import("../shared/phone.mjs");
 
   const studentId = String(request.data?.studentId || "");

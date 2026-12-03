@@ -7,8 +7,8 @@ export default function PrivacyPolicy() {
       <main className="mx-auto max-w-2xl px-4 py-8 space-y-6 text-base leading-relaxed">
         <header>
           <h1 className="text-2xl font-bold text-brand-primary">Privacy Policy</h1>
-          <p className="mt-1 text-sm opacity-70">Last updated: 20 November 2026</p>
-          <p className="mt-3">This explains what Abhishri Academy, a preschool, does with information in its parent mini app on Arattai and its parent portal.</p>
+          <p className="mt-1 text-sm opacity-70">Last updated: 3 December 2026</p>
+          <p className="mt-3">This explains what Abhishri Academy, a preschool, does with information in the Abhishri Academy app on Arattai and on its website.</p>
         </header>
         <section>
           <h2 className="text-lg font-bold text-brand-primary">What parents can see</h2>
