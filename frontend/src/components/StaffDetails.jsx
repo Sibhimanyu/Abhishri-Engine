@@ -50,7 +50,6 @@ export default function StaffForm({ mode, values, onChange, isAdmin = false, has
   };
 
   const programs = [values.worksInPreschool && 'preschool', values.worksInTuition && 'tuition'].filter(Boolean);
-  const programText = programs.map((p) => (p === 'preschool' ? 'Preschool' : 'Tuition')).join(', ');
   const onPrograms = (next) => {
     onChange('worksInPreschool', next.includes('preschool'));
     onChange('worksInTuition', next.includes('tuition'));
@@ -118,7 +117,7 @@ export default function StaffForm({ mode, values, onChange, isAdmin = false, has
             {methods.length === 0 && <p className="mt-2 text-xs text-brand-text-dim">No app login — they won't use the app.</p>}
             {!create && !view && arattaiReason && !hasLeft && isAdmin && <p className="mt-2 text-xs text-brand-text-dim">{arattaiReason}</p>}
             {!create && !view && hasLeft && <p className="mt-2 text-xs text-brand-text-dim">{arattaiReason}</p>}
-            {!create && !view && <p className="mt-1 text-xs text-brand-text-dim">Email is set when they were added and can't change here.</p>}
+            {!create && !view && <p className="mt-1 text-xs text-brand-text-dim">{emailKeyed ? "Email sign-in was set when they were added and can't change here." : 'Email sign-in can only be chosen when adding someone.'}</p>}
           </div>
         </div>
       </FormSection>
@@ -146,20 +145,15 @@ export default function StaffForm({ mode, values, onChange, isAdmin = false, has
             </Field>
           ))}
           <div className="sm:col-span-2">
-            {view ? (
-              <FieldValue label="Program Assignment" empty="None">{programText}</FieldValue>
-            ) : (
-              <>
-                <p className="mb-1 text-xs font-medium text-brand-text-dim">Program Assignment</p>
-                <ChoiceTiles
-                  multiple
-                  label="Program Assignment"
-                  options={[{ value: 'preschool', title: 'Preschool' }, { value: 'tuition', title: 'Tuition' }]}
-                  value={programs}
-                  onChange={onPrograms}
-                />
-              </>
-            )}
+            <p className="mb-1 text-xs font-medium text-brand-text-dim">Program Assignment</p>
+            <ChoiceTiles
+              multiple
+              label="Program Assignment"
+              options={[{ value: 'preschool', title: 'Preschool' }, { value: 'tuition', title: 'Tuition' }]}
+              value={programs}
+              onChange={onPrograms}
+              readOnly={view}
+            />
           </div>
         </div>
       </FormSection>
