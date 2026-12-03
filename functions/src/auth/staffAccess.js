@@ -11,7 +11,6 @@
 //   { type: 'revokeSessions', uid, reason } revoke the auth user's refresh tokens
 //   { type: 'disableUser', uid, reason }    disable the auth user (verifyTeacherCode re-enables
 //                                           it when an admin later switches sign-in back on)
-//   { type: 'setRole', id, role }           set allowed_users/{id}.role (appRole changed)
 //   { type: 'skipAdmin', id, reason }       an admin's own access is never removed here; log it
 // reason is 'deleted' | 'left' | 'signInOff'.
 
@@ -20,8 +19,15 @@ const LEFT = "left";
 // True for someone marked as left. A missing status means active.
 const isLeft = (staff) => !!staff && staff.status === LEFT;
 
-// True when this staff record lets its person sign in with an Arattai code.
-const canSignInWithArattai = (staff) => !!staff && staff.arattaiSignIn === true && !isLeft(staff);
+// Roles that sign in with email only (the same list as isEmailOnlyAccess in
+// shared/signInRules.mjs; shared/person.test.mjs checks they agree).
+const EMAIL_ONLY_ROLES = ["admin", "pro"];
+
+// True when this staff record lets its person sign in with an Arattai code: ticked, not left,
+// and not holding an email-only role (staff.appRole). Picking Admin or Front office therefore
+// counts as switching code sign-in off, and the code account is removed.
+const canSignInWithArattai = (staff) => !!staff && staff.arattaiSignIn === true && !isLeft(staff) &&
+  !EMAIL_ONLY_ROLES.includes(staff.appRole);
 
 const teacherUid = (staffId) => `teacher_${staffId}`;
 
@@ -62,17 +68,4 @@ function planAccessRemoval({staffId, before, after, teacherAccount, ownAccess}) 
   return actions;
 }
 
-/**
- * Keeps an existing Arattai account's role in step with the staff record's `appRole`.
- * Returns [{type: 'setRole', id, role}] or []. Only for someone who can sign in and whose
- * account exists with a teacher/staff role (anything else is left alone).
- * @param {function} arattaiRoleFor from shared/signInRules.mjs (an ES module, so injected)
- */
-function planRoleSync({staffId, after, teacherAccount, arattaiRoleFor}) {
-  if (!canSignInWithArattai(after) || !teacherAccount) return [];
-  if (teacherAccount.role !== "teacher" && teacherAccount.role !== "staff") return [];
-  const role = arattaiRoleFor(after);
-  return teacherAccount.role === role ? [] : [{type: "setRole", id: teacherUid(staffId), role}];
-}
-
-module.exports = {planRoleSync, LEFT, isLeft, canSignInWithArattai, teacherUid, removalReason, planAccessRemoval};
+module.exports = {LEFT, isLeft, canSignInWithArattai, teacherUid, removalReason, planAccessRemoval};

@@ -211,9 +211,15 @@ test("the account's role follows staff.appRole: staff when set, teacher otherwis
   const a = await verifyWith({ staff: [{ ...TEACHER, appRole: "staff" }] });
   assert.strictEqual((await a.auth.verifyCode(PHONE, "123456")).ok, true);
   assert.strictEqual(a.state.accounts.teacher_t1.role, "staff");
-  const b = await verifyWith({ staff: [{ ...TEACHER, appRole: "admin" }] });
-  await b.auth.verifyCode(PHONE, "123456");
-  assert.strictEqual(b.state.accounts.teacher_t1.role, "teacher");
+  const t = await verifyWith({ staff: [{ ...TEACHER, appRole: "teacher" }] });
+  await t.auth.verifyCode(PHONE, "123456");
+  assert.strictEqual(t.state.accounts.teacher_t1.role, "teacher");
+  // The staff record's role is the person's role: admin and front office sign in with email only.
+  for (const appRole of ["admin", "pro"]) {
+    const b = await verifyWith({ staff: [{ ...TEACHER, appRole }] });
+    assert.strictEqual((await b.auth.verifyCode(PHONE, "123456")).ok, false);
+    assert.strictEqual(b.state.accounts.teacher_t1, undefined);
+  }
   const c = await verifyWith({ staff: [{ ...TEACHER, appRole: "staff" }], accounts: { teacher_t1: { role: "teacher" } } });
   await c.auth.verifyCode(PHONE, "123456");
   assert.strictEqual(c.state.accounts.teacher_t1.role, "staff");
