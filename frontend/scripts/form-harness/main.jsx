@@ -7,7 +7,7 @@ import StaffProfile from '../../src/components/StaffProfile';
 const q = new URLSearchParams(location.search);
 if (q.get('dark')) document.documentElement.classList.add('dark');
 const screen = q.get('screen') === 'profile'
-  ? <StaffProfile uid="S1" onBack={() => {}} canEdit />
+  ? <StaffProfile uid="lakshmi@abhishri.in" onBack={() => {}} canEdit />
   : <StaffOnboardingForm onBack={() => {}} onSuccess={() => {}} />;
 createRoot(document.getElementById('root')).render(
   <MemoryRouter><div className="min-h-dvh bg-brand-bg text-brand-text p-4 md:p-8">{screen}</div></MemoryRouter>

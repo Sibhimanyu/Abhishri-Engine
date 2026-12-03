@@ -5,6 +5,7 @@ import Button from '../ui/Button';
 import { FormSection, FormSections } from '../ui/Layout';
 import ChoiceTiles from '../ui/ChoiceTiles';
 import { TAMIL_NATCHATRAMS, TAMIL_MONTHS } from '../utils/astrologyApi';
+import { ACCESS_ROLES, ARATTAI_TEACHER_HINT, roleIsEmailOnly } from '../utils/userAccess';
 import { formatPhones } from '../../../functions/src/shared/phone.mjs';
 
 // The staff record's fields, drawn once for all three screens: new staff (mode "create"), edit
@@ -20,17 +21,23 @@ const SELECT = 'w-full';
 /**
  * The whole staff form. values (create): signInEmail / signInArattai booleans. values (edit/view):
  * arattaiSignIn; `emailKeyed` says whether the record is keyed by its email (set when added).
+ * values.accessRole is the "App access" choice; in edit/view `accessState` is 'doc' (the person has an
+ * allowed_users record), 'none' (keyed by email but no record) or unknown/undefined (not read: non-admins).
+ * Admins pick the role; everyone else sees nothing here.
  */
-export default function StaffForm({ mode, values, onChange, isAdmin = false, hasLeft = false, emailOnly = false, emailKeyed = false, canSeeFinancials = false, onSuggest, suggesting = false }) {
+export default function StaffForm({ mode, values, onChange, isAdmin = false, hasLeft = false, emailOnly: emailOnlyProp = false, emailKeyed = false, accessState, canSeeFinancials = false, onSuggest, suggesting = false }) {
+  let emailOnly = emailOnlyProp;
   const create = mode === 'create';
   const view = mode === 'view';
   const phoneText = (values.phone || '').trim();
 
+  if (create) emailOnly = !!values.signInEmail && roleIsEmailOnly(values.accessRole);
   const emailOn = create ? !!values.signInEmail : emailKeyed;
   const arattaiOn = create ? !!values.signInArattai : !hasLeft && !emailOnly && values.arattaiSignIn === true && !!phoneText;
   const methods = [emailOn && 'email', arattaiOn && 'arattai'].filter(Boolean);
 
   let arattaiReason;
+  if (emailOnly && create) arattaiReason = "Admins and front office sign in with email only, because their accounts reach fees.";
   if (!create) {
     if (emailOnly) arattaiReason = "Admins and front office sign in with email only, because their accounts reach fees.";
     else if (hasLeft) arattaiReason = 'Marked as left. Mark them as returned first.';
@@ -39,15 +46,32 @@ export default function StaffForm({ mode, values, onChange, isAdmin = false, has
   }
   const options = [
     { value: 'email', title: 'Email', description: 'Google or email and password', disabled: !create, reason: 'Set when they were added' },
-    { value: 'arattai', title: 'Code on Arattai', description: 'A code is sent to their own mobile', disabled: !create && !!arattaiReason, reason: arattaiReason },
+    { value: 'arattai', title: 'Code on Arattai', description: 'A code is sent to their own mobile', disabled: !!arattaiReason, reason: arattaiReason },
   ];
   const onMethods = (next) => {
     if (create) {
       onChange('signInEmail', next.includes('email'));
-      onChange('signInArattai', next.includes('arattai'));
+      onChange('signInArattai', next.includes('arattai') && !emailOnly);
     } else {
       onChange('arattaiSignIn', next.includes('arattai'));
     }
+  };
+
+  // App access: which role their email sign-in has. Arattai-code sign-in is always teacher.
+  let access = null;
+  if (create) {
+    if (values.signInEmail) access = { value: values.accessRole || 'teacher', readOnly: false };
+    else if (values.signInArattai) access = { value: 'teacher', readOnly: true, hint: ARATTAI_TEACHER_HINT };
+  } else if (isAdmin) {
+    if (emailKeyed) {
+      if (accessState === 'none') access = { value: null, readOnly: true, note: 'No app access', hint: 'Give access in User Access.' };
+      else if (accessState === 'own') access = { value: values.accessRole, readOnly: true, hint: view ? undefined : "You can't change your own access. Another admin can." };
+      else if (accessState === 'doc') access = { value: values.accessRole, readOnly: view || hasLeft, hint: hasLeft && !view ? 'Marked as left. Mark them as returned first.' : undefined };
+    } else if (arattaiOn || values.arattaiSignIn === true) access = { value: 'teacher', readOnly: true, hint: ARATTAI_TEACHER_HINT };
+  }
+  const onAccess = (role) => {
+    onChange('accessRole', role);
+    if (create && roleIsEmailOnly(role)) onChange('signInArattai', false);
   };
 
   const programs = [values.worksInPreschool && 'preschool', values.worksInTuition && 'tuition'].filter(Boolean);
@@ -120,6 +144,14 @@ export default function StaffForm({ mode, values, onChange, isAdmin = false, has
             {!create && !view && hasLeft && <p className="mt-2 text-xs text-brand-text-dim">{arattaiReason}</p>}
             {!create && !view && <p className="mt-1 text-xs text-brand-text-dim">{emailKeyed ? "Email sign-in was set when they were added and can't change here." : 'Email sign-in can only be chosen when adding someone.'}</p>}
           </div>
+          {access && (
+            <div className="sm:col-span-2">
+              <p className="mb-1 text-xs font-medium text-brand-text-dim">App access</p>
+              <ChoiceTiles label="App access" options={ACCESS_ROLES} value={access.value} onChange={onAccess} readOnly={access.readOnly} />
+              {access.note && <p className="mt-2 text-xs font-medium text-brand-text">{access.note}</p>}
+              {access.hint && <p className="mt-2 text-xs text-brand-text-dim">{access.hint}</p>}
+            </div>
+          )}
         </div>
       </FormSection>
 

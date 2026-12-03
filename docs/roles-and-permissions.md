@@ -57,7 +57,7 @@ change a role, update this file in the same PR.
 | Role | Who it is for | In short |
 |---|---|---|
 | **admin** | School owners and managers | Everything, including permanently deleting payments, un-voiding, fee plans and settings. |
-| **pro** | Front office | Students, staff and attendance (can edit), Smart Campus control. Fees: **log monthly payments and void them only**. No totals, dashboard, reports, All Transactions, discounts or Configure Payment. Own expenses and wallet. |
+| **pro** | Front office | Students and attendance (can edit), Smart Campus control. Staff: **view only**; no Users & roles page. Fees: **log monthly payments and void them only**. No totals, dashboard, reports, All Transactions, discounts or Configure Payment. Own expenses and wallet. |
 | **teacher** | Teachers, including the shared `staff@` classroom login | Student directory (view) and marking student attendance. No Staff Directory, staff attendance or Accounting. |
 | **staff** | Other staff | View the staff and student directories and attendance. Own expenses and wallet. |
 | **coordinator** | (unused; see "Roles the app lets in" above) | Directories and attendance (manage), fee dashboard, ledger and reports (view), WhatsApp send and broadcast. |
@@ -84,13 +84,13 @@ change a role, update this file in the same PR.
 | arattai_sender | access / broadcast / manage | Arattai sending. No group sets these, so they are false for everyone except admins |
 | smart_campus | view / control / scenes / config | Smart Campus devices |
 
-## Live values (`permission_groups`, 2026-11-23)
+## Live values (`permission_groups`, 2026-12-03)
 
 ✓ means true; anything not listed is false.
 
 | Key | pro | teacher | staff | coordinator |
 |---|---|---|---|---|
-| staff_directory | view, manage | — | view | view, manage |
+| staff_directory | view | — | view | view, manage |
 | student_directory | view, manage | view | view | view, manage |
 | attendance | view, mark, edit | view, mark | view | view, mark, edit |
 | fees_accounting | trans_add, trans_void, exp_own, wallet_view_own | — | exp_own, wallet_view_own | view, view_dashboard, ledger, exp_own, wallet_view_own |
@@ -119,5 +119,6 @@ change a role, update this file in the same PR.
 - 2026-09-28: email-only staff sign-in. Teachers limited to students and student attendance.
 - 2026-11-23: PRO gets fee entry: log and void only (Heresay r_SAWW2dXt-Ua3idNB, PR #96).
   New key `trans_void`.
+- 2026-12-03: PRO `staff_directory.manage` set to false: staff view-only, no Users & roles.
 - 2026-12-03: the built-in default permissions were removed from the rules, the server and
   the web app. A missing group document now means no permissions.

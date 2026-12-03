@@ -8,7 +8,8 @@ const approved = (key, extra = {}) => ({ arattai: { status: 'approved', template
 const day = { toDate: () => new Date(2026, 10, 24) };
 
 const docs = {
-  'staff/S1': { name: 'Lakshmi R', email: 'lakshmi@abhishri.in', designation: 'Lead Teacher', phone: '+91 98111 22233', joiningDate: '2024-06-03', bloodGroup: 'O+', worksInPreschool: true, worksInTuition: false, dob: '1990-02-14', birthTime: '06:30', birthCity: 'Chennai', nakshatra: 'Rohini', tamilMonth: 'Masi', tamilDay: '2', address: '12 Gandhi Road, Chennai', emergencyContact: 'Ravi (Spouse) - 9876543210', arattaiSignIn: true },
+  'allowed_users/lakshmi@abhishri.in': { email: 'lakshmi@abhishri.in', displayName: 'Lakshmi R', role: 'teacher', isAdmin: false },
+  'staff/lakshmi@abhishri.in': { name: 'Lakshmi R', email: 'lakshmi@abhishri.in', designation: 'Lead Teacher', phone: '+91 98111 22233', joiningDate: '2024-06-03', bloodGroup: 'O+', worksInPreschool: true, worksInTuition: false, dob: '1990-02-14', birthTime: '06:30', birthCity: 'Chennai', nakshatra: 'Rohini', tamilMonth: 'Masi', tamilDay: '2', address: '12 Gandhi Road, Chennai', emergencyContact: 'Ravi (Spouse) - 9876543210', arattaiSignIn: true },
   'configs/arattai_notify': { enabled: q.get('on') === '1', appUrl: '', groupId: q.get('group') ? '120363025@g.us' : '', phoneMap: { 'lakshmi@abhishri.in': '919811122233' } },
   'configs/arattai_main': { mode: 'sandbox' },
   'configs/staff_messages': {
