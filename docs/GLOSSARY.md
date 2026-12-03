@@ -88,12 +88,14 @@ correction goes into the open month.
 ## Staff
 
 **Staff record**:
-A member of staff in the Staff Directory, with their phone, email and wallet. Separate from
-their app sign-in, which they may not have.
+A member of staff in the Staff Directory: the person. Holds their one phone, their email, their
+wallet and their app role (`appRole`). Their sign-in accounts, if any, belong to it by `staffId`
+(docs/adr/0008-staff-record-is-the-person.md).
 
-**App user** (check):
-Anyone allowed to sign in to the staff app, with a role (admin, pro, teacher, staff…). Admins
-can do everything; everyone else gets what their role's permission group allows.
+**App user**:
+A staff member who can sign in (by email, by a code on Arattai, or both), with a role kept on
+their staff record (admin, pro, teacher, staff). Admins can do everything; everyone else gets
+what their role's permission group allows.
 _Avoid_: Account, login
 
 **Wallet**:
