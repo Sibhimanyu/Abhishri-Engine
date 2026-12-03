@@ -11,6 +11,7 @@ import Button from '../ui/Button';
 import { EmptyState } from '../ui/Layout';
 import { controlClass } from '../ui/styles';
 import { formatPhone } from '../../../functions/src/shared/phone.mjs';
+import { directoryRows } from '../utils/staffDirectory';
 
 export default function StaffDirectory() {
   const { userData } = useAuth();
@@ -117,61 +118,8 @@ export default function StaffDirectory() {
     );
   }
 
-  // Group everything by email to prevent duplicates if IDs mismatch
-  const staffByEmail = new Map();
-
-  // Add from allowed_users
-  Object.entries(allowed_users).forEach(([uid, data]) => {
-    if (data?.role === 'student' || data?.permissionGroup === 'student' || data?.permissionGroup === 'parent') return;
-    const email = (data.email || uid).toLowerCase();
-    staffByEmail.set(email, {
-      uid: uid,
-      data: data,
-      profile: Object.values(staff).find(s => s.email && s.email.toLowerCase() === email) || {}
-    });
-  });
-
-  // Add from staff
-  Object.entries(staff).forEach(([uid, profile]) => {
-    const email = (profile.email || uid).toLowerCase();
-    if (!staffByEmail.has(email)) {
-      staffByEmail.set(email, {
-        uid: uid,
-        data: {}, // No login access
-        profile: profile
-      });
-    } else {
-      // Update the profile if it was empty from allowed_users
-      const existing = staffByEmail.get(email);
-      if (!existing.profile.name) {
-         existing.profile = profile;
-         staffByEmail.set(email, existing);
-      }
-    }
-  });
-
-  // status 'left' = has left (a missing status means active). A teacher_<id> sign-in account
-  // points at its staff record by staffId.
-  const leftStaffIds = new Set(Object.values(staff).filter(s => s.status === 'left').map(s => s.id));
-  const allStaff = Array.from(staffByEmail.values()).map(({ uid, data, profile }) => {
-    const userEmail = data.email || profile.email || uid;
-    return {
-      id: uid,
-      email: userEmail,
-      name: profile.name || data.displayName || userEmail.split('@')[0],
-      designation: profile.designation || (data.isAdmin ? 'Administrator' : 'Staff Member'),
-        phone: profile.phone || '',
-        joiningDate: profile.joiningDate || '',
-        wing: profile.wing || '',
-        department: profile.department || '',
-        baseSalary: profile.baseSalary || 0,
-        bloodGroup: profile.bloodGroup || '',
-        address: profile.address || '',
-        emergencyContact: profile.emergencyContact || '',
-        hasProfile: !!profile.name,
-        hasLeft: profile.status === 'left' || (!!data.staffId && leftStaffIds.has(String(data.staffId)))
-      };
-    });
+  // One row per person: accounts attach to their staff record (utils/staffDirectory.js).
+  const allStaff = directoryRows(staff, allowed_users);
   const leftCount = allStaff.filter(s => s.hasLeft).length;
   const staffList = allStaff
     .filter(s => showLeft || !s.hasLeft)
@@ -265,7 +213,7 @@ export default function StaffDirectory() {
                 <div className="space-y-2 text-sm text-brand-text-dim">
                   <div className="flex justify-between"><span>Designation:</span> <span className="text-brand-text truncate max-w-[140px]">{member.designation || 'Staff Member'}</span></div>
                   <div className="flex justify-between"><span>Phone:</span> <span className="text-brand-text">{formatPhone(member.phone) || 'N/A'}</span></div>
-                  <div className="flex justify-between"><span>Email:</span> <span className="text-brand-text truncate max-w-[140px] font-mono text-xs">{member.email || 'N/A'}</span></div>
+                  <div className="flex justify-between"><span>Email:</span> <span className="text-brand-text truncate max-w-[140px] font-mono text-xs">{member.email || '—'}</span></div>
                 </div>
 
                 {/* Card Footer */}
