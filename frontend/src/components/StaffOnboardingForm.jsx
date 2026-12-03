@@ -7,6 +7,8 @@ import { logAudit } from '../utils/auditLog';
 import { ArrowLeft, UserPlus, Save, X, User, Briefcase, Phone, DollarSign, HeartPulse, Loader, Star } from 'lucide-react';
 import { calculateNakshatra, TAMIL_NATCHATRAMS, TAMIL_MONTHS } from '../utils/astrologyApi';
 import { notify } from '../ui/dialogs';
+import PhoneField from '../ui/PhoneField';
+import { storePhoneFields } from '../utils/phoneFields';
 
 export default function StaffOnboardingForm({ onBack, onSuccess }) {
   const { currentUser } = useAuth();
@@ -48,6 +50,13 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
       notify('Staff Email Address is required.', 'error');
       return;
     }
+    const phones = storePhoneFields({
+      phone: { label: 'Phone number', value: formData.phone, multiple: false },
+    }, {});
+    if (phones.error) {
+      notify(phones.error, 'error');
+      return;
+    }
 
     try {
       setSaving(true);
@@ -72,7 +81,7 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
         designation: formData.designation || 'Staff Member',
         worksInPreschool: formData.worksInPreschool,
         worksInTuition: formData.worksInTuition,
-        phone: formData.phone,
+        phone: phones.updates.phone,
         dob: formData.dob,
         birthTime: formData.birthTime,
         birthCity: formData.birthCity,
@@ -282,17 +291,14 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
               <User size={20} className="text-brand-text-dim" /> Contact & Personal
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="text-brand-text-dim text-xs block mb-1">Phone Number</label>
-                <input 
-                  type="tel" 
-                  name="phone"
-                  value={formData.phone} 
-                  onChange={handleChange} 
-                  className={inputClass} 
-                  placeholder="Phone Number"
-                />
-              </div>
+              <PhoneField
+                label="Phone Number"
+                value={formData.phone}
+                onChange={v => setFormData(prev => ({ ...prev, phone: v }))}
+                labelClassName="text-brand-text-dim text-xs block mb-1"
+                inputClassName={inputClass}
+                placeholder="Phone Number"
+              />
               <div>
                 <label className="text-brand-text-dim text-xs block mb-1">Blood Group</label>
                 <input 

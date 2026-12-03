@@ -6,6 +6,7 @@ import { functions, firestore } from '../firebase';
 import SchoolCalendar from './SchoolCalendar';
 import { pickMenuFor, todayIST, weekRangeLabel } from '../utils/menuImport';
 import { CheckCircle, XCircle, Clock, MinusCircle, ChevronLeft, ChevronRight, CalendarDays, Utensils, CalendarCheck, AlertCircle, RefreshCw } from 'lucide-react';
+import { formatPhone } from '../../../functions/src/shared/phone.mjs';
 
 /**
  * The parent portal: what a parent sees after opening the Arattai mini app.
@@ -354,7 +355,7 @@ export default function ParentPortal() {
         <XCircle className="text-red-500 mb-4" size={48} />
         <h1 className="text-xl font-bold mb-2">This number isn't linked to a student</h1>
         <p className="text-brand-text-dim max-w-sm mb-8">
-          {data.phone.replace(/^\+91/, '+91 ')} doesn't match a parent's number on any student's record, or its access has been removed.
+          {formatPhone(data.phone)} doesn't match a parent's number on any student's record, or its access has been removed.
           If you think it should work, ask the school office to check the number they have for you.
         </p>
         <button onClick={() => { setData(null); load(); }} className="min-h-12 px-6 rounded-full border border-brand-card-border font-bold flex items-center gap-2 active:scale-95 transition-transform">

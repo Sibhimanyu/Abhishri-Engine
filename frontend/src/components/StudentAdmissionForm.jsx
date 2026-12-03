@@ -7,6 +7,8 @@ import { logAudit } from '../utils/auditLog';
 import { ArrowLeft, UserPlus, Save, X, User, Users, HeartPulse, Phone, Loader, Star } from 'lucide-react';
 import { calculateNakshatra, TAMIL_NATCHATRAMS, TAMIL_MONTHS } from '../utils/astrologyApi';
 import { notify } from '../ui/dialogs';
+import PhoneField from '../ui/PhoneField';
+import { storePhoneFields } from '../utils/phoneFields';
 
 export default function StudentAdmissionForm({ studentType, onBack }) {
   const { currentUser } = useAuth();
@@ -62,6 +64,15 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
       notify('Please select admission class/grade.', 'error');
       return;
     }
+    const phones = storePhoneFields({
+      motherPhone: { label: "Mother's phone", value: formData.motherPhone, multiple: true },
+      fatherPhone: { label: "Father's phone", value: formData.fatherPhone, multiple: true },
+      emergencyPhone: { label: 'Emergency phone', value: formData.emergencyPhone, multiple: true },
+    }, {});
+    if (phones.error) {
+      notify(phones.error, 'error');
+      return;
+    }
 
     try {
       setSaving(true);
@@ -84,6 +95,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
       
       const newStudentRef = await addDoc(studentsRef, {
         ...formData,
+        ...phones.updates,
         nakshatra: nakshatraToSave,
         tamilMonth: tamilMonthToSave,
         tamilDay: tamilDayToSave,
@@ -445,16 +457,14 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                       className={inputClass} 
                     />
                   </div>
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Phone</label>
-                    <input 
-                      type="tel" 
-                      name="motherPhone"
-                      value={formData.motherPhone} 
-                      onChange={handleChange} 
-                      className={inputClass} 
-                    />
-                  </div>
+                  <PhoneField
+                    label="Phone"
+                    multiple
+                    value={formData.motherPhone}
+                    onChange={v => setFormData(prev => ({ ...prev, motherPhone: v }))}
+                    labelClassName="text-brand-text-dim text-xs block mb-1"
+                    inputClassName={inputClass}
+                  />
                   <div>
                     <label className="text-brand-text-dim text-xs block mb-1">Email</label>
                     <input 
@@ -493,16 +503,14 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                       className={inputClass} 
                     />
                   </div>
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Phone</label>
-                    <input 
-                      type="tel" 
-                      name="fatherPhone"
-                      value={formData.fatherPhone} 
-                      onChange={handleChange} 
-                      className={inputClass} 
-                    />
-                  </div>
+                  <PhoneField
+                    label="Phone"
+                    multiple
+                    value={formData.fatherPhone}
+                    onChange={v => setFormData(prev => ({ ...prev, fatherPhone: v }))}
+                    labelClassName="text-brand-text-dim text-xs block mb-1"
+                    inputClassName={inputClass}
+                  />
                   <div>
                     <label className="text-brand-text-dim text-xs block mb-1">Email</label>
                     <input 
@@ -581,17 +589,15 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
                       required
                     />
                   </div>
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Emergency Phone *</label>
-                    <input 
-                      type="tel" 
-                      name="emergencyPhone"
-                      value={formData.emergencyPhone} 
-                      onChange={handleChange} 
-                      className={inputClass} 
-                      required
-                    />
-                  </div>
+                  <PhoneField
+                    label="Emergency Phone"
+                    multiple
+                    value={formData.emergencyPhone}
+                    onChange={v => setFormData(prev => ({ ...prev, emergencyPhone: v }))}
+                    required
+                    labelClassName="text-brand-text-dim text-xs block mb-1"
+                    inputClassName={inputClass}
+                  />
                 </div>
               </div>
             </div>

@@ -191,3 +191,16 @@ test("a slow send isn't padded further", async () => {
   await auth.requestCode(PHONE);
   assert.strictEqual(state.now - t0, 2500);
 });
+
+test("when a teacher's number changes, a code sent to the old number stops working and the new one signs in", async () => {
+  const teacher = { ...TEACHER };
+  const { state, auth } = setup({ staff: [teacher] });
+  await auth.requestCode(PHONE);
+  teacher.phone = "919123456789"; // admin edits the staff record
+  assert.deepStrictEqual(await auth.verifyCode(PHONE, "123456"), { ok: false, reason: "invalid" });
+  state.now += MIN;
+  await auth.requestCode("+91 91234 56789");
+  const ok = await auth.verifyCode("9123456789", "123456");
+  assert.strictEqual(ok.ok, true);
+  assert.strictEqual(ok.uid, "teacher_t1");
+});
