@@ -4,10 +4,9 @@ import { firestore } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { Users, Plus, Search, Tag, Loader, ChevronRight } from 'lucide-react';
 import WhatsAppListDetail from './WhatsAppListDetail';
-import { CHANNELS } from '../utils/messagingChannels';
 import { notify } from '../ui/dialogs';
 
-export default function WhatsAppLists({ channel = CHANNELS.whatsapp }) {
+export default function WhatsAppLists({ channel }) {
   const { userData } = useAuth();
   const [lists, setLists] = useState([]);
   const [search, setSearch] = useState('');

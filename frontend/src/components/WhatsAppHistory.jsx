@@ -3,7 +3,6 @@ import { collection, onSnapshot, query, orderBy, limit } from 'firebase/firestor
 import { ref, onValue } from 'firebase/database';
 import { firestore, rtdb } from '../firebase';
 import { History, CheckCircle2, CheckCheck, XCircle, Clock, ArrowLeft, Loader, Search } from 'lucide-react';
-import { CHANNELS } from '../utils/messagingChannels';
 
 function BroadcastDetailView({ channel, log, onBack }) {
   const [recipients, setRecipients] = useState([]);
@@ -246,7 +245,7 @@ function BroadcastDetailView({ channel, log, onBack }) {
   );
 }
 
-export default function WhatsAppHistory({ channel = CHANNELS.whatsapp }) {
+export default function WhatsAppHistory({ channel }) {
   const [historyLogs, setHistoryLogs] = useState([]);
   const [selectedLog, setSelectedLog] = useState(null);
 

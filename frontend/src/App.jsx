@@ -19,6 +19,7 @@ import DesktopSidebar from './components/DesktopSidebar';
 import { openHeresay } from './utils/heresay';
 import { bellEntries } from './utils/bellEntries';
 import { identityOf } from './utils/identity';
+import { access } from './utils/access';
 
 // Route modules are lazy so the login screen and dashboard don't pay for the
 // entire app up front — each section downloads on first visit instead.
@@ -93,50 +94,26 @@ function App() {
   const [showMobileSidebar, setShowMobileSidebar] = useState(false);
   const { currentUser, userData, loading } = useAuth();
 
-  const isMaster = userData?.isAdmin;
+  const my = access(userData);
+  const isMaster = my.isAdmin;
   // Menus and daily reports waiting for an admin, for the bell.
   const pendingApprovals = usePendingApprovals(isAdminUser(userData));
   // The signed-in person's own requests that were decided, for the bell.
   const myOutcomes = useMyApprovalOutcomes(identityOf(currentUser, userData).id);
   
-  // Permission Checkers
-  const getPerm = (module, perm) => isMaster || userData?.permissions?.[module]?.[perm];
-  
-  const hasStaffAccess = getPerm('staff_directory', 'view');
-  const hasStudentAccess = getPerm('student_directory', 'view');
-  const hasAttendanceAccess = getPerm('attendance', 'view');
-  const hasSmartCampusAccess = getPerm('smart_campus', 'view');
-  const hasFeeCollectionAccess = isMaster || 
-    userData?.permissions?.fees_accounting?.view || 
-    userData?.permissions?.fees_accounting?.ledger ||
-    userData?.permissions?.fees_accounting?.config ||
-    userData?.permissions?.fees_accounting?.trans_add;
-
-  const hasAccountingAccess = isMaster || 
-    userData?.permissions?.fees_accounting?.view_dashboard || 
-    userData?.permissions?.fees_accounting?.exp_all || 
-    userData?.permissions?.fees_accounting?.exp_own || 
-    userData?.permissions?.fees_accounting?.wallet_view_own;
-
+  const hasStaffAccess = my.can('staff_directory', 'view');
+  const hasStudentAccess = my.can('student_directory', 'view');
+  const hasAttendanceAccess = my.can('attendance', 'view');
+  const hasSmartCampusAccess = my.can('smart_campus', 'view');
+  const hasFeeCollectionAccess = my.fees.canOpenFeeCollection;
+  const hasAccountingAccess = my.canAny('fees_accounting', 'view_dashboard', 'exp_all', 'exp_own', 'wallet_view_own');
   // Reports read the fee ledger and/or the full expense book, so they need the same
   // permissions firestore.rules requires for those reads — not merely "some accounting access".
   // exp_own/wallet_view_own deliberately do NOT qualify: those only ever expose the holder's
   // own records, which is not a report.
-  const hasReportsAccess = isMaster ||
-    userData?.permissions?.fees_accounting?.view ||
-    userData?.permissions?.fees_accounting?.ledger ||
-    userData?.permissions?.fees_accounting?.view_dashboard ||
-    userData?.permissions?.fees_accounting?.exp_all;
-
-  const hasWaAccess = isMaster ||
-    userData?.permissions?.whatsapp_sender?.access || 
-    userData?.permissions?.whatsapp_sender?.broadcast || 
-    userData?.permissions?.whatsapp_sender?.manage;
-
-  const hasArattaiAccess = isMaster ||
-    userData?.permissions?.arattai_sender?.access ||
-    userData?.permissions?.arattai_sender?.broadcast ||
-    userData?.permissions?.arattai_sender?.manage;
+  const hasReportsAccess = my.canAny('fees_accounting', 'view', 'ledger', 'view_dashboard', 'exp_all');
+  const hasWaAccess = my.channel('whatsapp').any;
+  const hasArattaiAccess = my.channel('arattai').any;
 
   React.useEffect(() => {
     if (!userData?.isAdmin) return;

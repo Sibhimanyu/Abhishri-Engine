@@ -19,14 +19,12 @@ if (admin.apps.length === 0) {
   admin.initializeApp();
 }
 
-// --- WhatsApp Module ---
+// --- WhatsApp Module: the chat inbox only (broadcasts retired, see docs/adr/0006) ---
 const whatsappSend = require("./src/whatsapp/send");
 const whatsappWebhook = require("./src/whatsapp/webhook");
 
 exports.sendWhatsAppMessage = whatsappSend.sendWhatsAppMessage;
 exports.sendWhatsAppReaction = whatsappSend.sendWhatsAppReaction;
-exports.sendWhatsAppBroadcast = whatsappSend.sendWhatsAppBroadcast;
-exports.syncWhatsAppTemplates = whatsappSend.syncWhatsAppTemplates;
 exports.checkWhatsAppWallet = whatsappSend.checkWhatsAppWallet;
 exports.whatsappWebhook = whatsappWebhook.whatsappWebhook;
 exports.pruneWhatsAppDebugLog = whatsappWebhook.pruneWhatsAppDebugLog;

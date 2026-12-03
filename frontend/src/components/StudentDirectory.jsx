@@ -4,13 +4,16 @@ import { collection, query, onSnapshot, doc, where } from 'firebase/firestore';
 import { firestore } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { useLocation } from 'react-router-dom';
-import { Users, Search, ChevronRight, UserPlus } from 'lucide-react';
+import { Search, ChevronRight, UserPlus, AlertTriangle } from 'lucide-react';
 import { isDiscontinued, isOnRolls, getDiscontinuationDate } from '../utils/reportUtils';
 import { studentsInClass, NO_CLASS } from '../utils/reportClasses';
 import { useReportClasses } from '../utils/useReportClasses';
 import StudentProfile from './StudentProfile';
 import StudentAdmissionForm from './StudentAdmissionForm';
 import { formatPhones } from '../../../functions/src/shared/phone.mjs';
+import { studentsWithPhoneIssues } from '../utils/phoneIssues';
+import { PHONE_HELP } from '../utils/phoneFields';
+import { access } from '../utils/access';
 
 export default function StudentDirectory() {
   const { userData } = useAuth();
@@ -23,6 +26,8 @@ export default function StudentDirectory() {
   // roll and keeps them one click away rather than mixing them into everyday lists.
   const [statusFilter, setStatusFilter] = useState('active');
   const [classFilter, setClassFilter] = useState('');
+  // "Numbers that need fixing": only students whose phone fields can't be read.
+  const [phoneFilter, setPhoneFilter] = useState(false);
   const classes = useReportClasses();
   const [addingStudentType, setAddingStudentType] = useState(null);
   const location = useLocation();
@@ -38,9 +43,11 @@ export default function StudentDirectory() {
     }
   }, [location.state, wingFilter]);
 
-  const isAdmin = userData?.isAdmin;
-  const perms = userData?.permissions?.student_directory || {};
-  const canView = isAdmin || perms === true || perms.view || perms.manage;
+  const my = access(userData);
+  const canView = my.canAny('student_directory', 'view', 'manage');
+  const canEdit = my.can('student_directory', 'manage');
+  // Admins and PRO (who can edit students) see the numbers that need fixing; teachers don't.
+  const canFixPhones = canEdit;
 
   useEffect(() => {
     if (!canView) {
@@ -79,7 +86,7 @@ export default function StudentDirectory() {
              studentId={selectedStudentId}
              studentType={wingFilter}
              onBack={() => setSelectedStudentId(null)} 
-             canEdit={isAdmin || perms.manage}
+             canEdit={canEdit}
            />;
   }
 
@@ -105,16 +112,22 @@ export default function StudentDirectory() {
     );
   }
 
-  // "Active" means on the rolls today, so a student serving out a notice period (exit
-  // date still ahead) stays in Active, tagged as leaving, until that date passes.
+  // "On rolls" means on the rolls today, so a student serving out a notice period (exit
+  // date still ahead) stays on rolls, tagged as leaving, until that date passes.
   const activeCount = students.filter(s => isOnRolls(s)).length;
   const discontinuedCount = students.length - activeCount;
 
-  const filteredStudents = studentsInClass(students, classFilter, classes).filter(s => {
+  const shownStudents = studentsInClass(students, classFilter, classes).filter(s => {
     if (statusFilter === 'active' && !isOnRolls(s)) return false;
     if (statusFilter === 'discontinued' && isOnRolls(s)) return false;
     return (s.name || '').toLowerCase().includes(searchTerm.toLowerCase());
   });
+  const phoneIssuesById = canFixPhones
+    ? Object.fromEntries(studentsWithPhoneIssues(shownStudents).map(r => [r.student.id, r.issues]))
+    : {};
+  const phoneIssueCount = Object.keys(phoneIssuesById).length;
+  const showingPhoneIssues = phoneFilter && phoneIssueCount > 0;
+  const filteredStudents = showingPhoneIssues ? shownStudents.filter(s => phoneIssuesById[s.id]) : shownStudents;
 
   return (
     <div className="space-y-6">
@@ -129,7 +142,7 @@ export default function StudentDirectory() {
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1 lg:justify-end">
             <div className="flex bg-black/5 dark:bg-white/5 rounded-lg p-1 self-start">
               {[
-                { id: 'active', label: `Active (${activeCount})` },
+                { id: 'active', label: `On rolls (${activeCount})` },
                 { id: 'discontinued', label: `Discontinued (${discontinuedCount})` },
                 { id: 'all', label: 'All' }
               ].map(opt => (
@@ -161,7 +174,7 @@ export default function StudentDirectory() {
                 className="bg-brand-bg border border-brand-card-border rounded-md py-1.5 pl-9 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary w-full sm:w-64 text-brand-text"
               />
             </div>
-            {(isAdmin || perms.manage) && (
+            {canEdit && (
               <div className="flex flex-col sm:flex-row gap-2">
                 {wingFilter === 'preschool' && (
                   <button 
@@ -183,6 +196,28 @@ export default function StudentDirectory() {
             )}
           </div>
         </div>
+
+        {phoneIssueCount > 0 && (
+          <div className="px-4 md:px-6 py-3 border-b border-amber-500/20 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2" role="status">
+            <div className="flex items-start gap-2 text-sm text-amber-800 dark:text-amber-300">
+              <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold">
+                  {phoneIssueCount === 1 ? '1 student has a phone number' : `${phoneIssueCount} students have phone numbers`} that need fixing
+                </p>
+                {showingPhoneIssues && <p className="text-xs mt-0.5 text-amber-700 dark:text-amber-400">Open a student and edit the number. {PHONE_HELP}</p>}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPhoneFilter(f => !f)}
+              aria-pressed={showingPhoneIssues}
+              className="self-start sm:self-auto shrink-0 px-3 py-1.5 rounded-md text-xs font-bold border border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/15 transition-colors"
+            >
+              {showingPhoneIssues ? 'Show everyone' : 'Show them'}
+            </button>
+          </div>
+        )}
 
         {/* Directory Grid/List */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 p-6">
@@ -232,6 +267,14 @@ export default function StudentDirectory() {
                   <div className="flex justify-between"><span>Phone:</span> <span className="text-brand-text">{formatPhones(student.fatherPhone || student.motherPhone) || 'N/A'}</span></div>
                   <div className="flex justify-between"><span>UID:</span> <span className="text-brand-text font-mono text-xs">{student.id.slice(-6).toUpperCase()}</span></div>
                 </div>
+
+                {showingPhoneIssues && phoneIssuesById[student.id] && (
+                  <ul className="mt-3 space-y-1 rounded-lg bg-amber-500/10 border border-amber-500/20 p-2.5 text-xs text-amber-800 dark:text-amber-300">
+                    {phoneIssuesById[student.id].map(issue => (
+                      <li key={issue.field}><span className="font-bold">{issue.label}:</span> {issue.problem}</li>
+                    ))}
+                  </ul>
+                )}
 
                 <div className="mt-4 pt-4 border-t border-brand-card-border flex items-center justify-between text-brand-secondary text-sm font-medium transition-colors">
                   View Full Profile

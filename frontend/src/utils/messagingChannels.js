@@ -1,32 +1,30 @@
+import { access } from './access';
+
 // The messaging channels on the Communications screen. The chat, broadcast, list and
 // history screens (components/WhatsApp*.jsx) take one of these and read every collection,
 // callable and label from it, so WhatsApp and Arattai share one set of screens.
+// `views` lists the screens a channel has.
 export const CHANNELS = {
+  // WhatsApp keeps only the chat inbox: parents still write in. Its broadcasts, audience
+  // lists and broadcast history were retired (docs/adr/0006-whatsapp-inbox-kept-broadcasts-retired.md);
+  // their stored data is left as it is.
   whatsapp: {
     id: 'whatsapp',
     label: 'WhatsApp',
     permKey: 'whatsapp_sender',
     basePath: '/whatsapp',
-    auditPrefix: 'WHATSAPP',
+    views: ['chats'],
     conversations: 'whatsapp_conversations',
-    broadcastLogs: 'whatsapp_broadcast_logs',
-    lists: 'whatsapp_lists',
-    history: 'whatsapp_history',
-    configDoc: 'whatsapp_main',
-    headersFolder: 'whatsapp_headers',
-    fn: { send: 'sendWhatsAppMessage', broadcast: 'sendWhatsAppBroadcast', react: 'sendWhatsAppReaction' },
+    fn: { send: 'sendWhatsAppMessage', react: 'sendWhatsAppReaction' },
     // The server writes the outgoing message itself; the screen adds its own copy.
     passesMessageKey: false,
-    // Fast2SMS's per-message rates, for the estimate before sending.
-    rates: { UTILITY: 0.25, MARKETING: 0.95 },
-    billingNote: 'Final billing is determined by Fast2SMS and may vary based on open 24-hour conversation windows.',
-    numberLabel: 'WhatsApp Number',
   },
   arattai: {
     id: 'arattai',
     label: 'Arattai',
     permKey: 'arattai_sender',
     basePath: '/whatsapp/arattai',
+    views: ['chats', 'broadcast', 'lists', 'history'],
     auditPrefix: 'ARATTAI',
     conversations: 'arattai_conversations',
     broadcastLogs: 'arattai_broadcast_logs',
@@ -48,12 +46,7 @@ export const CHANNELS = {
 
 /** The channel's permissions for this user: { any, access, broadcast, manage }. */
 export function channelPerms(channel, userData) {
-  const p = userData?.permissions?.[channel.permKey];
-  const all = !!userData?.isAdmin || p === true;
-  const access = all || !!p?.access;
-  const broadcast = all || !!p?.broadcast;
-  const manage = all || !!p?.manage;
-  return { any: access || broadcast || manage, access, broadcast, manage };
+  return access(userData).channel(channel.id);
 }
 
 /** Where the Communications link should land for this user: the first channel they can use. */

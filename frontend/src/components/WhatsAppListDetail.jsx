@@ -6,10 +6,9 @@ import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
 import { Users, Upload, Edit, Trash2, ArrowLeft, UserPlus, Search, X, Loader, Phone, Download } from 'lucide-react';
 import Papa from 'papaparse';
-import { CHANNELS } from '../utils/messagingChannels';
 import { notify, confirm } from '../ui/dialogs';
 
-export default function WhatsAppListDetail({ channel = CHANNELS.whatsapp, list, onBack, onListDeleted }) {
+export default function WhatsAppListDetail({ channel, list, onBack, onListDeleted }) {
   const { currentUser } = useAuth();
   const [members, setMembers] = useState([]);
   const [search, setSearch] = useState('');
