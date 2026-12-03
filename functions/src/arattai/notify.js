@@ -80,9 +80,12 @@ async function resolvePhone(cfg, email) {
     return { phone: null, source: null, staffName, staffId };
   }
   const e = raw.toLowerCase();
-  const staff = await db.collection("staff").where("email", "==", e).limit(1).get();
-  const staffData = staff.empty ? {} : staff.docs[0].data();
-  const staffId = staff.empty ? null : staff.docs[0].id;
+  // A staff record for an email sign-in is keyed by that email (staffOnboarding), so try the id
+  // first; older records may carry the email only as a field.
+  const [byId, byField] = await Promise.all([db.collection("staff").doc(e).get(), db.collection("staff").where("email", "==", e).limit(1).get()]);
+  const staffDoc = byId.exists ? byId : (byField.empty ? null : byField.docs[0]);
+  const staffData = staffDoc ? staffDoc.data() : {};
+  const staffId = staffDoc ? staffDoc.id : null;
   const staffName = String(staffData.name || "").trim();
   if (cfg.phoneMap[e]) return { phone: cfg.phoneMap[e], source: "override", staffName, staffId };
   const fromStaff = normalizePhone(staffData.phone);
@@ -171,8 +174,7 @@ const checkArattaiNotify = onCall(async (request) => {
   return { enabled: cfg.enabled, mode: cfg.provider.mode, admins, me };
 });
 
-const ADMIN_GETS = ["Approval requested", "Approval decided", "Access requests", "Tamil birthdays"];
-const EVERYONE_GETS = ["Your approvals (approved or sent back)"];
+const rules = () => import("../shared/staffNotifyRules.mjs");
 
 /**
  * Everyone who can be messaged: every app user, then every staff member with no app account
@@ -183,7 +185,8 @@ const EVERYONE_GETS = ["Your approvals (approved or sent back)"];
  */
 async function listRecipients(cfg) {
   const db = admin.firestore();
-  const [usersSnap, staffSnap] = await Promise.all([db.collection("allowed_users").get(), db.collection("staff").get()]);
+  const [usersSnap, staffSnap, { notificationsFor, isAdminUser }] = await Promise.all([db.collection("allowed_users").get(), db.collection("staff").get(), rules()]);
+  const getsFor = (isAdmin) => notificationsFor({ isAdmin, groupId: cfg.groupId, enabled: cfg.enabled });
   // People marked as left aren't messaged (a missing status means active). An admin keeps
   // their row: their own access is never removed for leaving (see ../auth/staffAccess.js).
   const leftIds = new Set(staffSnap.docs.filter((d) => isLeft(d.data())).map((d) => d.id));
@@ -202,7 +205,7 @@ async function listRecipients(cfg) {
   const rows = await Promise.all(users.map(async ({ email, data }) => {
     const r = await resolvePhone(cfg, email);
     if (r.staffId) covered.add(r.staffId);
-    const isAdmin = data.isAdmin === true || data.role === "admin";
+    const isAdmin = isAdminUser(data);
     return {
       email,
       name: r.staffName || String(data.displayName || data.name || "").trim(),
@@ -212,7 +215,7 @@ async function listRecipients(cfg) {
       phoneSource: r.source,
       staffId: r.staffId,
       overridePhone: cfg.phoneMap[email] || null,
-      gets: isAdmin ? [...ADMIN_GETS, ...EVERYONE_GETS] : [...EVERYONE_GETS],
+      gets: getsFor(isAdmin),
     };
   })).then((all) => all.filter((row) => row.isAdmin || !leftIds.has(row.staffId)));
   for (const d of staffSnap.docs) {
@@ -230,7 +233,7 @@ async function listRecipients(cfg) {
       phoneSource: r.source,
       staffId: d.id,
       overridePhone: (email && cfg.phoneMap[email]) || null,
-      gets: [...EVERYONE_GETS],
+      gets: getsFor(false),
     });
   }
   rows.sort((a, b) => (b.isAdmin - a.isAdmin) || (a.name || a.email).localeCompare(b.name || b.email, undefined, { sensitivity: "base" }));

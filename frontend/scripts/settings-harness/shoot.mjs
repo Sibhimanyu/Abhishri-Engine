@@ -29,6 +29,8 @@ const shots = [
   ['step2-staff-notifications-on-group-1440', 1440, 900, '/settings/staff-notifications', '&on=1&group=1'],
   ['step2-staff-notifications-off-390', 390, 844, '/settings/staff-notifications', ''],
   ['step2-staff-phone-numbers-1440', 1440, 900, '/settings/staff-phone-numbers', ''],
+  ['notif-chips-on-1440-dark', 1440, 900, '/settings/staff-phone-numbers', '&on=1&dark=1'],
+  ['notif-chips-on-group-390', 390, 844, '/settings/staff-phone-numbers', '&on=1&group=1'],
   ['step2-staff-phone-numbers-390', 390, 844, '/settings/staff-phone-numbers', ''],
   // Every page in its one card, desktop dark.
   ...['users-and-roles', 'attendance-location', 'expense-categories', 'smart-campus-devices', 'staff-notifications', 'staff-phone-numbers',
