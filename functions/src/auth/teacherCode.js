@@ -28,7 +28,8 @@ function createTeacherSignIn({ store, clock, random, sender, log = () => {} }) {
     if (!canSignInWithArattai(staff)) return null;
     if (staff.email) {
       const access = await store.roleForEmail(String(staff.email).toLowerCase());
-      if (access && (access.isAdmin === true || access.role === "admin" || access.role === "pro")) return null;
+      const {isEmailOnlyAccess} = await import("../shared/signInRules.mjs");
+      if (isEmailOnlyAccess(access)) return null;
     }
     return staff;
   }

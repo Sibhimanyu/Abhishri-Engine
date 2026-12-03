@@ -15,10 +15,10 @@ const LOOK = 'form';
 const dateText = (v) => (v ? new Date(v).toLocaleDateString() : '');
 
 /** Content of the identity card at the top of the page. */
-export function StaffIdentity({ mode, values, onChange, isAdmin = false, hasLeft = false }) {
+export function StaffIdentity({ mode, values, onChange, isAdmin = false, hasLeft = false, emailOnly = false }) {
   const create = mode === 'create';
   const view = mode === 'view';
-  const arattaiOn = !hasLeft && values.arattaiSignIn === true && !!(values.phone || '').trim();
+  const arattaiOn = !hasLeft && !emailOnly && values.arattaiSignIn === true && !!(values.phone || '').trim();
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       {view ? (
@@ -64,7 +64,7 @@ export function StaffIdentity({ mode, values, onChange, isAdmin = false, hasLeft
       {view ? (
         <FieldValue label="Mobile number">
           {values.phone ? formatPhones(values.phone) : ''}
-          {isAdmin && values.arattaiSignIn === true && <span className="block text-[11px] font-normal text-brand-text-dim">Can sign in with an Arattai code</span>}
+          {isAdmin && arattaiOn && <span className="block text-[11px] font-normal text-brand-text-dim">Can sign in with an Arattai code</span>}
         </FieldValue>
       ) : (
         <PhoneField
@@ -85,7 +85,12 @@ export function StaffIdentity({ mode, values, onChange, isAdmin = false, hasLeft
         <FieldValue label="Email">{values.email}</FieldValue>
       )}
 
-      {mode === 'edit' && isAdmin && (
+      {mode === 'edit' && isAdmin && emailOnly && (
+        <p className="sm:col-span-2 text-xs text-brand-text-dim">
+          Signs in with email. Admins and front office can't use an Arattai code, because their accounts reach fees.
+        </p>
+      )}
+      {mode === 'edit' && isAdmin && !emailOnly && (
         <div className="sm:col-span-2">
           <label className="flex items-start gap-2 text-brand-text cursor-pointer text-sm">
             <input
