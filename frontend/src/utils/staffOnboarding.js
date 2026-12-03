@@ -5,11 +5,12 @@
 // arattaiSignIn, and the server creates their account on first sign-in), or not at all.
 import { normalizePhone } from '../../../functions/src/shared/phone.mjs';
 import { phoneProblem } from './phoneFields';
+import { ACCESS_ROLES, roleIsEmailOnly } from './userAccess';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * form: { signInEmail, signInArattai (booleans), name, email, phone, ...other staff fields }.
+ * form: { signInEmail, signInArattai (booleans), accessRole (with email sign-in; default teacher), name, email, phone, ...other staff fields }.
  * ctx: { newId: a fresh staff id for records not keyed by email,
  *        signInPhones: { e164: name } of active staff who already sign in with Arattai }.
  * Returns { error } or { error: null, staffId, staff, access: { id, data } | null }.
@@ -33,8 +34,11 @@ export function planStaffOnboarding(form, { newId, signInPhones = {} } = {}) {
   const staff = { ...form, name, email, phone, arattaiSignIn: false };
   delete staff.signInEmail;
   delete staff.signInArattai;
+  delete staff.accessRole;
+  const role = ACCESS_ROLES.some((r) => r.value === form.accessRole) ? form.accessRole : 'teacher';
 
   if (byEmail && !email) return fail('Enter the email they will sign in with.');
+  if (byEmail && byArattai && roleIsEmailOnly(role)) return fail('Admins and front office sign in with email only. Turn off the Arattai code.');
   if (byArattai) {
     if (!phone) return fail('Enter their own mobile number: the sign-in code is sent there on Arattai.');
     const taken = signInPhones[phone];
@@ -42,7 +46,7 @@ export function planStaffOnboarding(form, { newId, signInPhones = {} } = {}) {
     staff.arattaiSignIn = true;
   }
   if (byEmail) {
-    return { error: null, staffId: email, staff, access: { id: email, data: { email, displayName: name, role: 'teacher' } } };
+    return { error: null, staffId: email, staff, access: { id: email, data: { email, displayName: name, role } } };
   }
   return { error: null, staffId: newId, staff, access: null };
 }

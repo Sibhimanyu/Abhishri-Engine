@@ -1,11 +1,12 @@
 import { CenteredSpinner } from './Spinner';
 import React, { useState, useEffect } from 'react';
-import { collection, query, onSnapshot, doc, setDoc, deleteDoc, orderBy } from 'firebase/firestore';
+import { collection, query, onSnapshot, doc, deleteDoc, orderBy } from 'firebase/firestore';
 import { firestore, auth, functions, emailLinkSettings } from '../firebase';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { httpsCallable } from 'firebase/functions';
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
+import { saveUserAccess } from '../utils/saveUserAccess';
 import { ShieldCheck, Search, UserPlus, Check, AlertCircle, Clock, UserMinus, Mail } from 'lucide-react';
 import { notify, confirm } from '../ui/dialogs';
 import Modal from '../ui/Modal';
@@ -128,26 +129,13 @@ export default function AdminUserPermissions() {
     const newRole = editingUser.role || 'staff';
     const newIsAdmin = !!editingUser.isAdmin;
     try {
-      await setDoc(doc(firestore, 'allowed_users', emailKey), {
+      await saveUserAccess({
         email: emailKey,
-        displayName: editingUser.displayName || '',
+        displayName: editingUser.displayName,
         role: newRole,
         isAdmin: newIsAdmin,
-        updatedAt: new Date().toISOString()
-      }, { merge: true });
-
-      // This is the privilege-escalation surface — log every access-level change with an
-      // explicit before/after on role and isAdmin, not just "something was edited".
-      logAudit({
-        action: existingUser ? 'USER_ACCESS_UPDATED' : 'USER_ACCESS_CREATED',
-        module: 'staff_directory',
-        targetId: emailKey,
-        targetName: editingUser.displayName || emailKey,
+        existing: existingUser,
         performedBy: currentUser?.email,
-        details: {
-          role: { from: existingUser?.role ?? null, to: newRole },
-          isAdmin: { from: existingUser?.isAdmin ?? false, to: newIsAdmin }
-        }
       });
 
       setIsModalOpen(false);
@@ -510,7 +498,7 @@ export default function AdminUserPermissions() {
                     </ul>
                   ) : editingUser.role === 'pro' ? (
                     <ul className="list-disc pl-5 space-y-1">
-                      <li><span className="font-medium text-brand-text">Directories:</span> Full access to View and Manage Student and Staff directories</li>
+                      <li><span className="font-medium text-brand-text">Directories:</span> Manage the Student directory; view-only for the Staff directory</li>
                       <li><span className="font-medium text-brand-text">Attendance:</span> Full access to mark and edit past attendance</li>
                       <li><span className="font-medium text-brand-text">Fees & Accounting:</span> Can log monthly fee payments and void entries (no totals, reports or settings), and log and view their own personal expenses</li>
                       <li><span className="font-medium text-brand-text">Communications:</span> No access to WhatsApp Broadcasts</li>

@@ -10,6 +10,7 @@ import { notify } from '../ui/dialogs';
 import Button from '../ui/Button';
 import { ProfileShell } from '../ui/Layout';
 import StaffForm from './StaffDetails';
+import { accessAuditEntry } from '../utils/userAccess';
 import { planStaffOnboarding } from '../utils/staffOnboarding';
 import { normalizePhone } from '../../../functions/src/shared/phone.mjs';
 
@@ -19,6 +20,7 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
   const [formData, setFormData] = useState({
     signInEmail: false,
     signInArattai: true,
+    accessRole: 'teacher',
     email: '',
     name: '',
     designation: '',
@@ -93,6 +95,10 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
       // on first sign-in; staff without app login get none).
       if (plan.access) {
         await setDoc(doc(firestore, 'allowed_users', plan.access.id), { ...plan.access.data, updatedAt: serverTimestamp() }, { merge: true });
+      }
+
+      if (plan.access) {
+        logAudit(accessAuditEntry({ email: plan.access.id, displayName: plan.access.data.displayName, role: plan.access.data.role, isAdmin: false, existing: null, performedBy: currentUser?.email }));
       }
 
       logAudit({

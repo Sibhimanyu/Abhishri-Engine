@@ -14,6 +14,8 @@ import { ProfileShell, EmptyState } from '../ui/Layout';
 import StaffForm from './StaffDetails';
 import { storePhoneFields } from '../utils/phoneFields';
 import { isEmailOnlyAccess } from '../../../functions/src/shared/signInRules.mjs';
+import { accessRoleOf, planRoleChange, effectiveAccess } from '../utils/userAccess';
+import { saveUserAccess } from '../utils/saveUserAccess';
 
 export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
   const { userData, currentUser } = useAuth();
@@ -106,7 +108,10 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
       .catch((err) => notify(`Couldn't read ${accessEmail}'s access: ${err.message}`, 'error'));
     return () => { live = false; };
   }, [accessEmail, isAdmin]);
-  const emailOnly = access.email === accessEmail && isEmailOnlyAccess(access.data);
+  const emailKeyed = !!profile?.email && String(uid).toLowerCase() === profile.email.toLowerCase();
+  const accessKnown = access.email === accessEmail;
+  const accessState = !isAdmin || !accessKnown ? undefined : (access.data ? 'doc' : 'none');
+  const accessRole = accessRoleOf(access.data);
 
   useEffect(() => {
     if (profile) {
@@ -127,10 +132,14 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         tamilDay: profile.tamilDay || '',
         address: profile.address || '',
         emergencyContact: profile.emergencyContact || '',
-        arattaiSignIn: profile.arattaiSignIn === true
+        arattaiSignIn: profile.arattaiSignIn === true,
+        accessRole
       });
     }
-  }, [profile, isEditing]);
+  }, [profile, isEditing, accessRole]);
+
+  // Email-only follows the role picked while editing (the same rule the server enforces).
+  const emailOnly = accessKnown && isEmailOnlyAccess(isEditing && access.data ? effectiveAccess(access.data, editForm.accessRole) : access.data);
 
   const handleSave = async () => {
     if (!editForm.name.trim()) {
@@ -144,12 +153,26 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
       notify(phones.error, 'error');
       return;
     }
-    const saved = { ...editForm, ...phones.updates };
+    const { accessRole: pickedRole, ...staffForm } = editForm;
+    const saved = { ...staffForm, ...phones.updates };
+    const roleChange = isAdmin && !hasLeft && emailKeyed && access.data ? planRoleChange(access.data, pickedRole) : null;
     try {
       setSaving(true);
       const emailLower = editForm.email.toLowerCase();
       const signInAllowed = !hasLeft && !emailOnly && editForm.arattaiSignIn === true && !!(editForm.phone || '').trim();
       
+      // The role first: if it fails nothing else is saved. Same write and log as User Access.
+      if (roleChange) {
+        await saveUserAccess({
+          email: accessEmail,
+          displayName: access.data.displayName ?? editForm.name,
+          ...roleChange,
+          existing: access.data,
+          performedBy: currentUser?.email,
+        });
+        setAccess({ email: accessEmail, data: { ...access.data, ...roleChange } });
+      }
+
       const staffRef = doc(firestore, 'staff', uid);
       await setDoc(staffRef, {
         email: emailLower,
@@ -356,7 +379,8 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         isAdmin={isAdmin}
         hasLeft={hasLeft}
         emailOnly={emailOnly}
-        emailKeyed={!!profile.email && String(uid).toLowerCase() === profile.email.toLowerCase()}
+        emailKeyed={emailKeyed}
+        accessState={accessState}
         canSeeFinancials={canSeeFinancials}
         onSuggest={handleSuggestNakshatra}
         suggesting={suggestingNakshatra}

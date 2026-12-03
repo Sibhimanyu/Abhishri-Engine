@@ -33,6 +33,21 @@ describe('planStaffOnboarding', () => {
     expect(planStaffOnboarding({ ...base, signInEmail: true, email: 'not-an-email' }, { newId }).error).toMatch(/email/i);
   });
 
+  it('Email: the chosen role is written on the access record; default is teacher', () => {
+    const mk = (accessRole) => planStaffOnboarding({ ...base, signInEmail: true, email: 'a@b.in', accessRole }, { newId });
+    expect(mk('pro').access.data.role).toBe('pro');
+    expect(mk('admin').access.data.role).toBe('admin');
+    expect(mk('staff').access.data.role).toBe('staff');
+    expect(mk(undefined).access.data.role).toBe('teacher');
+    expect(mk('bogus').access.data.role).toBe('teacher');
+    expect(mk('pro').staff.accessRole).toBeUndefined();
+  });
+
+  it('Front office or admin with an Arattai code is refused (email only)', () => {
+    const p = planStaffOnboarding({ ...base, signInEmail: true, signInArattai: true, email: 'a@b.in', phone: '9566562440', accessRole: 'admin' }, { newId });
+    expect(p.error).toMatch(/email only/i);
+  });
+
   it('No app login: nothing required beyond the name; no access', () => {
     const p = planStaffOnboarding({ ...base, signInEmail: false }, { newId });
     expect(p.error).toBeNull();
