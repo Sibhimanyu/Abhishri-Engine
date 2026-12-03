@@ -4,9 +4,14 @@ import { collection, doc, addDoc, updateDoc, deleteDoc, serverTimestamp } from '
 import { getDocs } from '../utils/firestoreRead';
 import { firestore } from '../firebase';
 import { useAuth } from '../context/AuthContext';
-import { Search, Plus, Edit2, Trash2, X, IndianRupee } from 'lucide-react';
+import { Search, Plus, Edit2, Trash2, IndianRupee } from 'lucide-react';
 import { logAudit } from '../utils/auditLog';
 import { notify, confirm } from '../ui/dialogs';
+import Modal from '../ui/Modal';
+import Button from '../ui/Button';
+import { Field } from '../ui/Field';
+import { EmptyState } from '../ui/Layout';
+import { controlClass } from '../ui/styles';
 
 export default function FeesPlans() {
   const { currentUser, userData } = useAuth();
@@ -18,6 +23,8 @@ export default function FeesPlans() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState(null);
   const [saving, setSaving] = useState(false);
+  // The package as it was when the editor opened, to tell whether anything was typed.
+  const [planAtOpen, setPlanAtOpen] = useState(null);
 
   const isMaster = userData?.isAdmin || userData?.role === 'admin' || userData?.permissions === true;
   const perms = userData?.permissions?.fees_accounting || {};
@@ -45,7 +52,7 @@ export default function FeesPlans() {
   }, []);
 
   const openNewPlan = () => {
-    setEditingPlan({
+    const fresh = {
       id: null,
       name: '',
       billingCycle: 12,
@@ -53,12 +60,15 @@ export default function FeesPlans() {
       components: [
         { uid: `comp_${Date.now()}_1`, name: '', frequency: 'monthly', amount: 0 }
       ]
-    });
+    };
+    setEditingPlan(fresh);
+    setPlanAtOpen(fresh);
     setIsModalOpen(true);
   };
 
   const openEditPlan = (plan) => {
     setEditingPlan({ ...plan });
+    setPlanAtOpen({ ...plan });
     setIsModalOpen(true);
   };
 
@@ -181,22 +191,23 @@ export default function FeesPlans() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-text-dim" size={16} />
           <input 
             type="text" placeholder="Search fee packages..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
-            className="bg-brand-bg border border-brand-card-border rounded-md py-1.5 pl-9 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary w-full sm:w-64 text-brand-text"
+            aria-label="Search fee packages"
+            className={`${controlClass} pl-9 w-full sm:w-64`}
           />
         </div>
         {canEdit && (
           <div className="flex items-center gap-3 w-full sm:w-auto">
-            <button onClick={openNewPlan} className="w-full sm:w-auto flex justify-center items-center gap-2 bg-brand-primary hover:bg-brand-primary-hover text-white px-4 py-2 rounded-md font-medium text-sm transition-colors shadow-sm">
-              <Plus size={16} /> New Package
-            </button>
+            <Button variant="primary" icon={Plus} onClick={openNewPlan} className="w-full sm:w-auto">
+              New Package
+            </Button>
           </div>
         )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 p-6">
         {filtered.length === 0 ? (
-          <div className="col-span-full py-12 text-center text-brand-text-dim border-2 border-dashed border-brand-card-border rounded-xl">
-            No fee packages found.
+          <div className="col-span-full border-2 border-dashed border-brand-card-border rounded-xl">
+            <EmptyState title="No fee packages found." />
           </div>
         ) : (
           filtered.map(p => {
@@ -229,13 +240,9 @@ export default function FeesPlans() {
                 </div>
 
                 {canEdit && (
-                  <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button onClick={() => openEditPlan(p)} className="w-8 h-8 rounded-md bg-black/5 dark:bg-white/5 hover:bg-brand-primary/10 text-brand-text-dim hover:text-brand-primary flex items-center justify-center transition-colors">
-                      <Edit2 size={14} />
-                    </button>
-                    <button onClick={() => handleDelete(p.id, p.name)} className="w-8 h-8 rounded-md bg-black/5 dark:bg-white/5 hover:bg-red-500/10 text-brand-text-dim hover:text-red-500 flex items-center justify-center transition-colors">
-                      <Trash2 size={14} />
-                    </button>
+                  <div className="absolute top-3 right-3 flex gap-1 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100">
+                    <Button variant="ghost" size="icon" icon={Edit2} aria-label={`Edit ${p.name}`} onClick={() => openEditPlan(p)} className="hover:text-brand-primary" />
+                    <Button variant="ghost" size="icon" icon={Trash2} aria-label={`Delete ${p.name}`} onClick={() => handleDelete(p.id, p.name)} className="hover:text-red-500 hover:bg-red-500/10" />
                   </div>
                 )}
               </div>
@@ -244,56 +251,53 @@ export default function FeesPlans() {
         )}
       </div>
 
-      {/* React Modal Overlay */}
       {isModalOpen && editingPlan && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-brand-card border border-brand-card-border rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-            <div className="px-6 py-4 border-b border-brand-card-border flex items-center justify-between bg-black/5 dark:bg-white/5">
-              <h2 className="text-lg font-bold text-brand-text">
-                {editingPlan.id ? 'Edit Fee Package' : 'Create Fee Package'}
-              </h2>
-              <button onClick={() => setIsModalOpen(false)} className="text-brand-text-dim hover:text-brand-text transition-colors">
-                <X size={20} />
-              </button>
-            </div>
-            
-            <div className="p-6 overflow-y-auto flex-1">
+        <Modal
+          size="xl"
+          title={editingPlan.id ? 'Edit Fee Package' : 'Create Fee Package'}
+          onClose={() => setIsModalOpen(false)}
+          dirty={JSON.stringify(editingPlan) !== JSON.stringify(planAtOpen)}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setIsModalOpen(false)}>Cancel</Button>
+              <Button variant="primary" onClick={handleSave} loading={saving}>{saving ? 'Saving...' : 'Save Package'}</Button>
+            </>
+          }
+        >
+
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 
                 {/* Left Col: Setup */}
                 <div className="space-y-6">
-                  <div>
-                    <label className="block text-sm font-medium text-brand-text-dim mb-1">Package Name</label>
+                  <Field label="Package Name" labelClassName="block text-sm font-medium text-brand-text-dim mb-1">
                     <input 
                       type="text" 
                       value={editingPlan.name} 
                       onChange={(e) => setEditingPlan({...editingPlan, name: e.target.value})}
-                      className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                      className={`w-full ${controlClass}`}
                       placeholder="e.g. Nursery Regular 2024"
                     />
-                  </div>
+                  </Field>
                   <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-brand-text-dim mb-1">Billing Cycle</label>
+                    <Field label="Billing Cycle" labelClassName="block text-sm font-medium text-brand-text-dim mb-1">
                       <input 
                         type="number" min="1" max="12"
                         value={editingPlan.billingCycle} 
                         onChange={(e) => setEditingPlan({...editingPlan, billingCycle: e.target.value})}
-                        className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                        className={`w-full ${controlClass}`}
                       />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-brand-text-dim mb-1">Start Month</label>
+                    </Field>
+                    <Field label="Start Month" labelClassName="block text-sm font-medium text-brand-text-dim mb-1">
                       <select 
                         value={editingPlan.startMonth} 
                         onChange={(e) => setEditingPlan({...editingPlan, startMonth: e.target.value})}
-                        className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                        className={`w-full ${controlClass}`}
                       >
                         {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => (
                           <option key={i} value={i}>{m}</option>
                         ))}
                       </select>
-                    </div>
+                    </Field>
                   </div>
 
                   <div className="bg-brand-bg border border-brand-card-border rounded-xl p-5 mt-6">
@@ -312,67 +316,53 @@ export default function FeesPlans() {
                 <div className="lg:col-span-2">
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="font-bold text-brand-text">Fee Components</h3>
-                    <button onClick={handleAddComponent} className="text-sm font-medium text-brand-primary hover:text-brand-primary-hover flex items-center gap-1">
-                      <Plus size={14} /> Add Item
-                    </button>
+                    <Button variant="ghost" size="sm" icon={Plus} onClick={handleAddComponent} className="text-brand-primary hover:text-brand-primary-hover">
+                      Add Item
+                    </Button>
                   </div>
                   
                   <div className="space-y-3">
                     {editingPlan.components.map((comp, idx) => (
-                      <div key={comp.uid} className="flex items-center gap-3 bg-black/5 dark:bg-white/5 p-3 rounded-lg border border-brand-card-border/50">
-                        <div className="flex-1">
+                      <div key={comp.uid} className="flex flex-wrap sm:flex-nowrap items-center gap-3 bg-black/5 dark:bg-white/5 p-3 rounded-lg border border-brand-card-border/50">
+                        <div className="basis-full sm:basis-auto sm:flex-1">
                           <input 
-                            type="text" value={comp.name} placeholder="Fee Item Name (e.g. Tuition Fee)"
+                            type="text" value={comp.name} aria-label="Fee item name" placeholder="Fee Item Name (e.g. Tuition Fee)"
                             onChange={(e) => handleComponentChange(comp.uid, 'name', e.target.value)}
-                            className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-sm text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                            className={`w-full ${controlClass}`}
                           />
                         </div>
-                        <div className="w-32">
+                        <div className="flex-1 min-w-0 sm:flex-none sm:w-32">
                           <select 
                             value={comp.frequency}
                             onChange={(e) => handleComponentChange(comp.uid, 'frequency', e.target.value)}
-                            className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-sm text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                            aria-label="How often"
+                            className={`w-full ${controlClass}`}
                           >
                             <option value="monthly">Monthly</option>
                             <option value="onetime">One-Time</option>
                           </select>
                         </div>
-                        <div className="w-32">
+                        <div className="flex-1 min-w-0 sm:flex-none sm:w-32">
                           <input 
-                            type="number" value={comp.amount} placeholder="Amount"
+                            type="number" value={comp.amount} placeholder="Amount" aria-label="Amount"
                             onChange={(e) => handleComponentChange(comp.uid, 'amount', e.target.value)}
-                            className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-sm text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                            className={`w-full ${controlClass}`}
                           />
                         </div>
-                        <button onClick={() => handleRemoveComponent(comp.uid)} className="w-8 h-8 flex items-center justify-center text-red-500 hover:bg-red-500/10 rounded-md transition-colors shrink-0">
-                          <Trash2 size={14} />
-                        </button>
+                        <Button variant="ghost" size="icon" icon={Trash2} aria-label="Remove item" onClick={() => handleRemoveComponent(comp.uid)} className="text-red-500 hover:text-red-500 hover:bg-red-500/10" />
                       </div>
                     ))}
                     
                     {editingPlan.components.length === 0 && (
-                      <div className="text-center py-8 text-brand-text-dim border-2 border-dashed border-brand-card-border rounded-xl">
-                        No components added. Click "Add Item" to start.
+                      <div className="border-2 border-dashed border-brand-card-border rounded-xl">
+                        <EmptyState compact title='No components added. Click "Add Item" to start.' />
                       </div>
                     )}
                   </div>
                 </div>
 
               </div>
-            </div>
-
-            <div className="px-6 py-4 border-t border-brand-card-border bg-black/5 dark:bg-white/5 flex justify-end gap-3">
-              <button onClick={() => setIsModalOpen(false)} className="px-4 py-2 rounded-md font-medium text-sm text-brand-text-dim hover:text-brand-text transition-colors">
-                Cancel
-              </button>
-              <button onClick={handleSave} disabled={saving} className="px-6 py-2 rounded-md font-medium text-sm bg-brand-primary hover:bg-brand-primary-hover text-white transition-colors shadow-sm disabled:opacity-70 flex items-center gap-2">
-                {saving ? (
-                  <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin"></div> Saving...</>
-                ) : 'Save Package'}
-              </button>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

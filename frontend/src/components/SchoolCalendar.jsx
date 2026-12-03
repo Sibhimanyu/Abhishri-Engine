@@ -5,13 +5,16 @@ import { firestore } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
 import { notify, confirm } from '../ui/dialogs';
+import Modal from '../ui/Modal';
+import Button from '../ui/Button';
+import { Field } from '../ui/Field';
+import { controlClass } from '../ui/styles';
 import {
   Calendar as CalendarIcon,
   ChevronLeft, 
   ChevronRight, 
   Plus, 
   Trash2, 
-  X, 
   AlertTriangle, 
   Info,
   CalendarDays,
@@ -87,6 +90,10 @@ export default function SchoolCalendar() {
     }
     setShowEditModal(true);
   };
+
+  // Typed something in the day editor (a tap outside then doesn't throw it away).
+  const saved = events[selectedDateStr];
+  const dayEdited = showEditModal && (dayType !== (saved?.type || 'regular_day') || title !== (saved?.title || '') || description !== (saved?.description || ''));
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -290,6 +297,7 @@ export default function SchoolCalendar() {
         <div className="flex items-center justify-between w-full md:w-auto gap-2">
           <button 
             onClick={handlePrevMonth}
+            aria-label="Previous month"
             className={`p-2 border border-brand-card-border rounded-xl hover:bg-black/5 text-brand-text transition-colors ${isPublic ? '' : 'dark:hover:bg-white/5'}`}
           >
             <ChevronLeft size={18} />
@@ -299,6 +307,7 @@ export default function SchoolCalendar() {
           </span>
           <button 
             onClick={handleNextMonth}
+            aria-label="Next month"
             className={`p-2 border border-brand-card-border rounded-xl hover:bg-black/5 text-brand-text transition-colors ${isPublic ? '' : 'dark:hover:bg-white/5'}`}
           >
             <ChevronRight size={18} />
@@ -407,80 +416,60 @@ export default function SchoolCalendar() {
 
       {/* Day Edit/Detail Modal */}
       {showEditModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowEditModal(false)}></div>
-          
-          <div className="relative bg-brand-card border border-brand-card-border rounded-3xl max-w-md w-full shadow-2xl p-6 overflow-hidden animate-in zoom-in-95 duration-200">
-            <button 
-              onClick={() => setShowEditModal(false)}
-              className={`absolute right-4 top-4 text-brand-text-dim hover:text-brand-text p-2 rounded-xl bg-black/5 transition-colors ${isPublic ? '' : 'dark:bg-white/5'}`}
-            >
-              <X size={16} />
-            </button>
-
-            <h2 className="text-lg font-black text-brand-text tracking-tight mb-2 flex items-center gap-2">
-              <CalendarIcon size={18} className="text-brand-primary" />
-              {new Date(selectedDateStr).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-            </h2>
-            <p className="text-xs text-brand-text-dim mb-6">Configure custom title, details, and color tag</p>
-
-            {isStaffOrAdmin ? (
-              <form onSubmit={handleSave} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-brand-text-dim uppercase tracking-wider mb-2">Day Type / Label</label>
+        <Modal
+          size="sm"
+          icon={CalendarIcon}
+          title={new Date(selectedDateStr).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+          subtitle="Configure custom title, details, and color tag"
+          onClose={() => setShowEditModal(false)}
+          dirty={isStaffOrAdmin && dayEdited}
+          onSubmit={isStaffOrAdmin ? handleSave : undefined}
+          footer={isStaffOrAdmin && (
+            <>
+              {events[selectedDateStr] && (
+                <Button variant="danger" icon={Trash2} onClick={handleDelete} title="Clear Event" className="sm:mr-auto">
+                  Clear Event
+                </Button>
+              )}
+              <Button type="submit" variant="primary">Save Changes</Button>
+            </>
+          )}
+        >
+          {isStaffOrAdmin ? (
+            <div className="space-y-4">
+                <Field label="Day Type / Label" labelClassName="block text-xs font-bold text-brand-text-dim uppercase tracking-wider mb-2">
                   <select 
                     value={dayType} 
                     onChange={(e) => setDayType(e.target.value)}
-                    className={`w-full bg-black/5 border border-brand-card-border/60 rounded-xl px-3 py-2 text-sm font-semibold text-brand-text focus:outline-none focus:border-brand-primary ${isPublic ? '' : 'dark:bg-white/5'}`}
+                    className={`w-full ${controlClass} font-semibold`}
                   >
                     <option value="regular_day">Regular Day (Normal)</option>
                     <option value="holiday">Holiday (Red)</option>
                     <option value="event">Event (Blue)</option>
                   </select>
-                </div>
+                </Field>
 
-                <div>
-                  <label className="block text-xs font-bold text-brand-text-dim uppercase tracking-wider mb-2">Title / Subject</label>
+                <Field label="Title / Subject" labelClassName="block text-xs font-bold text-brand-text-dim uppercase tracking-wider mb-2">
                   <input 
                     type="text" 
                     placeholder="e.g. Independence Day, School Opening..."
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    className={`w-full bg-black/5 border border-brand-card-border/60 rounded-xl px-3 py-2 text-sm text-brand-text focus:outline-none focus:border-brand-primary font-medium ${isPublic ? '' : 'dark:bg-white/5'}`}
+                    className={`w-full ${controlClass} font-medium`}
                   />
-                </div>
+                </Field>
 
-                <div>
-                  <label className="block text-xs font-bold text-brand-text-dim uppercase tracking-wider mb-2">Description / Note</label>
+                <Field label="Description / Note" labelClassName="block text-xs font-bold text-brand-text-dim uppercase tracking-wider mb-2">
                   <textarea 
                     rows="3"
                     placeholder="Provide detailed description, timings, or uniform instructions..."
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    className={`w-full bg-black/5 border border-brand-card-border/60 rounded-xl px-3 py-2 text-sm text-brand-text focus:outline-none focus:border-brand-primary font-medium ${isPublic ? '' : 'dark:bg-white/5'}`}
+                    className={`w-full ${controlClass} font-medium`}
                   />
-                </div>
-
-                <div className="flex gap-2 pt-4">
-                  <button 
-                    type="submit"
-                    className="flex-1 bg-brand-primary hover:bg-brand-primary-hover text-white py-2.5 rounded-xl font-bold transition-colors text-sm shadow-sm"
-                  >
-                    Save Changes
-                  </button>
-                  {events[selectedDateStr] && (
-                    <button 
-                      type="button"
-                      onClick={handleDelete}
-                      className="px-3 border border-red-500/20 hover:bg-red-500/10 text-red-500 rounded-xl transition-colors"
-                      title="Clear Event"
-                    >
-                      <Trash2 size={18} />
-                    </button>
-                  )}
-                </div>
-              </form>
-            ) : (
+                </Field>
+            </div>
+          ) : (
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
                   <span className={`text-xs font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
@@ -509,9 +498,8 @@ export default function SchoolCalendar() {
                   </div>
                 )}
               </div>
-            )}
-          </div>
-        </div>
+          )}
+        </Modal>
       )}
     </div>
   );

@@ -6,8 +6,13 @@ import { sendPasswordResetEmail } from 'firebase/auth';
 import { httpsCallable } from 'firebase/functions';
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
-import { ShieldCheck, Search, UserPlus, X, Check, AlertCircle, Clock, Loader, UserMinus, Mail } from 'lucide-react';
+import { ShieldCheck, Search, UserPlus, Check, AlertCircle, Clock, UserMinus, Mail } from 'lucide-react';
 import { notify, confirm } from '../ui/dialogs';
+import Modal from '../ui/Modal';
+import Button from '../ui/Button';
+import Alert from '../ui/Alert';
+import { Field } from '../ui/Field';
+import { controlClass } from '../ui/styles';
 
 // Addresses that are certainly Google accounts sign in with the Google button and need no
 // password. Anything else (e.g. @abhishriacademy.in on Zoho Mail) needs one.
@@ -39,6 +44,8 @@ export default function AdminUserPermissions() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  // The user as it was when the editor opened, to tell whether anything was changed.
+  const [userAtOpen, setUserAtOpen] = useState(null);
   const [editingUser, setEditingUser] = useState(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState(null); // { ok, text }
@@ -96,17 +103,20 @@ export default function AdminUserPermissions() {
   );
 
   const openAddModal = () => {
-    setEditingUser({ 
+    const fresh = {
       email: '', 
       displayName: '', 
       role: 'teacher', 
       isAdmin: false
-    });
+    };
+    setEditingUser(fresh);
+    setUserAtOpen(fresh);
     setIsModalOpen(true);
   };
 
   const openEditModal = (user) => {
     setEditingUser({ ...JSON.parse(JSON.stringify(user)) });
+    setUserAtOpen(JSON.parse(JSON.stringify(user)));
     setIsModalOpen(true);
   };
 
@@ -257,13 +267,7 @@ export default function AdminUserPermissions() {
     <div className="space-y-6">
 
       {notice && (
-        <div role="status" className={`p-4 rounded-xl text-sm flex items-start gap-3 border ${notice.ok
-          ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border-green-100 dark:border-green-800/50'
-          : 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border-red-100 dark:border-red-800/50'}`}>
-          {notice.ok ? <Mail size={18} className="shrink-0 mt-0.5" /> : <AlertCircle size={18} className="shrink-0 mt-0.5" />}
-          <span className="flex-1">{notice.text}</span>
-          <button onClick={() => setNotice(null)} aria-label="Dismiss" className="shrink-0 opacity-70 hover:opacity-100"><X size={16} /></button>
-        </div>
+        <Alert tone={notice.ok ? 'success' : 'error'} icon={notice.ok ? Mail : undefined} onDismiss={() => setNotice(null)}>{notice.text}</Alert>
       )}
 
       {/* Pending Requests Alert Block */}
@@ -295,12 +299,12 @@ export default function AdminUserPermissions() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <button onClick={() => dismissRequest(req.email)} className="px-3 py-1.5 rounded-lg text-sm font-medium text-brand-text-dim hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                    <Button variant="ghost" onClick={() => dismissRequest(req.email)}>
                       Dismiss
-                    </button>
-                    <button onClick={() => approveRequest(req)} className="px-3 py-1.5 bg-brand-primary hover:bg-brand-primary-hover text-white rounded-lg text-sm font-bold shadow-sm transition-colors flex items-center gap-1.5">
-                      <UserPlus size={14} /> Add User
-                    </button>
+                    </Button>
+                    <Button variant="primary" icon={UserPlus} onClick={() => approveRequest(req)}>
+                      Add User
+                    </Button>
                   </div>
                 </div>
               );
@@ -321,13 +325,13 @@ export default function AdminUserPermissions() {
                 placeholder="Search staff by email..." 
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="bg-brand-bg border border-brand-card-border rounded-md py-1.5 pl-9 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary transition-all text-brand-text w-full sm:w-64"
+                aria-label="Search staff by email"
+                className={`${controlClass} pl-9 w-full sm:w-64`}
               />
             </div>
-            <button onClick={openAddModal} className="flex items-center justify-center gap-2 bg-brand-primary hover:bg-brand-primary-hover text-white px-4 py-2 rounded-md font-medium text-sm transition-colors shadow-sm whitespace-nowrap">
-              <UserPlus size={16} />
+            <Button variant="primary" icon={UserPlus} onClick={openAddModal}>
               Add User
-            </button>
+            </Button>
           </div>
         </div>
         
@@ -426,56 +430,66 @@ export default function AdminUserPermissions() {
 
       {/* Add/Edit User Modal */}
       {isModalOpen && editingUser && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-brand-card w-full max-w-2xl rounded-2xl shadow-2xl border border-brand-card-border overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="p-6 border-b border-brand-card-border flex justify-between items-center bg-brand-sidebar shrink-0">
-              <h2 className="text-xl font-bold text-brand-text flex items-center gap-2">
-                <ShieldCheck className="text-brand-primary" />
-                {editingUser.id ? 'Edit User Access' : 'Add New User'}
-              </h2>
-              <button onClick={() => setIsModalOpen(false)} className="text-brand-text-dim hover:text-brand-text p-2 hover:bg-black/5 dark:hover:bg-white/5 rounded-full transition-colors">
-                <X size={20} />
-              </button>
-            </div>
-            
-            <div className="p-6 overflow-y-auto flex-1 space-y-6">
+        <Modal
+          size="lg"
+          icon={ShieldCheck}
+          title={editingUser.id ? 'Edit User Access' : 'Add New User'}
+          onClose={() => setIsModalOpen(false)}
+          dirty={JSON.stringify(editingUser) !== JSON.stringify(userAtOpen)}
+          footer={<>
+              {canRemove(editingUser) && (
+                <Button variant="danger" icon={UserMinus} onClick={handleRemoveUser} disabled={saving} className="sm:mr-auto">
+                  Remove access
+                </Button>
+              )}
+              {editingUser.id && !isGmail(editingUser.email) && (
+                <Button icon={Mail} onClick={handleSendSetupEmail} disabled={saving} title="Emails a link to set (or reset) their password">
+                  Email password link
+                </Button>
+              )}
+              <Button variant="ghost" onClick={() => setIsModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button variant="primary" icon={Check} onClick={handleSaveUser} loading={saving} className="sm:min-w-[180px]">
+                {saving ? 'Saving...' : 'Save Permissions'}
+              </Button>
+            </>}
+        >
+            <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-brand-text-dim mb-1">Email Address *</label>
+                <Field label="Email Address" labelClassName="block text-sm font-medium text-brand-text-dim mb-1" required>
                   <input 
                     type="email" 
                     value={editingUser.email} 
                     onChange={e => setEditingUser({...editingUser, email: e.target.value})}
                     disabled={!!editingUser.id}
-                    className="w-full bg-brand-bg border border-brand-card-border rounded-lg px-4 py-2 text-brand-text focus:outline-none focus:border-brand-primary disabled:opacity-50" 
+                    className={`w-full ${controlClass}`}
                     placeholder="staff@school.com"
                   />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-brand-text-dim mb-1">Display Name</label>
+                </Field>
+                <Field label="Display Name" labelClassName="block text-sm font-medium text-brand-text-dim mb-1">
                   <input 
                     type="text" 
                     value={editingUser.displayName || ''} 
                     onChange={e => setEditingUser({...editingUser, displayName: e.target.value})}
-                    className="w-full bg-brand-bg border border-brand-card-border rounded-lg px-4 py-2 text-brand-text focus:outline-none focus:border-brand-primary" 
+                    className={`w-full ${controlClass}`}
                     placeholder="John Doe"
                   />
-                </div>
+                </Field>
               </div>
 
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 border-b border-brand-card-border pb-6">
-                <div className="w-full sm:w-auto">
-                  <label className="block text-sm font-medium text-brand-text-dim mb-1">Role</label>
+                <Field label="Role" labelClassName="block text-sm font-medium text-brand-text-dim mb-1" className="w-full sm:w-auto">
                   <select 
                     value={editingUser.role} 
                     onChange={e => setEditingUser({...editingUser, role: e.target.value})}
-                    className="w-full sm:w-auto bg-brand-bg border border-brand-card-border rounded-lg px-4 py-2 text-brand-text focus:outline-none focus:border-brand-primary"
+                    className={`w-full sm:w-auto ${controlClass}`}
                   >
                     <option value="teacher">Teacher</option>
                     <option value="pro">PRO</option>
                     <option value="admin">Admin</option>
                   </select>
-                </div>
+                </Field>
                 <div className="hidden sm:block flex-1"></div>
                 <label className="flex items-center gap-2 cursor-pointer bg-red-50 dark:bg-red-900/10 text-red-600 dark:text-red-400 px-4 py-2 rounded-lg border border-red-200 dark:border-red-900/30 w-full sm:w-auto">
                   <input 
@@ -487,7 +501,7 @@ export default function AdminUserPermissions() {
                   <span className="font-bold text-sm sm:text-base">Super Admin Access</span>
                 </label>
               </div>
-              <div className="text-sm text-brand-text-dim border-t border-brand-card-border pt-4 space-y-2">
+              <div className="text-sm text-brand-text-dim space-y-2">
                 <p className="font-bold text-brand-text">Active Role Permissions:</p>
                 <div className="bg-black/5 dark:bg-white/5 p-4 rounded-xl border border-brand-card-border">
                   {editingUser.isAdmin || editingUser.role === 'admin' ? (
@@ -516,36 +530,7 @@ export default function AdminUserPermissions() {
                 </div>
               </div>
             </div>
-
-            <div className="p-6 border-t border-brand-card-border bg-brand-sidebar flex flex-wrap justify-end gap-3 shrink-0">
-              {canRemove(editingUser) && (
-                <button
-                  onClick={handleRemoveUser}
-                  disabled={saving}
-                  className="sm:mr-auto px-4 py-2 rounded-lg font-semibold text-red-600 dark:text-red-500 border border-red-200 dark:border-red-900/40 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors flex items-center gap-2 disabled:opacity-50"
-                >
-                  <UserMinus size={16} /> Remove access
-                </button>
-              )}
-              {editingUser.id && !isGmail(editingUser.email) && (
-                <button
-                  onClick={handleSendSetupEmail}
-                  disabled={saving}
-                  title="Emails a link to set (or reset) their password"
-                  className="px-4 py-2 rounded-lg font-semibold text-brand-text border border-brand-card-border hover:bg-black/5 dark:hover:bg-white/5 transition-colors flex items-center gap-2 disabled:opacity-50"
-                >
-                  <Mail size={16} /> Email password link
-                </button>
-              )}
-              <button onClick={() => setIsModalOpen(false)} className="px-4 py-2 rounded-lg font-medium text-brand-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
-                Cancel
-              </button>
-              <button onClick={handleSaveUser} disabled={saving} className="px-6 py-2 bg-brand-primary hover:bg-brand-primary-hover text-white rounded-lg font-bold transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed min-w-[180px]">
-                {saving ? <><Loader className="animate-spin" size={18} /> Saving...</> : <><Check size={18} /> Save Permissions</>}
-              </button>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   );
