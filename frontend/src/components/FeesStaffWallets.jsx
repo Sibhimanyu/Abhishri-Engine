@@ -5,10 +5,15 @@ import { getDocs } from '../utils/firestoreRead';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { firestore, storage } from '../firebase';
 import { useAuth } from '../context/AuthContext';
-import { Wallet, Search, ArrowUpCircle, ArrowDownCircle, FileText, Upload, X, Trash2, ExternalLink } from 'lucide-react';
+import { Wallet, Search, ArrowUpCircle, ArrowDownCircle, FileText, Upload, Trash2, ExternalLink } from 'lucide-react';
 import { logAudit } from '../utils/auditLog';
 import { useExpenseCategories } from '../utils/useExpenseCategories';
 import { notify, confirm } from '../ui/dialogs';
+import Modal from '../ui/Modal';
+import Button from '../ui/Button';
+import { Field } from '../ui/Field';
+import { EmptyState } from '../ui/Layout';
+import { controlClass, buttonClass } from '../ui/styles';
 import { walletRows, walletTotals } from '../../../functions/src/shared/wallet.mjs';
 import imageCompression from 'browser-image-compression';
 
@@ -204,7 +209,8 @@ export default function FeesStaffWallets() {
               placeholder="Search staff..." 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-brand-bg border border-brand-card-border rounded-md py-2 pl-9 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary text-brand-text"
+              aria-label="Search staff"
+              className={`w-full ${controlClass} pl-9`}
             />
           </div>
           
@@ -250,15 +256,9 @@ export default function FeesStaffWallets() {
                       </td>
                       <td className="px-6 py-4 text-right">
                         <div className="flex justify-end gap-2">
-                              <button onClick={() => { setSelectedStaff(s.id); setShowModal('credit'); }} className="p-1.5 text-brand-secondary hover:bg-brand-secondary/10 rounded-md transition-colors" title="Add Credit">
-                                <ArrowUpCircle size={18} />
-                              </button>
-                              <button onClick={() => { setSelectedStaff(s.id); setShowModal('debit'); }} className="p-1.5 text-brand-primary hover:bg-brand-primary/10 rounded-md transition-colors" title="Log Expense">
-                                <ArrowDownCircle size={18} />
-                              </button>
-                              <button onClick={() => { setSelectedStaff(s.id); setShowModal('statement'); }} className="p-1.5 text-brand-text-dim hover:text-brand-text hover:bg-black/5 dark:hover:bg-white/5 rounded-md transition-colors" title="View Statement">
-                                <FileText size={18} />
-                              </button>
+                              <Button variant="ghost" size="icon" icon={ArrowUpCircle} onClick={() => { setSelectedStaff(s.id); setShowModal('credit'); }} className="text-brand-secondary! hover:bg-brand-secondary/10!" title="Add Credit" aria-label={`Add credit for ${s.name}`} />
+                              <Button variant="ghost" size="icon" icon={ArrowDownCircle} onClick={() => { setSelectedStaff(s.id); setShowModal('debit'); }} className="text-brand-primary! hover:bg-brand-primary/10!" title="Log Expense" aria-label={`Log expense for ${s.name}`} />
+                              <Button variant="ghost" size="icon" icon={FileText} onClick={() => { setSelectedStaff(s.id); setShowModal('statement'); }} title="View Statement" aria-label={`View statement for ${s.name}`} />
                         </div>
                       </td>
                     </tr>
@@ -272,7 +272,7 @@ export default function FeesStaffWallets() {
         {/* Phones: one card per staff wallet. */}
         <div className="md:hidden divide-y divide-brand-card-border">
           {filteredStaff.length === 0 ? (
-            <div className="px-4 py-12 text-center text-brand-text-dim text-sm">No staff wallets found.</div>
+            <EmptyState compact icon={Wallet} title="No staff wallets found." />
           ) : filteredStaff.map((s) => {
             const totals = getStaffWalletTotals(s.id);
             return (
@@ -294,15 +294,15 @@ export default function FeesStaffWallets() {
                   <span>Expenses <span className="text-brand-primary font-medium">₹{totals.debits.toLocaleString('en-IN')}</span></span>
                 </div>
                 <div className="flex gap-2 mt-2">
-                  <button onClick={() => { setSelectedStaff(s.id); setShowModal('credit'); }} className="flex-1 min-h-10 inline-flex items-center justify-center gap-1.5 text-xs font-medium text-brand-secondary border border-brand-card-border hover:bg-brand-secondary/10 rounded-md transition-colors" title="Add Credit">
-                    <ArrowUpCircle size={16} /> Credit
-                  </button>
-                  <button onClick={() => { setSelectedStaff(s.id); setShowModal('debit'); }} className="flex-1 min-h-10 inline-flex items-center justify-center gap-1.5 text-xs font-medium text-brand-primary border border-brand-card-border hover:bg-brand-primary/10 rounded-md transition-colors" title="Log Expense">
-                    <ArrowDownCircle size={16} /> Expense
-                  </button>
-                  <button onClick={() => { setSelectedStaff(s.id); setShowModal('statement'); }} className="flex-1 min-h-10 inline-flex items-center justify-center gap-1.5 text-xs font-medium text-brand-text-dim border border-brand-card-border hover:text-brand-text hover:bg-black/5 dark:hover:bg-white/5 rounded-md transition-colors" title="View Statement">
-                    <FileText size={16} /> Statement
-                  </button>
+                  <Button size="sm" icon={ArrowUpCircle} onClick={() => { setSelectedStaff(s.id); setShowModal('credit'); }} className="flex-1 min-h-10 text-brand-secondary! hover:bg-brand-secondary/10!" title="Add Credit">
+                    Credit
+                  </Button>
+                  <Button size="sm" icon={ArrowDownCircle} onClick={() => { setSelectedStaff(s.id); setShowModal('debit'); }} className="flex-1 min-h-10 text-brand-primary! hover:bg-brand-primary/10!" title="Log Expense">
+                    Expense
+                  </Button>
+                  <Button size="sm" icon={FileText} onClick={() => { setSelectedStaff(s.id); setShowModal('statement'); }} className="flex-1 min-h-10 text-brand-text-dim!" title="View Statement">
+                    Statement
+                  </Button>
                 </div>
               </div>
             );
@@ -310,52 +310,44 @@ export default function FeesStaffWallets() {
         </div>
       </div>
 
-      {showModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-brand-bg rounded-2xl w-full max-w-md shadow-2xl border border-brand-card-border overflow-hidden">
-            {showModal === 'statement' ? (
-              <>
-                <div className="p-6 border-b border-brand-card-border flex justify-between items-center bg-black/5 dark:bg-white/5">
-                  <div>
-                    <h3 className="font-bold text-brand-text text-lg">Wallet Statement</h3>
-                    <p className="text-sm text-brand-text-dim">{staff.find(s => s.id === selectedStaff)?.name}</p>
-                  </div>
-                  <button onClick={closeModal} className="text-brand-text-dim hover:text-brand-text text-2xl leading-none">&times;</button>
-                </div>
-                <div className="p-6 overflow-y-auto max-h-[60vh]">
-                  {statementTxs.length === 0 ? <p className="text-center text-brand-text-dim py-8">No transactions found.</p> : (
+      {showModal === 'statement' && (
+        <Modal
+          title="Wallet Statement"
+          subtitle={staff.find(s => s.id === selectedStaff)?.name}
+          onClose={closeModal}
+        >
+                  {statementTxs.length === 0 ? <EmptyState compact icon={FileText} title="No transactions found." /> : (
                     <div className="space-y-4">
                       {statementTxs.map(tx => {
                         const date = tx.timestamp?.toDate ? tx.timestamp.toDate() : new Date(tx.timestamp);
                         const isCredit = tx.type === 'funding';
                         return (
-                          <div key={tx.id} className="flex justify-between items-center border-b border-brand-card-border pb-3">
-                            <div className="flex-1 pr-4">
-                              <div className="font-bold text-sm text-brand-text mb-1">{tx.details || tx.category}</div>
-                              <div className="flex items-center gap-2">
+                          <div key={tx.id} className="flex justify-between items-center gap-2 border-b border-brand-card-border pb-3">
+                            <div className="flex-1 min-w-0 pr-2">
+                              <div className="font-bold text-sm text-brand-text mb-1 break-words">{tx.details || tx.category}</div>
+                              <div className="flex flex-wrap items-center gap-2">
                                 <span className="bg-black/5 dark:bg-white/5 text-brand-text-dim px-2 py-0.5 rounded text-xs font-medium border border-brand-card-border">
                                   {tx.category || 'General'}
                                 </span>
                                 <span className="text-xs text-brand-text-dim">{date.toLocaleDateString()}</span>
                               </div>
                             </div>
-                            <div className="flex items-center gap-4">
-                              <div className={`font-black whitespace-nowrap ${isCredit ? 'text-green-500' : 'text-brand-primary'}`}>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <div className={`font-black whitespace-nowrap mr-1 ${isCredit ? 'text-green-500' : 'text-brand-primary'}`}>
                                 {isCredit ? '+' : '-'} ₹{(tx.amount || 0).toLocaleString()}
                               </div>
                               {tx.attachmentUrl && (
-                                <button 
+                                <Button
+                                  variant="ghost" size="sm" icon={ExternalLink}
                                   onClick={() => setPreviewImage({ url: tx.attachmentUrl, title: tx.details || tx.category || 'Bill' })}
-                                  className="text-brand-primary hover:text-brand-primary-hover transition-colors p-1 flex items-center gap-1 text-xs font-bold" 
+                                  className="font-bold text-brand-primary! hover:text-brand-primary-hover!"
                                   title="View Bill"
                                 >
-                                  <ExternalLink size={14} /> Bill
-                                </button>
+                                  Bill
+                                </Button>
                               )}
                               {(isAdmin || userData?.permissions?.fees_accounting?.trans_delete) && (
-                                <button onClick={() => handleDeleteTx(tx.id)} className="text-brand-text-dim hover:text-red-500 transition-colors p-1" title="Delete Transaction">
-                                  <Trash2 size={14} />
-                                </button>
+                                <Button variant="ghost" size="icon" icon={Trash2} onClick={() => handleDeleteTx(tx.id)} className="hover:text-red-500!" title="Delete Transaction" aria-label="Delete transaction" />
                               )}
                             </div>
                           </div>
@@ -363,32 +355,35 @@ export default function FeesStaffWallets() {
                       })}
                     </div>
                   )}
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="px-6 py-4 border-b border-brand-card-border bg-brand-card flex justify-between items-center">
-                  <h2 className="text-lg font-bold text-brand-text flex items-center gap-2">
-                    {showModal === 'credit' ? <ArrowUpCircle className="text-brand-secondary" /> : <ArrowDownCircle className="text-brand-primary" />}
-                    {showModal === 'credit' ? 'Credit Staff Wallet' : 'Log Wallet Expense'}
-                  </h2>
-                  <button onClick={closeModal} className="text-brand-text-dim hover:text-brand-text">
-                    <X size={20} />
-                  </button>
-                </div>
-                
-                <div className="p-6 space-y-4">
+        </Modal>
+      )}
+
+      {(showModal === 'credit' || showModal === 'debit') && (
+        <Modal
+          icon={showModal === 'credit' ? ArrowUpCircle : ArrowDownCircle}
+          title={showModal === 'credit' ? 'Credit Staff Wallet' : 'Log Wallet Expense'}
+          onClose={closeModal}
+          dirty={!!(walletAmount || walletCategory || walletDetails || walletFile)}
+          footer={
+            <>
+              <Button variant="ghost" onClick={closeModal}>Cancel</Button>
+              <Button variant="primary" onClick={() => handleWalletAction(showModal)} disabled={!walletAmount || !walletCategory} loading={isProcessing}>
+                {isProcessing ? 'Processing...' : `Confirm ${showModal === 'credit' ? 'Credit' : 'Expense'}`}
+              </Button>
+            </>
+          }
+        >
+                <div className="space-y-4">
                   <div>
-                    <label className="block text-xs font-bold text-brand-text-dim uppercase mb-1.5">Amount</label>
+                    <label htmlFor="wallet-amount" className="block mb-1 text-[10px] font-bold uppercase tracking-wider text-brand-text-dim">Amount</label>
                     <div className="relative">
                       <span className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-text-dim font-medium">₹</span>
-                      <input type="number" value={walletAmount} onChange={e => setWalletAmount(e.target.value)} className="w-full bg-black/5 dark:bg-white/5 border border-brand-card-border rounded-lg pl-8 pr-4 py-2 text-brand-text focus:outline-none focus:border-brand-primary" placeholder="0.00" />
+                      <input id="wallet-amount" type="number" value={walletAmount} onChange={e => setWalletAmount(e.target.value)} className={`w-full ${controlClass} pl-8`} placeholder="0.00" />
                     </div>
                   </div>
                   
-                  <div>
-                    <label className="block text-xs font-bold text-brand-text-dim uppercase mb-1.5">Category</label>
-                    <select value={walletCategory} onChange={e => setWalletCategory(e.target.value)} className="w-full bg-black/5 dark:bg-white/5 border border-brand-card-border rounded-lg px-4 py-2 text-brand-text focus:outline-none focus:border-brand-primary">
+                  <Field label="Category">
+                    <select value={walletCategory} onChange={e => setWalletCategory(e.target.value)} className={`w-full ${controlClass}`}>
                       <option value="">Select Category</option>
                       {showModal === 'credit' ? (
                         <><option value="Monthly Advance">Monthly Advance</option><option value="Reimbursement">Reimbursement</option><option value="Special Allowance">Special Allowance</option></>
@@ -396,17 +391,16 @@ export default function FeesStaffWallets() {
                         categoryChoices.map(n => <option key={n} value={n}>{n}</option>)
                       )}
                     </select>
-                  </div>
+                  </Field>
                   
-                  <div>
-                    <label className="block text-xs font-bold text-brand-text-dim uppercase mb-1.5">Details</label>
-                    <textarea rows={2} value={walletDetails} onChange={e => setWalletDetails(e.target.value)} className="w-full bg-black/5 dark:bg-white/5 border border-brand-card-border rounded-lg px-4 py-2 text-brand-text focus:outline-none focus:border-brand-primary resize-none" placeholder="Enter transaction details..." />
-                  </div>
+                  <Field label="Details">
+                    <textarea rows={2} value={walletDetails} onChange={e => setWalletDetails(e.target.value)} className={`w-full ${controlClass} resize-none`} placeholder="Enter transaction details..." />
+                  </Field>
                   
                   {showModal === 'debit' && (
                     <div>
-                      <label className="block text-xs font-bold text-brand-text-dim uppercase mb-1.5">Bill / Receipt</label>
-                      <label className="border-2 border-dashed border-brand-card-border hover:border-brand-primary/50 rounded-lg p-4 flex flex-col items-center justify-center cursor-pointer transition-colors bg-black/5 dark:bg-white/5">
+                      <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-brand-text-dim">Bill / Receipt</p>
+                      <label className="border-2 border-dashed border-brand-card-border hover:border-brand-primary/50 rounded-lg p-4 flex flex-col items-center justify-center cursor-pointer transition-colors bg-black/5 dark:bg-white/5 focus-within:ring-2 focus-within:ring-brand-primary/30">
                         {walletFile ? (
                           <div className="text-center">
                             <FileText size={24} className="mx-auto text-brand-primary mb-2" />
@@ -418,61 +412,41 @@ export default function FeesStaffWallets() {
                             <span className="text-sm font-medium text-brand-text">Click to upload bill image</span>
                           </>
                         )}
-                        <input type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => e.target.files[0] && setWalletFile(e.target.files[0])} />
+                        <input type="file" accept="image/*,.pdf" className="sr-only" onChange={(e) => e.target.files[0] && setWalletFile(e.target.files[0])} />
                       </label>
                     </div>
                   )}
                 </div>
-                
-                <div className="px-6 py-4 bg-brand-card border-t border-brand-card-border flex justify-end gap-3">
-                  <button onClick={closeModal} className="px-4 py-2 rounded-lg font-medium text-brand-text-dim hover:text-brand-text transition-colors">Cancel</button>
-                  <button onClick={() => handleWalletAction(showModal)} disabled={isProcessing || !walletAmount || !walletCategory} className="px-4 py-2 rounded-lg font-bold bg-brand-primary text-white hover:bg-brand-primary-hover transition-colors shadow-sm disabled:opacity-50">
-                    {isProcessing ? 'Processing...' : `Confirm ${showModal === 'credit' ? 'Credit' : 'Expense'}`}
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+        </Modal>
       )}
 
-      {/* Image Preview Modal */}
+      {/* Bill preview, over the statement. */}
       {previewImage && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[100] flex flex-col items-center justify-center p-4">
-          <div className="absolute top-4 right-4 md:top-6 md:right-6">
-            <button 
-              onClick={() => setPreviewImage(null)}
-              className="bg-white/10 hover:bg-white/20 text-white rounded-full p-2 backdrop-blur-md transition-colors"
-            >
-              <X size={24} />
-            </button>
-          </div>
-          <div className="max-w-4xl max-h-[80vh] w-full flex flex-col items-center relative min-h-[200px]">
+        <Modal
+          size="xl"
+          title={previewImage.title}
+          onClose={() => setPreviewImage(null)}
+          footer={
+            <a href={previewImage.url} target="_blank" rel="noreferrer" className={buttonClass({ variant: 'primary' })}>
+              Open Original
+            </a>
+          }
+        >
+          <div className="flex items-center justify-center relative min-h-[200px]">
             {isImageLoading && (
               <div className="absolute inset-0 flex items-center justify-center z-10">
-                <div className="animate-spin rounded-full h-10 w-10 border-4 border-white/20 border-t-white"></div>
+                <div className="animate-spin rounded-full h-10 w-10 border-4 border-brand-primary/20 border-t-brand-primary"></div>
               </div>
             )}
             <img 
               src={previewImage.url} 
               alt={previewImage.title}
               onLoad={() => setIsImageLoading(false)}
-              className={`max-w-full max-h-[75vh] object-contain rounded-lg shadow-2xl transition-opacity duration-300 ${isImageLoading ? 'opacity-0' : 'opacity-100'}`}
+              className={`max-w-full max-h-[65dvh] object-contain rounded-lg transition-opacity duration-300 ${isImageLoading ? 'opacity-0' : 'opacity-100'}`}
               loading="lazy"
             />
-            <div className="mt-6 flex flex-col items-center gap-4 z-20">
-              <h3 className="text-white font-bold text-lg">{previewImage.title}</h3>
-              <a 
-                href={previewImage.url} 
-                target="_blank" 
-                rel="noreferrer"
-                className="bg-white text-black px-6 py-2 rounded-full font-bold text-sm hover:bg-gray-200 transition-colors"
-              >
-                Open Original
-              </a>
-            </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );
