@@ -4,6 +4,7 @@ import { CATEGORIES, LANGUAGES, templateProblems, suggestName } from '../../../f
 import { EVENTS, DEFAULT_MESSAGES, templateProblems as staffProblems, templateName } from '../../../functions/src/shared/staffMessages.mjs';
 import { StatusBadge } from './StaffMessageWording';
 import TemplatePreview from './TemplatePreview';
+import TemplateTestSend from './TemplateTestSend';
 import { variablesOf, rulesInput, insertAt, newVariableName, doubleBraces } from '../utils/templateUi';
 import { confirm } from '../ui/dialogs';
 import Button from '../ui/Button';
@@ -20,7 +21,7 @@ import { controlClass } from '../ui/styles';
 const inputClass = `w-full ${controlClass}`;
 const labelClass = 'text-xs font-medium text-brand-text block mb-1';
 
-export default function TemplateBuilder({ form0, staff, mode, status, reason, info, lastError, flash, underReview, canDelete, onSave, onSubmit, onDelete, onReset, onCancel }) {
+export default function TemplateBuilder({ form0, staff, mode, status, reason, info, lastError, flash, underReview, canDelete, onSave, onSubmit, onDelete, onReset, onCancel, approved, onSendTest }) {
   const [form, setForm] = useState(form0);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
@@ -267,6 +268,7 @@ export default function TemplateBuilder({ form0, staff, mode, status, reason, in
 
         <div className="lg:sticky lg:top-4">
           <TemplatePreview title={pv(form.title)} body={pv(form.body)} footer={isStaff ? '' : form.footer} samples={previewSamples} />
+          {onSendTest && <TemplateTestSend approved={approved} onSend={onSendTest} />}
         </div>
       </div>
     </div>

@@ -71,6 +71,8 @@ function StaffBuilder({ eventKey, go, flash, setFlash }) {
       }}
       onReset={async () => { await saveWording(null); setFlash({ ok: true, text: 'Back to the default wording.' }); }}
       onCancel={() => go(BASE)}
+      approved={state?.status === 'approved' && !!state?.templateId}
+      onSendTest={async (phone) => (await callable('sendStaffTemplateTest')({ key: eventKey, phone })).data.mode}
     />
   );
 }
