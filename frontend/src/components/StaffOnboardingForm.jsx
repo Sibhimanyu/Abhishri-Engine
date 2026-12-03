@@ -1,6 +1,6 @@
 import { localKey } from '../utils/reportUtils';
 import React, { useState } from 'react';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp, collection, getDocs, query, where } from 'firebase/firestore';
 import { firestore } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
@@ -8,12 +8,14 @@ import { ArrowLeft, UserPlus, Save, X, User, Briefcase, Phone, DollarSign, Heart
 import { calculateNakshatra, TAMIL_NATCHATRAMS, TAMIL_MONTHS } from '../utils/astrologyApi';
 import { notify } from '../ui/dialogs';
 import PhoneField from '../ui/PhoneField';
-import { storePhoneFields } from '../utils/phoneFields';
+import { planStaffOnboarding, SIGN_IN } from '../utils/staffOnboarding';
+import { normalizePhone } from '../../../functions/src/shared/phone.mjs';
 
 export default function StaffOnboardingForm({ onBack, onSuccess }) {
   const { currentUser } = useAuth();
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({
+    signIn: SIGN_IN.ARATTAI,
     email: '',
     name: '',
     designation: '',
@@ -42,25 +44,33 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.name.trim()) {
-      notify('Full Name is required.', 'error');
+    let plan;
+    try {
+      setSaving(true);
+      // Mobiles that already sign in with an Arattai code: each teacher needs their own.
+      const signInPhones = {};
+      if (formData.signIn === SIGN_IN.ARATTAI) {
+        const snap = await getDocs(query(collection(firestore, 'staff'), where('arattaiSignIn', '==', true)));
+        snap.docs.forEach(d => {
+          const s = d.data();
+          const p = s.status !== 'left' && normalizePhone(s.phone);
+          if (p) signInPhones[p] = s.name || 'Another staff member';
+        });
+      }
+      plan = planStaffOnboarding(formData, { newId: doc(collection(firestore, 'staff')).id, signInPhones });
+    } catch (err) {
+      setSaving(false);
+      notify(err, 'error');
       return;
     }
-    if (!formData.email.trim()) {
-      notify('Staff Email Address is required.', 'error');
-      return;
-    }
-    const phones = storePhoneFields({
-      phone: { label: 'Phone number', value: formData.phone, multiple: false },
-    }, {});
-    if (phones.error) {
-      notify(phones.error, 'error');
+    if (plan.error) {
+      setSaving(false);
+      notify(plan.error, 'error');
       return;
     }
 
     try {
-      setSaving(true);
-      const emailKey = formData.email.toLowerCase().trim();
+      const staffId = plan.staffId;
       let nakshatraToSave = formData.nakshatra;
       let tamilMonthToSave = formData.tamilMonth;
       let tamilDayToSave = formData.tamilDay;
@@ -75,46 +85,33 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
       }
 
       // 1. Create Staff Profile
-      await setDoc(doc(firestore, 'staff', emailKey), {
-        email: emailKey,
-        name: formData.name,
-        designation: formData.designation || 'Staff Member',
-        worksInPreschool: formData.worksInPreschool,
-        worksInTuition: formData.worksInTuition,
-        phone: phones.updates.phone,
-        dob: formData.dob,
-        birthTime: formData.birthTime,
-        birthCity: formData.birthCity,
+      await setDoc(doc(firestore, 'staff', staffId), {
+        ...plan.staff,
+        designation: plan.staff.designation || 'Staff Member',
         nakshatra: nakshatraToSave,
         tamilMonth: tamilMonthToSave,
         tamilDay: tamilDayToSave,
-        joiningDate: formData.joiningDate,
-        bloodGroup: formData.bloodGroup,
-        address: formData.address,
-        emergencyContact: formData.emergencyContact,
         updatedAt: serverTimestamp()
       }, { merge: true });
-      
-      // 2. Create Login Access
-      await setDoc(doc(firestore, 'allowed_users', emailKey), {
-        email: emailKey,
-        displayName: formData.name,
-        role: 'teacher', // Default role
-        updatedAt: serverTimestamp()
-      }, { merge: true });
+
+      // 2. Email sign-in only: the access record (Arattai-code accounts are made by the server
+      // on first sign-in; staff without app login get none).
+      if (plan.access) {
+        await setDoc(doc(firestore, 'allowed_users', plan.access.id), { ...plan.access.data, updatedAt: serverTimestamp() }, { merge: true });
+      }
 
       logAudit({
         action: 'STAFF_ONBOARDED',
         module: 'staff_directory',
-        targetId: emailKey,
+        targetId: staffId,
         targetName: formData.name,
         performedBy: currentUser?.email,
-        details: { designation: formData.designation, worksInPreschool: formData.worksInPreschool, worksInTuition: formData.worksInTuition }
+        details: { signIn: formData.signIn, designation: formData.designation, worksInPreschool: formData.worksInPreschool, worksInTuition: formData.worksInTuition }
       });
 
       notify('Staff member registered successfully!', 'success');
       if (onSuccess) {
-        onSuccess(emailKey, formData.name);
+        onSuccess(staffId, plan.staff.name);
       } else {
         onBack();
       }
@@ -205,18 +202,51 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
                 required
               />
             </div>
+            <div className="sm:col-span-2">
+              <p className="text-xs font-bold text-brand-text-dim uppercase mb-1.5" id="signin-label">How will they sign in?</p>
+              <div role="radiogroup" aria-labelledby="signin-label" className="flex flex-wrap gap-2">
+                {[
+                  [SIGN_IN.ARATTAI, 'Code on Arattai', 'Teachers: a code is sent to their own mobile'],
+                  [SIGN_IN.EMAIL, 'Email', 'Google or email and password'],
+                  [SIGN_IN.NONE, 'No app login', "They don't use the app"],
+                ].map(([id, label, hint]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={formData.signIn === id}
+                    onClick={() => setFormData(prev => ({ ...prev, signIn: id }))}
+                    className={`text-left px-3 py-2 rounded-lg border transition-colors ${formData.signIn === id ? 'border-brand-primary bg-brand-primary/10' : 'border-brand-card-border hover:border-brand-primary/50'}`}
+                  >
+                    <span className={`block text-sm font-bold ${formData.signIn === id ? 'text-brand-primary' : 'text-brand-text'}`}>{label}</span>
+                    <span className="block text-[11px] text-brand-text-dim">{hint}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <PhoneField
+              label={formData.signIn === SIGN_IN.ARATTAI ? 'Mobile number' : 'Mobile number (optional)'}
+              required={formData.signIn === SIGN_IN.ARATTAI}
+              value={formData.phone}
+              onChange={v => setFormData(prev => ({ ...prev, phone: v }))}
+              labelClassName="text-xs font-bold text-brand-text-dim uppercase block mb-1"
+              inputClassName={inputClass}
+            />
             <div>
-              <label className="text-xs font-bold text-brand-text-dim uppercase block mb-1">Login Email Address *</label>
-              <input 
-                type="email" 
-                name="email" 
-                value={formData.email} 
-                onChange={handleChange} 
+              <label htmlFor="onboard-email" className="text-xs font-bold text-brand-text-dim uppercase block mb-1">
+                {formData.signIn === SIGN_IN.EMAIL ? 'Login email *' : 'Email (optional)'}
+              </label>
+              <input
+                id="onboard-email"
+                type="email"
+                name="email"
+                value={formData.email}
+                onChange={handleChange}
                 className={inputClass}
                 placeholder="e.g. staff@school.com"
-                required
+                required={formData.signIn === SIGN_IN.EMAIL}
               />
-              <p className="text-[10px] text-brand-text-dim mt-1 ml-1">This email acts as their unique ID and login.</p>
+              {formData.signIn === SIGN_IN.EMAIL && <p className="text-[10px] text-brand-text-dim mt-1 ml-1">They sign in with this email.</p>}
             </div>
           </div>
         </div>
@@ -285,14 +315,6 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
               <User size={20} className="text-brand-text-dim" /> Contact & Personal
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <PhoneField
-                label="Phone Number"
-                value={formData.phone}
-                onChange={v => setFormData(prev => ({ ...prev, phone: v }))}
-                labelClassName="text-brand-text-dim text-xs block mb-1"
-                inputClassName={inputClass}
-                placeholder="Phone Number"
-              />
               <div>
                 <label className="text-brand-text-dim text-xs block mb-1">Blood Group</label>
                 <input 
