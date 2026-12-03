@@ -12,6 +12,7 @@ import { logAudit } from '../utils/auditLog';
 import { useExpenseCategories } from '../utils/useExpenseCategories';
 import { withCurrent } from '../utils/expenseCategories';
 import { notify, confirm } from '../ui/dialogs';
+import { walletTotals } from '../../../functions/src/shared/wallet.mjs';
 import imageCompression from 'browser-image-compression';
 
 // Credit/debit and display date for one expense row, shared by the table (wide
@@ -91,40 +92,6 @@ export default function FeesMyExpenses() {
           where('staffEmail', '==', email)
         );
 
-        const processSnapshots = async () => {
-          const [snap1, snap2] = await Promise.all([getDocs(q1), getDocs(q2)]);
-          const expMap = new Map();
-          
-          const processDoc = (doc) => {
-            const data = doc.data();
-            // We only care about spends and fundings relevant to us
-            if (data.type === 'spend' || data.type === 'funding' || data.type === 'expense') {
-              expMap.set(doc.id, { id: doc.id, ...data });
-            }
-          };
-
-          snap1.forEach(processDoc);
-          snap2.forEach(processDoc);
-
-          const allExp = Array.from(expMap.values()).sort((a, b) => {
-            const tA = a.timestamp?.toDate ? a.timestamp.toDate() : new Date(a.timestamp || 0);
-            const tB = b.timestamp?.toDate ? b.timestamp.toDate() : new Date(b.timestamp || 0);
-            return tB - tA;
-          });
-
-          setExpenses(allExp);
-
-          // Calculate wallet balance
-          let bal = 0;
-          allExp.forEach(e => {
-            if (e.staffId === currentStaffId && e.source === 'staff_wallet') {
-               if (e.type === 'funding') bal += (e.amount || 0);
-               else bal -= (e.amount || 0);
-            }
-          });
-          setWalletBalance(bal);
-        };
-
         // For simplicity, we just listen to q1 if it's the primary query, but since we have two queries
         // and firestore doesn't natively support OR across fields easily without multiple listeners,
         // we'll set up listeners for both.
@@ -142,14 +109,9 @@ export default function FeesMyExpenses() {
           });
           setExpenses(allExp);
           
-          let bal = 0;
-          allExp.forEach(e => {
-            if (e.staffEmail === email && e.source === 'staff_wallet') {
-               if (e.type === 'funding') bal += (e.amount || 0);
-               else bal -= (e.amount || 0);
-            }
-          });
-          setWalletBalance(bal);
+          // The one wallet rule (shared/wallet.mjs): rows by staffId, the same rule the
+          // stored balance and the Staff Wallets screen use.
+          setWalletBalance(walletTotals(allExp, { staffId: currentStaffId }).balance);
           setLoading(false);
         };
 

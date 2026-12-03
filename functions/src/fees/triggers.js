@@ -200,11 +200,13 @@ exports.dailyFeeReconciliation = onSchedule({ schedule: "every day 00:00", timeZ
  * the same value (so no _wallet_sync_events dedupe marker is needed) — and it
  * self-heals that historical drift on each staff member's next wallet event.
  *
- * Sign convention matches the client-side calculators in FeesMyExpenses and
- * FeesStaffWallets: 'funding' credits, everything else ('expense', legacy
- * 'spend') debits.
+ * Which rows count and their sign come from shared/wallet.mjs, the rule the
+ * My Expenses and Staff Wallets screens use too: by staffId; 'funding' credits,
+ * everything else ('expense', legacy 'spend') debits.
  */
 async function resyncWalletBalance(db, staffId) {
+    // The wallet rule shared with My Expenses and Staff Wallets (shared/wallet.mjs).
+    const { walletTotals } = await import("../shared/wallet.mjs");
     const staffRef = db.collection("staff").doc(staffId);
     const walletQuery = db.collection("expenses")
         .where("source", "==", "staff_wallet")
@@ -219,13 +221,7 @@ async function resyncWalletBalance(db, staffId) {
         ]);
         if (!staffDoc.exists) return;
 
-        let walletBalance = 0;
-        walletSnap.docs.forEach((doc) => {
-            const e = doc.data();
-            const amount = e.amount || 0;
-            if (e.type === 'funding') walletBalance += amount;
-            else walletBalance -= amount;
-        });
+        const { balance: walletBalance } = walletTotals(walletSnap.docs.map((doc) => doc.data()), { staffId });
 
         // Skip the write when nothing changed — keeps redeliveries free and avoids
         // pointless lastWalletSync churn on every unrelated recompute.
