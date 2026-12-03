@@ -20,6 +20,8 @@ import { openHeresay } from './utils/heresay';
 import { bellEntries } from './utils/bellEntries';
 import { identityOf } from './utils/identity';
 import { access } from './utils/access';
+import Button from './ui/Button';
+import Alert from './ui/Alert';
 
 // Route modules are lazy so the login screen and dashboard don't pay for the
 // entire app up front — each section downloads on first visit instead.
@@ -394,12 +396,12 @@ function App() {
           {/* Drawer Content */}
           <aside className="relative w-[280px] bg-brand-sidebar border-r border-brand-card-border flex flex-col h-full z-50 animate-in slide-in-from-left duration-300">
             {/* Close Button */}
-            <button 
+            <Button
+              variant="ghost" size="icon" icon={X}
               onClick={() => setShowMobileSidebar(false)}
-              className="absolute right-4 top-6 text-brand-text-dim hover:text-brand-text p-2 rounded-lg bg-black/5 dark:bg-white/5 transition-colors"
-            >
-              <X size={18} />
-            </button>
+              aria-label="Close menu"
+              className="absolute right-4 top-6 bg-black/5 dark:bg-white/5"
+            />
 
             <div className="flex items-center justify-center p-6 border-b border-brand-card-border h-24 shrink-0">
               <img src="/logo-coral.png" alt="Abhishri Logo" className="h-16 w-auto object-contain block dark:hidden" />
@@ -456,13 +458,12 @@ function App() {
             the title's length, actions right. Phones keep a single flowing row. */}
         <header className="bg-brand-sidebar border-b border-brand-card-border h-16 flex items-center justify-between gap-2 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)_minmax(max-content,1fr)] md:gap-6 px-2 sm:px-4 md:px-8 shrink-0 transition-colors duration-300">
           <div className="flex items-center gap-1 sm:gap-3 shrink-0 md:shrink min-w-0">
-            <button 
+            <Button
+              variant="ghost" size="icon" icon={Menu}
               onClick={() => setShowMobileSidebar(true)}
-              className="text-brand-text-dim hover:text-brand-text p-2.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 md:hidden transition-colors shrink-0"
+              className="md:hidden"
               aria-label="Open Sidebar"
-            >
-              <Menu size={20} />
-            </button>
+            />
             <h1 className="text-base sm:text-lg font-bold text-brand-text truncate max-w-[6.5rem] sm:max-w-[13rem] md:max-w-none">{pageTitle}</h1>
           </div>
           <div className="flex flex-1 min-w-0 justify-center md:flex-none">
@@ -471,13 +472,12 @@ function App() {
 
           {/* Right group: same-size icon buttons, then the account button, which never shrinks. */}
           <div className="flex items-center justify-end gap-1 sm:gap-2 shrink-0 min-w-0">
-            <button 
+            <Button
+              variant="ghost" size="icon" icon={isDarkMode ? Sun : Moon}
               onClick={() => setIsDarkMode(!isDarkMode)}
               aria-label={isDarkMode ? 'Light mode' : 'Dark mode'}
-              className="w-9 h-9 flex items-center justify-center shrink-0 text-brand-text-dim hover:text-brand-text transition-colors rounded-full hover:bg-black/5 dark:hover:bg-white/5"
-            >
-              {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
+              className="w-9! h-9! rounded-full!"
+            />
 
             <NotificationBell entries={bellEntries({
               pendingLogins: pendingLoginsCount,
@@ -572,6 +572,11 @@ function App() {
 
 export default App;
 
+// Buttons on the full-screen account messages below.
+const SCREEN_BUTTON = 'flex-1 py-2.5 font-bold';
+// LogOut drawn pointing out of the door, as everywhere else in the app.
+const SignOutIcon = (props) => <LogOut {...props} className={`${props.className || ''} rotate-180`} />;
+
 function AccessCheckFailedScreen({
   title = "Couldn't load your account",
   message = "We couldn't check your access just now. Check your connection and try again.",
@@ -588,18 +593,12 @@ function AccessCheckFailedScreen({
           <p className="text-brand-text-dim text-sm">{message}</p>
         </div>
         <div className="flex gap-3">
-          {canRetry && <button
-            onClick={() => window.location.reload()}
-            className="flex-1 py-2.5 bg-brand-primary hover:bg-brand-primary-hover text-white font-bold rounded-lg transition-colors shadow-sm"
-          >
+          {canRetry && <Button variant="primary" onClick={() => window.location.reload()} className={SCREEN_BUTTON}>
             Try Again
-          </button>}
-          <button
-            onClick={() => signOut(auth)}
-            className="flex-1 py-2.5 border border-brand-card-border hover:bg-brand-bg font-bold rounded-lg transition-colors flex items-center justify-center gap-2"
-          >
-            <LogOut size={16} className="rotate-180" /> Sign Out
-          </button>
+          </Button>}
+          <Button icon={SignOutIcon} onClick={() => signOut(auth)} className={SCREEN_BUTTON}>
+            Sign Out
+          </Button>
         </div>
       </div>
     </div>
@@ -644,31 +643,20 @@ function UnverifiedEmailScreen({ user }) {
           <p className="text-brand-text-dim text-sm">
             Before {user?.email} can open the workspace, confirm it's your address. We'll email you a link; open it, then come back and press Continue.
           </p>
-          {state === 'sent' && <p className="text-sm font-semibold text-green-600 dark:text-green-400">Sent. Check your inbox (and spam).</p>}
-          {state === 'failed' && <p className="text-sm font-semibold text-red-600 dark:text-red-400">Couldn't send it. Wait a minute and try again.</p>}
+          {state === 'sent' && <Alert tone="success" className="text-left">Sent. Check your inbox (and spam).</Alert>}
+          {state === 'failed' && <Alert tone="error" className="text-left">Couldn't send it. Wait a minute and try again.</Alert>}
         </div>
         <div className="flex flex-col gap-3">
-          <button
-            onClick={send}
-            disabled={state === 'sending'}
-            className="w-full py-2.5 bg-brand-primary hover:bg-brand-primary-hover text-white font-bold rounded-lg transition-colors shadow-sm disabled:opacity-70"
-          >
+          <Button variant="primary" onClick={send} loading={state === 'sending'} className={`w-full ${SCREEN_BUTTON}`}>
             {state === 'sending' ? 'Sending...' : state === 'sent' ? 'Send again' : 'Email me a link'}
-          </button>
+          </Button>
           <div className="flex gap-3">
-            <button
-              onClick={recheck}
-              disabled={state === 'checking'}
-              className="flex-1 py-2.5 border border-brand-card-border hover:bg-brand-bg font-bold rounded-lg transition-colors disabled:opacity-70"
-            >
+            <Button onClick={recheck} loading={state === 'checking'} className={SCREEN_BUTTON}>
               {state === 'checking' ? 'Checking...' : "I've confirmed, continue"}
-            </button>
-            <button
-              onClick={() => signOut(auth)}
-              className="flex-1 py-2.5 border border-brand-card-border hover:bg-brand-bg font-bold rounded-lg transition-colors flex items-center justify-center gap-2"
-            >
-              <LogOut size={16} className="rotate-180" /> Sign Out
-            </button>
+            </Button>
+            <Button icon={SignOutIcon} onClick={() => signOut(auth)} className={SCREEN_BUTTON}>
+              Sign Out
+            </Button>
           </div>
         </div>
       </div>
@@ -708,12 +696,9 @@ function UnauthorizedScreen({ user }) {
             Your account ({user?.email}) is not authorized to access this workspace. Please contact the administrator to grant access.
           </p>
         </div>
-        <button 
-          onClick={() => signOut(auth)}
-          className="w-full py-2.5 bg-brand-primary hover:bg-brand-primary-hover text-white font-bold rounded-lg transition-colors flex items-center justify-center gap-2 shadow-sm"
-        >
-          <LogOut size={16} className="rotate-180" /> Sign Out
-        </button>
+        <Button variant="primary" icon={SignOutIcon} onClick={() => signOut(auth)} className={`w-full ${SCREEN_BUTTON}`}>
+          Sign Out
+        </Button>
       </div>
     </div>
   );
