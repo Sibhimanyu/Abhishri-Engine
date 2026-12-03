@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
-import { doc, setDoc, updateDoc, deleteField, collection } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteField, collection } from 'firebase/firestore';
 import { getDocs } from '../utils/firestoreRead';
 import { httpsCallable } from 'firebase/functions';
 import { firestore, functions } from '../firebase';
 import { planPhoneChange, phoneSourceLabel } from '../utils/staffPhones';
 import { staffPhoneIssue } from '../utils/phoneIssues';
 import { formatPhone } from '../../../functions/src/shared/phone.mjs';
+import { notificationsFor } from '../../../functions/src/shared/staffNotifyRules.mjs';
 import { RefreshCw, AlertCircle } from 'lucide-react';
 import Button from '../ui/Button';
 import Alert from '../ui/Alert';
@@ -27,7 +28,7 @@ async function applyPlan(plan) {
   }
 }
 
-function Row({ r, onChange }) {
+function Row({ r, onChange, settings }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
   const [error, setError] = useState('');
@@ -40,6 +41,8 @@ function Row({ r, onChange }) {
   };
   const start = () => { setValue(r.phone ? formatPhone(r.phone) : ''); setError(''); setEditing(true); };
   const moveable = r.staffId && r.overridePhone;
+  // Same rule the server uses to say who is sent what (functions/src/shared/staffNotifyRules.mjs).
+  const gets = settings ? notificationsFor({ isAdmin: r.isAdmin, groupId: settings.groupId, enabled: settings.enabled }) : [];
 
   return (
     <li className="px-4 py-3 grid grid-cols-1 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1.6fr)_auto] gap-x-4 gap-y-1.5 items-center">
@@ -69,6 +72,13 @@ function Row({ r, onChange }) {
         )}
       </div>
       <div className="sm:text-right">{!editing && <button type="button" onClick={start} className={ghost}>{r.phone ? 'Edit' : 'Add number'}</button>}</div>
+      {gets.length > 0 && (
+        <ul aria-label={`Notifications for ${r.name || r.email}`} className={`sm:col-span-3 flex flex-wrap gap-1 ${r.phone ? '' : 'opacity-50'}`}>
+          {gets.map(n => (
+            <li key={n.id} className="text-[11px] px-1.5 py-0.5 rounded-full border border-brand-card-border bg-brand-bg text-brand-text-dim">{n.label}{n.via === 'group' ? ' (group)' : ''}</li>
+          ))}
+        </ul>
+      )}
     </li>
   );
 }
@@ -77,6 +87,7 @@ export default function AdminStaffPhones() {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [settings, setSettings] = useState(null);
 
   // The server says which number each person's messages use; the staff records say what is
   // stored there, so a number that can't be read shows as needing fixing on its row.
@@ -94,6 +105,12 @@ export default function AdminStaffPhones() {
     catch (err) { setError(err.message); setRows(r => r || []); }
     finally { setLoading(false); }
   };
+  useEffect(() => {
+    getDoc(doc(firestore, 'configs', 'arattai_notify')).then(snap => {
+      const d = snap.exists() ? snap.data() : {};
+      setSettings({ enabled: d.enabled === true, groupId: String(d.groupId || '').trim() });
+    }).catch(() => setSettings(null));
+  }, []);
   useEffect(() => { fetchRows().then(setRows).catch(err => { setError(err.message); setRows([]); }); }, []);
 
   const missing = (rows || []).filter(r => !r.phone).length;
@@ -111,8 +128,11 @@ export default function AdminStaffPhones() {
       {rows === null ? <p className="text-sm text-brand-text-dim">Loading…</p> : (
         <>
           <p className="text-xs text-brand-text-dim">{rows.length} people · {missing} without a number{needFixing > 0 && <span className="font-bold text-amber-600 dark:text-amber-400"> · {needFixing} {needFixing === 1 ? 'number needs' : 'numbers need'} fixing</span>}</p>
+          {settings && (settings.enabled
+            ? <p className="text-xs text-brand-text-dim">The chips are the notifications each person is sent{settings.groupId ? '; “(group)” ones go to the admins’ Arattai group instead' : ''}. Muted means they have no number yet.</p>
+            : <p className="text-xs text-amber-700 dark:text-amber-300">Staff notifications are switched off, so nobody is sent anything. Switch them on in Staff notifications.</p>)}
           <ul className="divide-y divide-brand-card-border border border-brand-card-border rounded-lg">
-            {rows.map(r => <Row key={r.staffId || r.email} r={r} onChange={load} />)}
+            {rows.map(r => <Row key={r.staffId || r.email} r={r} onChange={load} settings={settings} />)}
           </ul>
         </>
       )}
