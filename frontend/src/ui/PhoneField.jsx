@@ -8,7 +8,7 @@ import { phoneProblem } from '../utils/phoneFields';
  * tidies to "+91 98765 43210" when you leave the field and says what to fix if something can't
  * be read. Saving goes through storePhoneFields (utils/phoneFields.js).
  */
-export default function PhoneField({ label, value, onChange, multiple = false, required = false, className = '', inputClassName = '', labelClassName = '', placeholder }) {
+export default function PhoneField({ label, value, onChange, multiple = false, required = false, className = '', inputClassName = '', labelClassName = '', look, placeholder }) {
   const problem = value ? phoneProblem(value, { multiple }) : null;
   const tidy = () => { if (value && !problem) onChange(formatPhones(value)); };
   return (
@@ -18,7 +18,8 @@ export default function PhoneField({ label, value, onChange, multiple = false, r
       error={problem}
       hint={multiple ? 'Separate two numbers with a comma.' : null}
       className={className}
-      labelClassName={labelClassName || 'block text-sm font-medium text-brand-text-dim mb-1'}
+      look={look}
+      labelClassName={labelClassName || (look ? undefined : 'block text-sm font-medium text-brand-text-dim mb-1')}
     >
       <input
         type="tel"

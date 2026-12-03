@@ -131,7 +131,7 @@ export default function StudentRemarks({ studentId, studentName }) {
   );
 
   return (
-    <div className="bg-brand-card border border-brand-card-border p-6 rounded-2xl lg:col-span-2">
+    <div className="bg-brand-card border border-brand-card-border p-6 rounded-2xl md:col-span-2">
       <div className="flex items-center justify-between gap-3 mb-6 border-b border-brand-card-border pb-3">
         <h3 className="text-lg font-bold text-brand-text flex items-center gap-2">
           <MessageSquareText size={20} className="text-brand-text-dim" /> Remarks
