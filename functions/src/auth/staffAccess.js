@@ -11,6 +11,7 @@
 //   { type: 'revokeSessions', uid, reason } revoke the auth user's refresh tokens
 //   { type: 'disableUser', uid, reason }    disable the auth user (verifyTeacherCode re-enables
 //                                           it when an admin later switches sign-in back on)
+//   { type: 'setRole', id, role }           set allowed_users/{id}.role (appRole changed)
 //   { type: 'skipAdmin', id, reason }       an admin's own access is never removed here; log it
 // reason is 'deleted' | 'left' | 'signInOff'.
 
@@ -61,4 +62,17 @@ function planAccessRemoval({staffId, before, after, teacherAccount, ownAccess}) 
   return actions;
 }
 
-module.exports = {LEFT, isLeft, canSignInWithArattai, teacherUid, removalReason, planAccessRemoval};
+/**
+ * Keeps an existing Arattai account's role in step with the staff record's `appRole`.
+ * Returns [{type: 'setRole', id, role}] or []. Only for someone who can sign in and whose
+ * account exists with a teacher/staff role (anything else is left alone).
+ * @param {function} arattaiRoleFor from shared/signInRules.mjs (an ES module, so injected)
+ */
+function planRoleSync({staffId, after, teacherAccount, arattaiRoleFor}) {
+  if (!canSignInWithArattai(after) || !teacherAccount) return [];
+  if (teacherAccount.role !== "teacher" && teacherAccount.role !== "staff") return [];
+  const role = arattaiRoleFor(after);
+  return teacherAccount.role === role ? [] : [{type: "setRole", id: teacherUid(staffId), role}];
+}
+
+module.exports = {planRoleSync, LEFT, isLeft, canSignInWithArattai, teacherUid, removalReason, planAccessRemoval};

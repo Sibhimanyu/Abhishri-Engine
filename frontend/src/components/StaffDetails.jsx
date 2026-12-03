@@ -5,7 +5,7 @@ import Button from '../ui/Button';
 import { FormSection, FormSections } from '../ui/Layout';
 import ChoiceTiles from '../ui/ChoiceTiles';
 import { TAMIL_NATCHATRAMS, TAMIL_MONTHS } from '../utils/astrologyApi';
-import { ACCESS_ROLES, ARATTAI_TEACHER_HINT, roleIsEmailOnly } from '../utils/userAccess';
+import { ACCESS_ROLES, EMAIL_ONLY_REASON, arattaiAccessOptions, arattaiRoleFor, roleIsEmailOnly } from '../utils/userAccess';
 import { formatPhones } from '../../../functions/src/shared/phone.mjs';
 
 // The staff record's fields, drawn once for all three screens: new staff (mode "create"), edit
@@ -37,9 +37,9 @@ export default function StaffForm({ mode, values, onChange, isAdmin = false, has
   const methods = [emailOn && 'email', arattaiOn && 'arattai'].filter(Boolean);
 
   let arattaiReason;
-  if (emailOnly && create) arattaiReason = "Admins and front office sign in with email only, because their accounts reach fees.";
+  if (emailOnly && create) arattaiReason = EMAIL_ONLY_REASON;
   if (!create) {
-    if (emailOnly) arattaiReason = "Admins and front office sign in with email only, because their accounts reach fees.";
+    if (emailOnly) arattaiReason = EMAIL_ONLY_REASON;
     else if (hasLeft) arattaiReason = 'Marked as left. Mark them as returned first.';
     else if (!isAdmin) arattaiReason = 'Only an admin can change this.';
     else if (!phoneText) arattaiReason = 'Add a mobile number first. The code is sent to it.';
@@ -57,21 +57,24 @@ export default function StaffForm({ mode, values, onChange, isAdmin = false, has
     }
   };
 
-  // App access: which role their email sign-in has. Arattai-code sign-in is always teacher.
+  // App access: the role of their email account. Someone who signs in only with an Arattai
+  // code has Teacher or Staff (staff.appRole); Front office and Admin are email-only.
+  const arattaiTiles = arattaiAccessOptions();
+  const arattaiPick = (role) => arattaiRoleFor({ appRole: role });
   let access = null;
   if (create) {
     if (values.signInEmail) access = { value: values.accessRole || 'teacher', readOnly: false };
-    else if (values.signInArattai) access = { value: 'teacher', readOnly: true, hint: ARATTAI_TEACHER_HINT };
+    else if (values.signInArattai) access = { value: arattaiPick(values.accessRole), readOnly: false, options: arattaiTiles };
   } else if (isAdmin) {
     if (emailKeyed) {
       if (accessState === 'none') access = { value: null, readOnly: true, note: 'No app access', hint: 'Give access in User Access.' };
       else if (accessState === 'own') access = { value: values.accessRole, readOnly: true, hint: view ? undefined : "You can't change your own access. Another admin can." };
       else if (accessState === 'doc') access = { value: values.accessRole, readOnly: view || hasLeft, hint: hasLeft && !view ? 'Marked as left. Mark them as returned first.' : undefined };
-    } else if (arattaiOn || values.arattaiSignIn === true) access = { value: 'teacher', readOnly: true, hint: ARATTAI_TEACHER_HINT };
+    } else if (arattaiOn || values.arattaiSignIn === true) access = { value: arattaiPick(values.accessRole), readOnly: view || hasLeft, options: arattaiTiles, hint: hasLeft && !view ? 'Marked as left. Mark them as returned first.' : undefined };
   }
   const onAccess = (role) => {
     onChange('accessRole', role);
-    if (create && roleIsEmailOnly(role)) onChange('signInArattai', false);
+    if (create && roleIsEmailOnly(role) && values.signInEmail) onChange('signInArattai', false);
   };
 
   const programs = [values.worksInPreschool && 'preschool', values.worksInTuition && 'tuition'].filter(Boolean);
@@ -147,7 +150,7 @@ export default function StaffForm({ mode, values, onChange, isAdmin = false, has
           {access && (
             <div className="sm:col-span-2">
               <p className="mb-1 text-xs font-medium text-brand-text-dim">App access</p>
-              <ChoiceTiles label="App access" options={ACCESS_ROLES} value={access.value} onChange={onAccess} readOnly={access.readOnly} />
+              <ChoiceTiles label="App access" options={access.options || ACCESS_ROLES} value={access.value} onChange={onAccess} readOnly={access.readOnly} />
               {access.note && <p className="mt-2 text-xs font-medium text-brand-text">{access.note}</p>}
               {access.hint && <p className="mt-2 text-xs text-brand-text-dim">{access.hint}</p>}
             </div>

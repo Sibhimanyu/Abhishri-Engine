@@ -100,3 +100,17 @@ test("removalReason: left wins over sign-in off in the same write", () => {
   assert.strictEqual(removalReason(TEACHER, null), "deleted");
   assert.strictEqual(removalReason(TEACHER, TEACHER), null);
 });
+
+test("an appRole change moves an existing Arattai account to the new role", async () => {
+  const {planRoleSync} = require("./staffAccess");
+  const {arattaiRoleFor} = await import("../shared/signInRules.mjs");
+  const sync = (after, role) => planRoleSync({staffId: ID, after, teacherAccount: role ? {role} : null, arattaiRoleFor});
+  assert.deepStrictEqual(sync({...TEACHER, appRole: "staff"}, "teacher"), [{type: "setRole", id: UID, role: "staff"}]);
+  assert.deepStrictEqual(sync({...TEACHER, appRole: "teacher"}, "staff"), [{type: "setRole", id: UID, role: "teacher"}]);
+  assert.deepStrictEqual(sync({...TEACHER}, "staff"), [{type: "setRole", id: UID, role: "teacher"}]);
+  assert.deepStrictEqual(sync({...TEACHER, appRole: "staff"}, "staff"), []);
+  assert.deepStrictEqual(sync({...TEACHER, appRole: "staff"}, null), []);
+  assert.deepStrictEqual(sync({...TEACHER, appRole: "staff"}, "admin"), []);
+  assert.deepStrictEqual(sync({...TEACHER, appRole: "staff", arattaiSignIn: false}, "teacher"), []);
+  assert.deepStrictEqual(sync({...TEACHER, appRole: "admin"}, "teacher"), []);
+});

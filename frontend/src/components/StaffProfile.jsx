@@ -15,7 +15,7 @@ import StaffForm from './StaffDetails';
 import { storePhoneFields } from '../utils/phoneFields';
 import { isEmailOnlyAccess } from '../../../functions/src/shared/signInRules.mjs';
 import { access as accessOf } from '../utils/access';
-import { accessRoleOf, planRoleChange, effectiveAccess } from '../utils/userAccess';
+import { accessRoleOf, planRoleChange, effectiveAccess, appRoleFor, arattaiRoleFor } from '../utils/userAccess';
 import { saveUserAccess } from '../utils/saveUserAccess';
 
 export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
@@ -113,7 +113,8 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
   const accessKnown = access.email === accessEmail;
   // Your own access is never changed from your own profile (you could lock yourself out).
   const accessState = !isAdmin || !accessKnown ? undefined : (!access.data ? 'none' : (isOwnProfile ? 'own' : 'doc'));
-  const accessRole = accessRoleOf(access.data);
+  // The email account's role; for someone with no email account, their Arattai role.
+  const accessRole = emailKeyed ? accessRoleOf(access.data) : arattaiRoleFor(profile);
 
   useEffect(() => {
     if (profile) {
@@ -158,6 +159,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
     const { accessRole: pickedRole, ...staffForm } = editForm;
     const saved = { ...staffForm, ...phones.updates };
     const roleChange = isAdmin && !isOwnProfile && !hasLeft && emailKeyed && access.data ? planRoleChange(access.data, pickedRole) : null;
+    const appRole = appRoleFor(pickedRole);
     try {
       setSaving(true);
       const emailLower = editForm.email.toLowerCase();
@@ -195,6 +197,9 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         emergencyContact: editForm.emergencyContact || '',
         // Admin-only, and only for someone with a phone to send the code to.
         ...(isAdmin ? { arattaiSignIn: signInAllowed } : {}),
+        // The Arattai account's role. With an email account it matches that account's role
+        // (when teacher/staff); an admin/front-office email account has no Arattai sign-in.
+        ...(isAdmin && appRole && (signInAllowed || profile?.appRole != null) ? { appRole } : {}),
         updatedAt: serverTimestamp(),
       }, { merge: true });
 
@@ -208,7 +213,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         }
       });
 
-      setProfile({ ...profile, ...saved, ...(isAdmin ? { arattaiSignIn: signInAllowed } : { arattaiSignIn: profile?.arattaiSignIn === true }), id: uid });
+      setProfile({ ...profile, ...saved, ...(isAdmin && appRole && (signInAllowed || profile?.appRole != null) ? { appRole } : {}), ...(isAdmin ? { arattaiSignIn: signInAllowed } : { arattaiSignIn: profile?.arattaiSignIn === true }), id: uid });
       setIsEditing(false);
 
       if (Object.keys(changedFields).length > 0) {
