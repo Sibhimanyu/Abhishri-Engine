@@ -237,7 +237,7 @@ export default function StaffDirectory() {
               <div 
                 key={member.id} 
                 onClick={() => { setSelectedStaffId(member.id); setSelectedStaffDefaultName(member.name); }} 
-                className="group border border-brand-card-border hover:border-brand-primary/40 rounded-xl p-5 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-brand-primary/5 transition-all cursor-pointer bg-brand-card"
+                className="group border border-brand-card-border hover:border-brand-primary/40 rounded-xl p-5 hover:shadow-lg hover:shadow-brand-primary/5 transition-all cursor-pointer bg-brand-card"
               >
                 {/* Card Header */}
                 <div className="flex items-start justify-between mb-4">
