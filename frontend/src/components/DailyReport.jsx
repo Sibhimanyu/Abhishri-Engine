@@ -196,7 +196,7 @@ const PASTE_TEXT = {
   placeholder: 'Circle Time\nWe talked about the rainy season and sang a song.\nAt home: Ask your child to name three things that need rain.\n\nArt\nWe made paper boats.',
 };
 
-const inputClass = `w-full ${controlClass} py-1.5 px-2.5`;
+const inputClass = `w-full ${controlClass} py-1.5! px-2.5!`;
 
 // What approval covers: the report as it would print, for that class. Compared to tell unsaved edits apart.
 const reportSignature = (date, className, highlights, calendar) => JSON.stringify({ date, className, highlights: highlights.filter(hasText), calendar });
@@ -533,7 +533,7 @@ export default function DailyReport() {
                     </div>
                     <div className="text-xs text-brand-text-dim">{r.highlights?.length || 0} highlights · last updated by {r.updatedBy || 'unknown'}</div>
                   </button>
-                  <Button variant="ghost" size="icon" icon={Trash2} onClick={() => handleDelete(r)} title="Delete report" aria-label={`Delete ${reportLabel(r)}`} className="text-red-500 hover:text-red-600" />
+                  <Button variant="ghost" size="icon" icon={Trash2} onClick={() => handleDelete(r)} title="Delete report" aria-label={`Delete ${reportLabel(r)}`} className="text-red-500! hover:text-red-600!" />
                 </div>
               ))
             )}
@@ -589,9 +589,9 @@ export default function DailyReport() {
                 <span className="w-8 h-8 rounded-full flex items-center justify-center text-white shrink-0" style={{ background: POSTER.teal }}><School size={16} /></span>
                 <input value={h.activity} onChange={(e) => updateHighlight(idx, 'activity', e.target.value)} placeholder="Activity, e.g. Circle Time" aria-label="Activity" className={`${inputClass} min-w-0 font-bold`} />
                 <div className="flex shrink-0 -mr-2">
-                  <Button variant="ghost" size="icon" icon={ChevronUp} onClick={() => moveHighlight(idx, -1)} disabled={idx === 0} title="Move up" aria-label="Move up" className="w-9" />
-                  <Button variant="ghost" size="icon" icon={ChevronDown} onClick={() => moveHighlight(idx, 1)} disabled={idx === highlights.length - 1} title="Move down" aria-label="Move down" className="w-9" />
-                  <Button variant="ghost" size="icon" icon={X} onClick={() => removeHighlight(idx)} title="Remove highlight" aria-label="Remove highlight" className="w-9 hover:text-red-500" />
+                  <Button variant="ghost" size="icon" icon={ChevronUp} onClick={() => moveHighlight(idx, -1)} disabled={idx === 0} title="Move up" aria-label="Move up" className="w-9!" />
+                  <Button variant="ghost" size="icon" icon={ChevronDown} onClick={() => moveHighlight(idx, 1)} disabled={idx === highlights.length - 1} title="Move down" aria-label="Move down" className="w-9!" />
+                  <Button variant="ghost" size="icon" icon={X} onClick={() => removeHighlight(idx)} title="Remove highlight" aria-label="Remove highlight" className="w-9! hover:text-red-500!" />
                 </div>
               </div>
               <textarea value={h.classroom} onChange={(e) => updateHighlight(idx, 'classroom', e.target.value)} rows={2} placeholder="In the classroom" aria-label="In the classroom" className={inputClass} />
@@ -601,7 +601,7 @@ export default function DailyReport() {
               </div>
             </div>
           ))}
-          <Button variant="ghost" icon={Plus} onClick={() => setHighlights(prev => [...prev, emptyHighlight()])} className="text-brand-primary hover:text-brand-primary-hover -ml-2">
+          <Button variant="ghost" icon={Plus} onClick={() => setHighlights(prev => [...prev, emptyHighlight()])} className="text-brand-primary! hover:text-brand-primary-hover! -ml-2">
             Add highlight
           </Button>
         </div>

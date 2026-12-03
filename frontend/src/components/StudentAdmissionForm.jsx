@@ -162,7 +162,7 @@ export default function StudentAdmissionForm({ studentType, onBack }) {
     }
   }, [formData.dob, formData.birthTime, formData.birthCity]);
 
-  const inputClass = `w-full ${controlClass} py-1.5`;
+  const inputClass = `w-full ${controlClass} py-1.5!`;
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-300 max-w-4xl mx-auto">

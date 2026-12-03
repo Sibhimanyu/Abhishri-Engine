@@ -139,7 +139,7 @@ export default function StatementMatch({ periodKey }) {
         <select
           value={mapping[field] || ''}
           onChange={(e) => set(field, e.target.value)}
-          className={`w-full ${controlClass} px-2 py-1.5`}
+          className={`w-full ${controlClass} px-2! py-1.5!`}
         >
           <option value="">— none —</option>
           {parsed.headers.map(h => <option key={h} value={h}>{h}</option>)}
@@ -172,7 +172,7 @@ export default function StatementMatch({ periodKey }) {
             <Field label="Date format" hint="Check this: 03/09 is 3 Sept or 9 March depending on it." labelClassName="block text-xs font-medium text-brand-text-dim mb-1">
               <select
                 value={dateOrder} onChange={(e) => setDateOrder(e.target.value)}
-                className={`w-full ${controlClass} px-2 py-1.5`}
+                className={`w-full ${controlClass} px-2! py-1.5!`}
               >
                 {DATE_ORDERS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
               </select>

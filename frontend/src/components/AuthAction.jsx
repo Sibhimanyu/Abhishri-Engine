@@ -111,7 +111,7 @@ export default function AuthAction() {
   };
 
   const toSignIn = () => navigate('/', { replace: true });
-  const primaryButton = buttonClass({ variant: 'primary', className: 'w-full py-2.5' });
+  const primaryButton = buttonClass({ variant: 'primary', className: 'w-full py-2.5!' });
 
   if (phase === 'checking') {
     return <Card><p className="text-center text-brand-text-dim text-sm">Checking your link...</p></Card>;
@@ -171,7 +171,7 @@ export default function AuthAction() {
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className={`w-full ${controlClass} py-2.5 pl-10 pr-11`}
+              className={`w-full ${controlClass} py-2.5! pl-10 pr-11`}
               autoFocus
               required
             />

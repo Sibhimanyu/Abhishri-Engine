@@ -212,7 +212,7 @@ export default function AdminArattaiConfig() {
             <p className="text-xs text-brand-text-dim">When set, every incoming call must carry Arattai’s signature made with this key. Recommended in Live mode.</p>
           </div>
 
-          <Button type="submit" variant="primary" icon={Save} loading={saving} className="w-full py-3">
+          <Button type="submit" variant="primary" icon={Save} loading={saving} className="w-full py-3!">
             {saving ? 'Saving…' : 'Save Settings'}
           </Button>
         </form>

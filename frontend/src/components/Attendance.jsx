@@ -414,7 +414,7 @@ export default function Attendance() {
             options={[{ value: 'mark', label: 'Mark', icon: CheckSquare }, { value: 'report', label: 'Report', icon: BarChart2 }]}
           />
           {mode === 'mark' && (
-            <div className="relative flex-1 min-w-0 md:flex-none md:w-auto">
+            <div className="relative w-full min-w-0 sm:w-auto sm:flex-1 md:flex-none">
               <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-text-dim" size={16} />
               <input 
                 type="date" 

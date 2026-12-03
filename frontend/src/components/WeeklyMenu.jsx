@@ -396,7 +396,7 @@ export default function WeeklyMenu() {
                 // Picking a start fills in that week's Friday when no end is set yet.
                 setMenu(prev => ({ ...prev, startDate, endDate: prev.endDate || (isMenuDate(startDate) ? addDays(startDate, 4) : '') }));
               }}
-              className={`${controlClass} min-w-0 w-full sm:w-auto px-2 sm:px-3`}
+              className={`${controlClass} min-w-0 w-full sm:w-auto px-2! sm:px-3!`}
             />
             <span className="text-brand-text-dim text-sm">to</span>
             <input
@@ -405,7 +405,7 @@ export default function WeeklyMenu() {
               value={menu.endDate}
               min={menu.startDate || undefined}
               onChange={(e) => setMenu(prev => ({ ...prev, endDate: e.target.value }))}
-              className={`${controlClass} min-w-0 w-full sm:w-auto px-2 sm:px-3`}
+              className={`${controlClass} min-w-0 w-full sm:w-auto px-2! sm:px-3!`}
             />
           </div>
           <p className="text-xs text-brand-text-dim mt-1.5">Filled in by Import from ChatGPT. Parents see the menu on these dates.</p>
@@ -468,7 +468,7 @@ export default function WeeklyMenu() {
                     </div>
                     <div className="text-xs text-brand-text-dim">Last updated by {m.updatedBy || 'unknown'}</div>
                   </button>
-                  <Button variant="ghost" size="icon" icon={Trash2} onClick={() => handleDelete(m)} title="Delete menu" aria-label={`Delete ${m.weekLabel || 'Untitled menu'}`} className="text-red-500 hover:text-red-600" />
+                  <Button variant="ghost" size="icon" icon={Trash2} onClick={() => handleDelete(m)} title="Delete menu" aria-label={`Delete ${m.weekLabel || 'Untitled menu'}`} className="text-red-500! hover:text-red-600!" />
                 </div>
               ))
             )}
@@ -506,7 +506,7 @@ export default function WeeklyMenu() {
                         value={d.holidayNote || ''}
                         onChange={(e) => updateDay(dayIdx, { holidayNote: e.target.value })}
                         placeholder="Holiday name (optional), e.g. Gandhi Jayanti"
-                        className={`w-full ${controlClass} py-1.5 px-2.5`}
+                        className={`w-full ${controlClass} py-1.5! px-2.5!`}
                       />
                       <p className="text-xs text-brand-text-dim mt-2">The whole day shows as a holiday on the menu. Untick to bring its meals back.</p>
                     </div>
@@ -526,20 +526,20 @@ export default function WeeklyMenu() {
                                 value={item.name}
                                 onChange={(e) => updateItem(dayIdx, slot.key, itemIdx, 'name', e.target.value)}
                                 placeholder="Item name"
-                                className={`min-w-0 ${controlClass} py-1.5 px-2.5`}
+                                className={`min-w-0 ${controlClass} py-1.5! px-2.5!`}
                               />
                               <input
                                 value={item.description}
                                 onChange={(e) => updateItem(dayIdx, slot.key, itemIdx, 'description', e.target.value)}
                                 placeholder="Description (optional)"
-                                className={`min-w-0 ${controlClass} py-1.5 px-2.5`}
+                                className={`min-w-0 ${controlClass} py-1.5! px-2.5!`}
                               />
                               <input
                                 value={item.translation}
                                 onChange={(e) => updateItem(dayIdx, slot.key, itemIdx, 'translation', e.target.value)}
                                 placeholder="Tamil (optional)"
                                 lang="ta"
-                                className={`col-span-2 min-w-0 ${controlClass} py-1.5 px-2.5`}
+                                className={`col-span-2 min-w-0 ${controlClass} py-1.5! px-2.5!`}
                               />
                               </div>
                               <button

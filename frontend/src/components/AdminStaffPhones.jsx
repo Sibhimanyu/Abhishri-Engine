@@ -15,7 +15,7 @@ import { controlClass } from '../ui/styles';
 // The server (functions/src/arattai/notify.js listRecipients) says which number it would use
 // and where it came from. Edits go to the staff record when there is one (planPhoneChange).
 
-const inputClass = `w-full ${controlClass} py-1.5 font-mono`;
+const inputClass = `w-full ${controlClass} py-1.5! font-mono`;
 const ghost = 'text-xs font-medium text-brand-primary hover:underline disabled:opacity-50';
 
 // Applies a plan from planPhoneChange: the staff record, and any override to drop or set.

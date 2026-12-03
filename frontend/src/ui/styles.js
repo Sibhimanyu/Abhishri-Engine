@@ -4,7 +4,7 @@
 /** The one look for text inputs, selects and text areas. Add `w-full` where it should fill. */
 export const controlClass = 'bg-brand-bg border border-brand-card-border rounded-lg px-3 py-2 text-sm text-brand-text placeholder:text-brand-text-dim/70 focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary transition-colors disabled:opacity-60 aria-[invalid=true]:border-red-500/60';
 
-const BUTTON_BASE = 'inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40 disabled:opacity-50 disabled:pointer-events-none';
+const BUTTON_BASE = 'inline-flex items-center justify-center gap-2 text-center leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40 disabled:opacity-50 disabled:pointer-events-none';
 
 export const BUTTON_VARIANTS = {
   primary: 'bg-brand-primary hover:bg-brand-primary-hover text-white font-bold',

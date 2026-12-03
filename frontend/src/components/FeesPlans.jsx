@@ -241,8 +241,8 @@ export default function FeesPlans() {
 
                 {canEdit && (
                   <div className="absolute top-3 right-3 flex gap-1 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100">
-                    <Button variant="ghost" size="icon" icon={Edit2} aria-label={`Edit ${p.name}`} onClick={() => openEditPlan(p)} className="hover:text-brand-primary" />
-                    <Button variant="ghost" size="icon" icon={Trash2} aria-label={`Delete ${p.name}`} onClick={() => handleDelete(p.id, p.name)} className="hover:text-red-500 hover:bg-red-500/10" />
+                    <Button variant="ghost" size="icon" icon={Edit2} aria-label={`Edit ${p.name}`} onClick={() => openEditPlan(p)} className="hover:text-brand-primary!" />
+                    <Button variant="ghost" size="icon" icon={Trash2} aria-label={`Delete ${p.name}`} onClick={() => handleDelete(p.id, p.name)} className="hover:text-red-500! hover:bg-red-500/10!" />
                   </div>
                 )}
               </div>
@@ -316,7 +316,7 @@ export default function FeesPlans() {
                 <div className="lg:col-span-2">
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="font-bold text-brand-text">Fee Components</h3>
-                    <Button variant="ghost" size="sm" icon={Plus} onClick={handleAddComponent} className="text-brand-primary hover:text-brand-primary-hover">
+                    <Button variant="ghost" size="sm" icon={Plus} onClick={handleAddComponent} className="text-brand-primary! hover:text-brand-primary-hover!">
                       Add Item
                     </Button>
                   </div>
@@ -349,7 +349,7 @@ export default function FeesPlans() {
                             className={`w-full ${controlClass}`}
                           />
                         </div>
-                        <Button variant="ghost" size="icon" icon={Trash2} aria-label="Remove item" onClick={() => handleRemoveComponent(comp.uid)} className="text-red-500 hover:text-red-500 hover:bg-red-500/10" />
+                        <Button variant="ghost" size="icon" icon={Trash2} aria-label="Remove item" onClick={() => handleRemoveComponent(comp.uid)} className="text-red-500! hover:bg-red-500/10!" />
                       </div>
                     ))}
                     

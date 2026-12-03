@@ -168,7 +168,7 @@ export default function StudentRemarks({ studentId, studentName }) {
                     {canChange(r) && !form && (
                       <div className="flex shrink-0 gap-1">
                         <Button variant="ghost" size="icon" icon={Pencil} onClick={() => setForm({ id: r.id, date: r.date, kind: r.kind || '', text: r.text || '' })} title="Edit remark" aria-label="Edit remark" />
-                        <Button variant="ghost" size="icon" icon={Trash2} onClick={() => remove(r)} title="Delete remark" aria-label="Delete remark" className="hover:text-red-500" />
+                        <Button variant="ghost" size="icon" icon={Trash2} onClick={() => remove(r)} title="Delete remark" aria-label="Delete remark" className="hover:text-red-500!" />
                       </div>
                     )}
                   </div>
