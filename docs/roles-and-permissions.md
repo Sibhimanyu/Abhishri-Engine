@@ -13,14 +13,15 @@ change a role, update this file in the same PR.
 3. **Role group:** otherwise permissions come from `permission_groups/{role}.permissions`.
    In `firestore.rules`, `permFor()` grants an action if the per-person override **or** the
    group says `true`. A key that is missing from a group counts as `false`.
-4. **Fallback:** if a role has no group document, built-in defaults apply. These defaults
-   exist in four places that must stay in sync:
-   - `frontend/src/context/AuthContext.jsx` `defaultPermissions()`
-   - `firestore.rules` `defaultPerm()`
-   - `functions/src/shared/access.js` `FALLBACK`
-   - `functions/src/auth/permissionsMirror.js` `MODULE_ACTIONS` and `fallbackPerms()`
-
-   When adding a permission key, add it to all four, or the mirror drops it.
+4. **No fallback:** a role with no group document gets nothing beyond the person's own
+   overrides (admins are unaffected). There are no built-in defaults
+   (`docs/adr/0004-permissions-single-source.md`). Every role in use has a group document;
+   create one before giving anyone a new role. The same rule is applied in three places that
+   read the same documents: `firestore.rules` `permFor()`, `functions/src/shared/access.js`
+   `resolveAccess()` and, in the web app, `frontend/src/utils/access.js` `access(userData)`.
+   `functions/src/auth/permissionsMirror.js` still lists every key in `MODULE_ACTIONS` (the
+   RTDB mirror drops keys it doesn't know) and still has its own `fallbackPerms()` (check:
+   to be removed with the rest).
 5. **Roles the app lets in:** `admin`, `staff`, `teacher` and `pro` (the `authorizedRoles`
    list in `frontend/src/App.jsx`). There is a `coordinator` group, but that role is
    **not** in the list, so a coordinator account would be turned away.
@@ -60,6 +61,7 @@ change a role, update this file in the same PR.
 | **teacher** | Teachers, including the shared `staff@` classroom login | Student directory (view) and marking student attendance. No Staff Directory, staff attendance or Accounting. |
 | **staff** | Other staff | View the staff and student directories and attendance. Own expenses and wallet. |
 | **coordinator** | (unused; see "Roles the app lets in" above) | Directories and attendance (manage), fee dashboard, ledger and reports (view), WhatsApp send and broadcast. |
+| **class_teacher**, **receptionist** | (unused; kept on purpose) | Older groups with keys the app no longer reads (`add`, `edit`, `attendance_*`). |
 
 ## Permission keys
 
@@ -117,3 +119,5 @@ change a role, update this file in the same PR.
 - 2026-09-28: email-only staff sign-in. Teachers limited to students and student attendance.
 - 2026-11-23: PRO gets fee entry: log and void only (Heresay r_SAWW2dXt-Ua3idNB, PR #96).
   New key `trans_void`.
+- 2026-12-03: the built-in default permissions were removed from the rules, the server and
+  the web app. A missing group document now means no permissions.

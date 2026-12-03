@@ -1,10 +1,11 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 import { auth, firestore } from '../firebase';
 import { writeSessionHint } from '../utils/sessionHint';
 import { identifyForHeresay } from '../utils/heresay';
 import { getDoc as readDoc } from '../utils/firestoreRead';
+import { resolvePermissions } from '../utils/access';
 
 const AuthContext = createContext();
 
@@ -14,43 +15,12 @@ export function useAuth() {
 
 const LOOKUP_GIVE_UP_MS = 15000;
 
-function defaultPermissions(role) {
-  const isTeach = role === 'teacher';
-  const isPro = role === 'pro';
-  return {
-    staff_directory: { view: !isTeach, manage: isPro, delete: false },
-    student_directory: { view: true, manage: isPro, delete: false },
-    attendance: { view: true, mark: isTeach || isPro, edit: isPro },
-    fees_accounting: {
-      view: false, view_dashboard: false, config: false,
-      ledger: false, trans_add: isPro, trans_void: isPro, trans_delete: false,
-      exp_own: !isTeach, exp_all: false, wallet_view_own: !isTeach, wallet_edit_own: false
-    },
-    whatsapp_sender: { access: false, broadcast: false, manage: false },
-    arattai_sender: { access: false, broadcast: false, manage: false },
-    smart_campus: { view: isPro, control: isPro, scenes: false, config: false }
-  };
-}
-
-// Admin sign-ins create any missing default permission groups. Background, in parallel:
-// awaiting three server reads here held every admin on the splash screen for seconds on
-// each load. Reads the server (not readDoc's cache fallback) so a stale cache can't
-// overwrite a group.
-function seedPermissionGroups() {
-  Promise.all(['teacher', 'pro', 'staff'].map(async (r) => {
-    const rRef = doc(firestore, 'permission_groups', r);
-    const rSnap = await getDoc(rRef);
-    if (!rSnap.exists()) {
-      await setDoc(rRef, { role: r, description: `Default ${r} permissions`, permissions: defaultPermissions(r) });
-    }
-  })).catch(err => console.warn('Failed to seed permission groups', err));
-}
-
-async function resolvePermissions(data) {
-  const role = data.role || 'staff';
-  if (data.isAdmin || role === 'admin') return true;
-  const roleDoc = await readDoc(doc(firestore, 'permission_groups', role));
-  return roleDoc.exists() ? (roleDoc.data().permissions || {}) : defaultPermissions(role);
+// The role's permission_groups document plus the record's own grants (utils/access.js).
+// A role with no group document gets nothing beyond its grants: no built-in defaults.
+async function loadPermissions(data) {
+  if (data.isAdmin || data.role === 'admin') return resolvePermissions(data, null);
+  const roleDoc = await readDoc(doc(firestore, 'permission_groups', data.role || 'staff'));
+  return resolvePermissions(data, roleDoc.exists() ? (roleDoc.data().permissions || {}) : null);
 }
 
 // Finds the user's access record — allowed_users/{uid}, else allowed_users/{email} — and
@@ -74,7 +44,6 @@ function watchAccessRecord(user, onResult) {
   const snaps = { uid: null, email: null };
   let seq = 0;
   let settled = false;
-  let seeded = false;
   let stopped = false;
   const unsubs = [];
 
@@ -96,13 +65,8 @@ function watchAccessRecord(user, onResult) {
     }
 
     const data = found.data();
-    const isAdmin = data.isAdmin || data.role === 'admin';
-    if (isAdmin && !seeded) {
-      seeded = true;
-      seedPermissionGroups();
-    }
     try {
-      const permissions = await resolvePermissions(data);
+      const permissions = await loadPermissions(data);
       if (mine === seq) report({ ...data, permissions });
     } catch (err) {
       console.error('Failed to load permissions:', err);

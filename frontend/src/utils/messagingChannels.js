@@ -1,3 +1,5 @@
+import { access } from './access';
+
 // The messaging channels on the Communications screen. The chat, broadcast, list and
 // history screens (components/WhatsApp*.jsx) take one of these and read every collection,
 // callable and label from it, so WhatsApp and Arattai share one set of screens.
@@ -48,12 +50,7 @@ export const CHANNELS = {
 
 /** The channel's permissions for this user: { any, access, broadcast, manage }. */
 export function channelPerms(channel, userData) {
-  const p = userData?.permissions?.[channel.permKey];
-  const all = !!userData?.isAdmin || p === true;
-  const access = all || !!p?.access;
-  const broadcast = all || !!p?.broadcast;
-  const manage = all || !!p?.manage;
-  return { any: access || broadcast || manage, access, broadcast, manage };
+  return access(userData).channel(channel.id);
 }
 
 /** Where the Communications link should land for this user: the first channel they can use. */
