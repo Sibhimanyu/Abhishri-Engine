@@ -38,3 +38,19 @@ describe('userAccess', () => {
     expect(accessAuditEntry({ email: 'a@b.in', role: 'teacher', existing: null, performedBy: 'x' }).action).toBe('USER_ACCESS_CREATED');
   });
 });
+
+import { arattaiAccessOptions, appRoleFor } from './userAccess';
+
+describe('Arattai roles', () => {
+  it('offers Teacher and Staff; Front office and Admin are shut with the email-only reason', () => {
+    const o = arattaiAccessOptions();
+    expect(o.map((r) => [r.value, !!r.disabled])).toEqual([['teacher', false], ['staff', false], ['pro', true], ['admin', true]]);
+    expect(o[2].reason).toMatch(/email only/);
+  });
+  it('appRoleFor keeps only teacher/staff', () => {
+    expect(appRoleFor('staff')).toBe('staff');
+    expect(appRoleFor('teacher')).toBe('teacher');
+    expect(appRoleFor('admin')).toBeUndefined();
+    expect(appRoleFor('pro')).toBeUndefined();
+  });
+});

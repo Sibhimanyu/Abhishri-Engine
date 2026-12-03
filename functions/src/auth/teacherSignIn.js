@@ -5,7 +5,7 @@
 //   verifyTeacherCode({ phone, code })   { token, name } for signInWithCustomToken
 //
 // Each teacher is their own account: uid teacher_<staffId>, with allowed_users/teacher_<staffId>
-// { role: 'teacher', ... }. The token carries { via: 'arattai-teacher', staffId } and NO
+// { role: 'teacher' | 'staff' (staff.appRole), ... }. The token carries { via: 'arattai-teacher', staffId } and NO
 // portalPhone, so it is not a parent session and not a phone session (see isPhoneSession in
 // firestore.rules). The shared email teacher login is untouched.
 // Codes live in sign_in_codes/{hash of phone}, which no client can read (firestore.rules).
@@ -57,13 +57,13 @@ const store = {
     const snap = await db().collection("allowed_users").doc(uid).get();
     return snap.exists ? snap.data() : null;
   },
-  /** Creates the account as a teacher; an existing one only has its details refreshed (role, disabled and the rest stay as an admin set them). */
+  /** Creates the account with the role the staff record gives; an existing one has its details and role refreshed (disabled and the rest stay as an admin set them). */
   upsertAccount(uid, data) {
     const ref = db().collection("allowed_users").doc(uid);
     return db().runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const { role, ...details } = data;
-      if (snap.exists) tx.update(ref, { ...details, displayName: details.name, lastSignInAt: admin.firestore.FieldValue.serverTimestamp() });
+      if (snap.exists) tx.update(ref, { role, ...details, displayName: details.name, lastSignInAt: admin.firestore.FieldValue.serverTimestamp() });
       else tx.set(ref, { role, ...details, displayName: details.name, createdAt: admin.firestore.FieldValue.serverTimestamp(), lastSignInAt: admin.firestore.FieldValue.serverTimestamp() });
     });
   },

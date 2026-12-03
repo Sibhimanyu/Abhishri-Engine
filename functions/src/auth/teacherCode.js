@@ -101,8 +101,10 @@ function createTeacherSignIn({ store, clock, random, sender, log = () => {} }) {
     const uid = `teacher_${staff.id}`;
     const account = await store.getAccount(uid);
     if (account && (account.disabled === true || account.revoked === true)) return { ok: false, reason: "disabled" };
-    if (account && account.role !== "teacher") return invalid;
-    await store.upsertAccount(uid, { role: "teacher", name: staff.name || "", staffId: staff.id, phone, via: "arattai" });
+    // Teacher or staff only: an account an admin turned into anything else is refused.
+    if (account && account.role !== "teacher" && account.role !== "staff") return invalid;
+    const {arattaiRoleFor} = await import("../shared/signInRules.mjs");
+    await store.upsertAccount(uid, { role: arattaiRoleFor(staff), name: staff.name || "", staffId: staff.id, phone, via: "arattai" });
     return { ok: true, uid, name: staff.name || "", claims: { via: "arattai-teacher", staffId: staff.id } };
   }
 

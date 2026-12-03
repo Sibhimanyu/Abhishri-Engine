@@ -5,7 +5,7 @@
 // arattaiSignIn, and the server creates their account on first sign-in), or not at all.
 import { normalizePhone } from '../../../functions/src/shared/phone.mjs';
 import { phoneProblem } from './phoneFields';
-import { ACCESS_ROLES, roleIsEmailOnly } from './userAccess';
+import { ACCESS_ROLES, appRoleFor, roleIsEmailOnly } from './userAccess';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -44,6 +44,8 @@ export function planStaffOnboarding(form, { newId, signInPhones = {} } = {}) {
     const taken = signInPhones[phone];
     if (taken) return fail(`${taken} already signs in with this mobile number. Each person needs their own.`);
     staff.arattaiSignIn = true;
+    // Their Arattai account's role (teacher or staff); admin/front office are never Arattai.
+    staff.appRole = appRoleFor(role) || 'teacher';
   }
   if (byEmail) {
     return { error: null, staffId: email, staff, access: { id: email, data: { email, displayName: name, role } } };

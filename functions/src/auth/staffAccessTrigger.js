@@ -5,7 +5,7 @@
 const admin = require("firebase-admin");
 const logger = require("firebase-functions/logger");
 const {onDocumentWritten} = require("firebase-functions/v2/firestore");
-const {planAccessRemoval, removalReason, teacherUid} = require("./staffAccess");
+const {planAccessRemoval, planRoleSync, removalReason, teacherUid} = require("./staffAccess");
 
 const readAccess = async (id) => {
   if (!id) return null;
@@ -20,6 +20,9 @@ async function run(action) {
     switch (action.type) {
       case "deleteAccess":
         await admin.firestore().collection("allowed_users").doc(action.id).delete();
+        return;
+      case "setRole":
+        await admin.firestore().collection("allowed_users").doc(action.id).update({role: action.role});
         return;
       case "revokeSessions":
         await auth.revokeRefreshTokens(action.uid);
@@ -44,7 +47,16 @@ const revokeStaffAccess = onDocumentWritten("staff/{staffId}", async (event) => 
   const before = event.data?.before?.exists ? event.data.before.data() : null;
   const after = event.data?.after?.exists ? event.data.after.data() : null;
   const reason = removalReason(before, after);
-  if (!reason) return;
+  if (!reason) {
+    // Not a removal: when the Arattai role (appRole) changed, move an existing account to it.
+    if (!after || before?.appRole === after.appRole) return;
+    const {arattaiRoleFor} = await import("../shared/signInRules.mjs");
+    const teacher = await readAccess(teacherUid(staffId));
+    const actions = planRoleSync({staffId, after, teacherAccount: teacher?.data || null, arattaiRoleFor});
+    for (const action of actions) await run(action);
+    if (actions.length) logger.info("Staff access: Arattai role changed", {staffId, role: actions[0].role});
+    return;
+  }
 
   const email = String(after?.email || "").trim().toLowerCase();
   const [teacher, ownAccess] = await Promise.all([

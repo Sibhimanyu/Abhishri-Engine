@@ -1,7 +1,7 @@
 // How someone's app access (allowed_users/{email}: role, isAdmin) is read, decided and recorded,
 // in one place. Used by User Access (Settings) and by the staff form's "App access" choice, so
 // both write the same fields and log the same way (docs/roles-and-permissions.md).
-import { isEmailOnlyAccess } from '../../../functions/src/shared/signInRules.mjs';
+import { isEmailOnlyAccess, arattaiRoleFor } from '../../../functions/src/shared/signInRules.mjs';
 
 /** The roles the staff form offers, with the one-liners from "Roles in plain words". */
 export const ACCESS_ROLES = [
@@ -11,7 +11,20 @@ export const ACCESS_ROLES = [
   { value: 'admin', title: 'Admin', description: 'Everything, including fees and settings' },
 ];
 
-export const ARATTAI_TEACHER_HINT = 'Arattai-code sign-in always has teacher access.';
+/** The roles an Arattai-code account can have (admins and front office are email-only). */
+export const ARATTAI_ROLES = ['teacher', 'staff'];
+
+/** The staff record's appRole for a picked role: teacher/staff as picked, otherwise undefined (not an Arattai role). */
+export const appRoleFor = (role) => (ARATTAI_ROLES.includes(role) ? role : undefined);
+
+/** The tiles for an Arattai-only person: Teacher and Staff open, Front office and Admin shut with the email-only reason. */
+export function arattaiAccessOptions() {
+  return ACCESS_ROLES.map((r) => (ARATTAI_ROLES.includes(r.value) ? r : { ...r, disabled: true, reason: EMAIL_ONLY_REASON }));
+}
+
+export const EMAIL_ONLY_REASON = 'Admins and front office sign in with email only, because their accounts reach fees.';
+
+export { arattaiRoleFor };
 
 /** Which role an access record shows as: Super Admin (isAdmin) people show as Admin. */
 export function accessRoleOf(access) {

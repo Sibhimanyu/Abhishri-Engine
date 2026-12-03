@@ -35,9 +35,14 @@ change a role, update this file in the same PR.
    an Arattai code" (admins only; shown only when the staff record has a phone number). On
    the Login screen the teacher presses "Teacher? Sign in with Arattai", enters that number
    and then the 6-digit code. The first successful sign-in creates `allowed_users/teacher_<staffId>`
-   (`role: 'teacher'`, `staffId`, `phone`, `via: 'arattai'`), so permissions come from
-   `permission_groups/teacher` like any teacher, but the account has no email: it can't use
+   (`role`, `staffId`, `phone`, `via: 'arattai'`). The role is **Teacher or Staff**, set in the
+   staff form's "App access" tiles and stored as `appRole` on the staff record (missing means
+   teacher). Permissions come from `permission_groups/<role>`, and the account has no email, so
+   it can't use
    features keyed on an email (approval notifications, audit-log entries, own-expense lookups).
+   - **Changing the role:** edit `appRole` (the tiles); the `revokeStaffAccess` trigger updates
+     an existing `allowed_users/teacher_<staffId>`, and each sign-in re-applies it. Only
+     'teacher' and 'staff' are honoured (`arattaiRoleFor`), whatever the field holds.
    - **Never for admins or PRO:** a staff member whose app account is `admin`, Super Admin or
      `pro` never gets a code; they stay email-only.
    - **Turning it off:** untick the box. New codes stop, and saving also deletes
@@ -122,3 +127,5 @@ change a role, update this file in the same PR.
 - 2026-12-03: PRO `staff_directory.manage` set to false: staff view-only, no Users & roles.
 - 2026-12-03: the built-in default permissions were removed from the rules, the server and
   the web app. A missing group document now means no permissions.
+- 2026-12-03: Arattai-code sign-in is no longer always teacher: Teacher or Staff, chosen per
+  person (`appRole` on the staff record). Admins and front office stay email-only.

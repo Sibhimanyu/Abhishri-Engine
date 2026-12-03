@@ -13,6 +13,14 @@ describe('planStaffOnboarding', () => {
     expect(p.access).toBeNull();
   });
 
+  it('Arattai role: appRole follows the tile (teacher by default, staff when picked; never admin/pro)', () => {
+    const plan = (extra) => planStaffOnboarding({ ...base, signInArattai: true, phone: '95665 62440', ...extra }, { newId }).staff.appRole;
+    expect(plan({})).toBe('teacher');
+    expect(plan({ accessRole: 'staff' })).toBe('staff');
+    expect(plan({ accessRole: 'admin' })).toBe('teacher');
+    expect(plan({ accessRole: 'staff', signInEmail: true, email: 'a@b.in' })).toBe('staff');
+  });
+
   it('Arattai code without a usable mobile is refused', () => {
     expect(planStaffOnboarding({ ...base, signInArattai: true }, { newId }).error).toMatch(/mobile number/i);
     expect(planStaffOnboarding({ ...base, signInArattai: true, phone: '98765' }, { newId }).error).toMatch(/“98765”/);

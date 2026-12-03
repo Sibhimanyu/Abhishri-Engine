@@ -205,3 +205,15 @@ test("when a teacher's number changes, a code sent to the old number stops worki
   assert.strictEqual(ok.ok, true);
   assert.strictEqual(ok.uid, "teacher_t1");
 });
+
+test("the account's role follows staff.appRole: staff when set, teacher otherwise, and an existing account is brought along", async () => {
+  const a = await verifyWith({ staff: [{ ...TEACHER, appRole: "staff" }] });
+  assert.strictEqual((await a.auth.verifyCode(PHONE, "123456")).ok, true);
+  assert.strictEqual(a.state.accounts.teacher_t1.role, "staff");
+  const b = await verifyWith({ staff: [{ ...TEACHER, appRole: "admin" }] });
+  await b.auth.verifyCode(PHONE, "123456");
+  assert.strictEqual(b.state.accounts.teacher_t1.role, "teacher");
+  const c = await verifyWith({ staff: [{ ...TEACHER, appRole: "staff" }], accounts: { teacher_t1: { role: "teacher" } } });
+  await c.auth.verifyCode(PHONE, "123456");
+  assert.strictEqual(c.state.accounts.teacher_t1.role, "staff");
+});
