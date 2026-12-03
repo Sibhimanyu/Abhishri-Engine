@@ -12,6 +12,7 @@ const MIN_RESPONSE_MS = 1500;
 
 // One copy of the rule, shared with the rest of the Arattai code.
 const { normalizePhone } = require("../arattai/provider");
+const {canSignInWithArattai} = require("./staffAccess");
 
 const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
 
@@ -19,11 +20,12 @@ function createTeacherSignIn({ store, clock, random, sender, log = () => {} }) {
   const phoneKey = (phone) => sha256(`phone:${phone}`);
   const codeHash = (code, salt) => sha256(`${salt}:${code}`);
 
-  // Staff the admin switched on, who are never admins or PRO (those stay email-only).
+  // Staff the admin switched on who haven't left, and are never admins or PRO (those stay
+  // email-only).
   async function eligibleStaff(phone) {
     if (phone.length < 10) return null;
     const staff = await store.findStaffByPhone(phone);
-    if (!staff || staff.arattaiSignIn !== true) return null;
+    if (!canSignInWithArattai(staff)) return null;
     if (staff.email) {
       const access = await store.roleForEmail(String(staff.email).toLowerCase());
       if (access && (access.isAdmin === true || access.role === "admin" || access.role === "pro")) return null;

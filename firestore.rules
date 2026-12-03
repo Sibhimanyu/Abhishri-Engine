@@ -480,11 +480,6 @@ service cloud.firestore {
       allow write: if isAuthenticated() && (isAdmin() || getPerm('fees_accounting', 'salaries_process')); 
     }
 
-    match /staff_wallets/{id} {
-      allow read: if isAuthenticated() && (isAdmin() || getPerm('fees_accounting', 'view_dashboard') || getPerm('fees_accounting', 'view'));
-      allow write: if isAuthenticated() && isAdmin();
-    }
-
     match /permission_groups/{role} {
       allow read: if isAuthenticated();
       allow write: if isAdmin();

@@ -1,13 +1,14 @@
 import { Spinner } from './Spinner';
 import React, { useState, useEffect } from 'react';
-import { doc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, deleteField, serverTimestamp } from 'firebase/firestore';
 import { getDoc } from '../utils/firestoreRead';
 import { firestore } from '../firebase';
-import { ArrowLeft, Edit3, MapPin, Phone, Mail, User, Briefcase, HeartPulse, DollarSign, Wallet, Save, X, Calendar, Trash2, Loader, Star } from 'lucide-react';
+import { ArrowLeft, Edit3, MapPin, Phone, Mail, User, Briefcase, HeartPulse, DollarSign, Wallet, Save, X, Calendar, UserMinus, UserCheck, Loader, Star } from 'lucide-react';
 import { calculateNakshatra, TAMIL_NATCHATRAMS, TAMIL_MONTHS } from '../utils/astrologyApi';
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
 import { notify, confirm } from '../ui/dialogs';
+import { identityOf } from '../utils/identity';
 import PhoneField from '../ui/PhoneField';
 import { storePhoneFields } from '../utils/phoneFields';
 import { formatPhones } from '../../../functions/src/shared/phone.mjs';
@@ -47,9 +48,9 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
   
   // Can they see the financials block?
   const canSeeFinancials = isAdmin || canViewOwnWallet;
-  
-  // Can they edit the financials block?
-  const canEditFinancials = canEdit && isAdmin; // Only HR/Admin should alter walletEnabled
+
+  // status 'left' = has left the school; a missing status means active.
+  const hasLeft = profile?.status === 'left';
 
   useEffect(() => {
     async function fetchStaffProfile() {
@@ -80,22 +81,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
           profileData = { ...profileData, ...snapshot.data() };
         }
         
-        // Fetch financial data separately if authorized
-        let financialData = { walletEnabled: false };
-        
-        // Optimistic check: we only fetch if we know we might have read access.
-        // Even if we fetch and get blocked by rules, we catch the error.
-        try {
-          const walletRef = doc(firestore, 'staff_wallets', uid);
-          const walletSnap = await getDoc(walletRef);
-          if (walletSnap.exists()) {
-            financialData = salarySnap.data();
-          }
-        } catch (e) {
-          console.warn("Could not fetch financial data (insufficient permissions or missing doc).");
-        }
-
-        setProfile({ ...profileData, ...financialData, id: uid });
+        setProfile({ ...profileData, id: uid });
         
       } catch (err) {
         console.error('Failed to fetch staff profile:', err);
@@ -146,7 +132,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
     try {
       setSaving(true);
       const emailLower = editForm.email.toLowerCase();
-      const signInAllowed = editForm.arattaiSignIn === true && !!(editForm.phone || '').trim();
+      const signInAllowed = !hasLeft && editForm.arattaiSignIn === true && !!(editForm.phone || '').trim();
       
       const staffRef = doc(firestore, 'staff', uid);
       await setDoc(staffRef, {
@@ -171,20 +157,8 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         updatedAt: serverTimestamp(),
       }, { merge: true });
 
-      // Switching it off also removes the teacher's own account record, so a session that is
-      // already signed in loses access straight away. Nothing recreates it while it is off.
-      if (isAdmin && !signInAllowed && profile?.arattaiSignIn === true) {
-        await deleteDoc(doc(firestore, 'allowed_users', `teacher_${uid}`)).catch(err => console.warn('Could not remove the Arattai account record', err));
-      }
-
-      // Save financial data separately if authorized
-      if (canEditFinancials) {
-        const walletRef = doc(firestore, 'staff_wallets', uid);
-        await setDoc(walletRef, {
-          walletEnabled: true,
-          staffEmail: emailLower,
-        }, { merge: true });
-      }
+      // Switching sign-in off is enforced by the server (revokeStaffAccess): it removes the
+      // teacher's account record and ends their sessions.
 
       const changedFields = {};
       Object.keys(saved).forEach(key => {
@@ -193,7 +167,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
         }
       });
 
-      setProfile({ ...saved, ...(isAdmin ? { arattaiSignIn: signInAllowed } : { arattaiSignIn: profile?.arattaiSignIn === true }), id: uid });
+      setProfile({ ...profile, ...saved, ...(isAdmin ? { arattaiSignIn: signInAllowed } : { arattaiSignIn: profile?.arattaiSignIn === true }), id: uid });
       setIsEditing(false);
 
       if (Object.keys(changedFields).length > 0) {
@@ -241,37 +215,79 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
     }
   };
 
-  const handleDelete = async () => {
-    if (await confirm({ message: "Are you sure you want to completely delete this staff profile? This will also revoke their login access and cannot be undone.", confirmLabel: 'Delete', danger: true })) {
-      try {
-        setSaving(true);
-        // Delete staff profile
-        await deleteDoc(doc(firestore, 'staff', uid));
-        
-        // Delete login access
-        await deleteDoc(doc(firestore, 'allowed_users', uid));
-        
-        // Delete financial profile if authorized (or just attempt to delete it)
-        try {
-          await deleteDoc(doc(firestore, 'staff_wallets', uid));
-        } catch(e) {}
+  // Leaving keeps the record, wallet and expense history. The server (revokeStaffAccess)
+  // removes their sign-in; sign-in with an Arattai code is switched off here too, so marking
+  // them as returned later doesn't switch it back on by itself.
+  const handleMarkLeft = async () => {
+    const name = profile?.name || defaultName || 'this staff member';
+    const ok = await confirm({
+      title: `Mark ${name} as left?`,
+      message: 'They can no longer sign in and drop out of staff lists. Their profile, wallet and expense history are kept. You can mark them as returned later.',
+      confirmLabel: 'Mark as left',
+      danger: true,
+    });
+    if (!ok) return;
+    const by = identityOf(currentUser, userData).id;
+    try {
+      setSaving(true);
+      await setDoc(doc(firestore, 'staff', uid), {
+        status: 'left',
+        leftAt: serverTimestamp(),
+        leftBy: by,
+        arattaiSignIn: false,
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+      logAudit({
+        action: 'STAFF_MARKED_LEFT',
+        module: 'staff_directory',
+        targetId: uid,
+        targetName: name,
+        performedBy: currentUser?.email || by,
+        details: { email: profile?.email || null, designation: profile?.designation || null }
+      });
+      setProfile(p => ({ ...p, status: 'left', leftBy: by, arattaiSignIn: false }));
+      setIsEditing(false);
+      notify(`${name} is marked as left.`, 'success');
+    } catch (err) {
+      console.error('Failed to mark staff as left:', err);
+      notify("Couldn't mark them as left. Please try again.", 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
 
-        logAudit({
-          action: 'STAFF_DELETED',
-          module: 'staff_directory',
-          targetId: uid,
-          targetName: profile?.name || defaultName || uid,
-          performedBy: currentUser?.email,
-          details: { email: profile?.email || null, designation: profile?.designation || null }
-        });
-
-        onBack(); // Go back to directory
-      } catch (err) {
-        console.error("Failed to delete staff:", err);
-        notify("Failed to delete staff. You might not have sufficient permissions.", 'error');
-      } finally {
-        setSaving(false);
-      }
+  const handleMarkReturned = async () => {
+    const name = profile?.name || defaultName || 'this staff member';
+    const ok = await confirm({
+      title: `Mark ${name} as returned?`,
+      message: 'They show in staff lists again. Sign-in stays off: edit the profile to allow it again if they need it.',
+      confirmLabel: 'Mark as returned',
+    });
+    if (!ok) return;
+    const by = identityOf(currentUser, userData).id;
+    try {
+      setSaving(true);
+      await setDoc(doc(firestore, 'staff', uid), {
+        status: deleteField(),
+        leftAt: deleteField(),
+        leftBy: deleteField(),
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+      logAudit({
+        action: 'STAFF_RETURNED',
+        module: 'staff_directory',
+        targetId: uid,
+        targetName: name,
+        performedBy: currentUser?.email || by,
+        details: { email: profile?.email || null }
+      });
+      setProfile(p => ({ ...p, status: undefined, leftAt: undefined, leftBy: undefined }));
+      notify(`${name} is marked as returned.`, 'success');
+    } catch (err) {
+      console.error('Failed to mark staff as returned:', err);
+      notify("Couldn't mark them as returned. Please try again.", 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -317,16 +333,18 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
           <ArrowLeft size={18} /> <span className="sm:hidden">Back</span><span className="hidden sm:inline">Back to Directory</span>
         </button>
         {canEdit && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {isEditing ? (
               <>
-                <button 
-                  onClick={handleDelete}
-                  disabled={saving}
-                  className="flex items-center gap-1.5 whitespace-nowrap bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 dark:bg-red-900/20 dark:border-red-900/30 dark:hover:bg-red-900/40 px-4 py-2 rounded-md font-medium text-sm transition-colors shadow-sm disabled:opacity-50"
-                >
-                  <Trash2 size={16} /> Delete
-                </button>
+                {isAdmin && !hasLeft && (
+                  <button 
+                    onClick={handleMarkLeft}
+                    disabled={saving}
+                    className="flex items-center gap-1.5 whitespace-nowrap bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 dark:bg-red-900/20 dark:border-red-900/30 dark:hover:bg-red-900/40 px-4 py-2 rounded-md font-medium text-sm transition-colors shadow-sm disabled:opacity-50"
+                  >
+                    <UserMinus size={16} /> Mark as left
+                  </button>
+                )}
                 <button 
                   onClick={() => setIsEditing(false)}
                   disabled={saving}
@@ -347,12 +365,23 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
                 </button>
               </>
             ) : (
+              <>
+              {isAdmin && hasLeft && (
+                <button 
+                  onClick={handleMarkReturned}
+                  disabled={saving}
+                  className="flex items-center gap-2 whitespace-nowrap bg-brand-bg border border-brand-card-border hover:bg-black/5 dark:hover:bg-white/5 px-4 py-2 rounded-md font-medium text-sm transition-colors text-brand-text shadow-sm disabled:opacity-50"
+                >
+                  <UserCheck size={16} /> Mark as returned
+                </button>
+              )}
               <button 
                 onClick={() => setIsEditing(true)}
                 className="flex items-center gap-2 bg-brand-bg border border-brand-card-border hover:bg-black/5 dark:hover:bg-white/5 px-4 py-2 rounded-md font-medium text-sm transition-colors text-brand-text shadow-sm"
               >
                 <Edit3 size={16} /> Edit Profile
               </button>
+              </>
             )}
           </div>
         )}
@@ -417,6 +446,11 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
               <h1 className="text-4xl font-extrabold text-brand-text tracking-tight mb-2">{profile.name}</h1>
               <p className="text-lg font-semibold text-brand-text-dim mb-4">{profile.designation || 'Staff Member'}</p>
               <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
+                {hasLeft && (
+                  <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
+                    Left
+                  </span>
+                )}
                 {profile.worksInPreschool && (
                   <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-brand-primary/10 text-brand-primary border border-brand-primary/20">
                     Preschool
@@ -460,15 +494,17 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
                     <label className="flex items-start gap-2 text-brand-text cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={editForm.arattaiSignIn === true && !!(editForm.phone || '').trim()}
-                        disabled={!(editForm.phone || '').trim()}
+                        checked={!hasLeft && editForm.arattaiSignIn === true && !!(editForm.phone || '').trim()}
+                        disabled={hasLeft || !(editForm.phone || '').trim()}
                         onChange={e => setEditForm({...editForm, arattaiSignIn: e.target.checked})}
                         className="mt-0.5 w-4 h-4 accent-brand-primary"
                       />
                       <span>
                         <span className="font-semibold">Allow sign-in with an Arattai code</span>
                         <span className="block text-xs text-brand-text-dim">
-                          {(editForm.phone || '').trim()
+                          {hasLeft
+                            ? 'Marked as left. Mark them as returned first.'
+                            : (editForm.phone || '').trim()
                             ? 'This teacher can sign in with a code sent on Arattai to the phone number above, as their own account (teacher access).'
                             : 'Add a phone number first. The code is sent to it.'}
                         </span>

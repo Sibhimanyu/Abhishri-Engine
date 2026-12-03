@@ -103,12 +103,6 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
         updatedAt: serverTimestamp()
       }, { merge: true });
 
-      // 3. Set Wallet Configurations
-      await setDoc(doc(firestore, 'staff_wallets', emailKey), {
-        walletEnabled: true,
-        staffEmail: emailKey,
-      }, { merge: true });
-
       logAudit({
         action: 'STAFF_ONBOARDED',
         module: 'staff_directory',
