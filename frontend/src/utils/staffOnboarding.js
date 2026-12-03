@@ -1,4 +1,4 @@
-// What onboarding a staff member writes, decided in one place. Staff sign in one of three ways
+// What onboarding a staff member writes, decided in one place. Staff sign in with email, with an Arattai code, both, or neither
 // (docs/roles-and-permissions.md, docs/adr): with email (Google or password: needs an email,
 // which is also the staff record's id, plus an allowed_users/{email} access record), with a
 // one-time code on Arattai (teachers: needs their own mobile; the record gets a generated id and
@@ -6,12 +6,10 @@
 import { normalizePhone } from '../../../functions/src/shared/phone.mjs';
 import { phoneProblem } from './phoneFields';
 
-export const SIGN_IN = { ARATTAI: 'arattai', EMAIL: 'email', NONE: 'none' };
-
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * form: { signIn, name, email, phone, ...other staff fields }.
+ * form: { signInEmail, signInArattai (booleans), name, email, phone, ...other staff fields }.
  * ctx: { newId: a fresh staff id for records not keyed by email,
  *        signInPhones: { e164: name } of active staff who already sign in with Arattai }.
  * Returns { error } or { error: null, staffId, staff, access: { id, data } | null }.
@@ -30,19 +28,21 @@ export function planStaffOnboarding(form, { newId, signInPhones = {} } = {}) {
   }
   const phone = rawPhone ? normalizePhone(rawPhone) || '' : '';
 
-  const { signIn } = form;
+  const byEmail = form.signInEmail === true;
+  const byArattai = form.signInArattai === true;
   const staff = { ...form, name, email, phone, arattaiSignIn: false };
-  delete staff.signIn;
+  delete staff.signInEmail;
+  delete staff.signInArattai;
 
-  if (signIn === SIGN_IN.EMAIL) {
-    if (!email) return fail('Enter the email they will sign in with.');
-    return { error: null, staffId: email, staff, access: { id: email, data: { email, displayName: name, role: 'teacher' } } };
-  }
-  if (signIn === SIGN_IN.ARATTAI) {
+  if (byEmail && !email) return fail('Enter the email they will sign in with.');
+  if (byArattai) {
     if (!phone) return fail('Enter their own mobile number: the sign-in code is sent there on Arattai.');
     const taken = signInPhones[phone];
     if (taken) return fail(`${taken} already signs in with this mobile number. Each person needs their own.`);
-    return { error: null, staffId: newId, staff: { ...staff, arattaiSignIn: true }, access: null };
+    staff.arattaiSignIn = true;
+  }
+  if (byEmail) {
+    return { error: null, staffId: email, staff, access: { id: email, data: { email, displayName: name, role: 'teacher' } } };
   }
   return { error: null, staffId: newId, staff, access: null };
 }

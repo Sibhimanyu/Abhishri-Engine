@@ -8,16 +8,17 @@ import { UserPlus, Save, X } from 'lucide-react';
 import { calculateNakshatra } from '../utils/astrologyApi';
 import { notify } from '../ui/dialogs';
 import Button from '../ui/Button';
-import { ProfileShell, ProfileGrid } from '../ui/Layout';
-import { StaffIdentity, StaffSections } from './StaffDetails';
-import { planStaffOnboarding, SIGN_IN } from '../utils/staffOnboarding';
+import { ProfileShell } from '../ui/Layout';
+import StaffForm from './StaffDetails';
+import { planStaffOnboarding } from '../utils/staffOnboarding';
 import { normalizePhone } from '../../../functions/src/shared/phone.mjs';
 
 export default function StaffOnboardingForm({ onBack, onSuccess }) {
   const { currentUser } = useAuth();
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({
-    signIn: SIGN_IN.ARATTAI,
+    signInEmail: false,
+    signInArattai: true,
     email: '',
     name: '',
     designation: '',
@@ -43,7 +44,7 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
       setSaving(true);
       // Mobiles that already sign in with an Arattai code: each teacher needs their own.
       const signInPhones = {};
-      if (formData.signIn === SIGN_IN.ARATTAI) {
+      if (formData.signInArattai) {
         const snap = await getDocs(query(collection(firestore, 'staff'), where('arattaiSignIn', '==', true)));
         snap.docs.forEach(d => {
           const s = d.data();
@@ -100,7 +101,7 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
         targetId: staffId,
         targetName: formData.name,
         performedBy: currentUser?.email,
-        details: { signIn: formData.signIn, designation: formData.designation, worksInPreschool: formData.worksInPreschool, worksInTuition: formData.worksInTuition }
+        details: { signInEmail: !!formData.signInEmail, signInArattai: !!formData.signInArattai, designation: formData.designation, worksInPreschool: formData.worksInPreschool, worksInTuition: formData.worksInTuition }
       });
 
       notify('Staff member registered successfully!', 'success');
@@ -175,12 +176,8 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
           </Button>
         </>
       }
-      avatarLetter={formData.name || 'S'}
-      identity={<StaffIdentity mode="create" values={formData} onChange={setField} />}
     >
-      <ProfileGrid>
-        <StaffSections mode="create" values={formData} onChange={setField} onSuggest={handleSuggestNakshatra} suggesting={suggestingNakshatra} />
-      </ProfileGrid>
+      <StaffForm mode="create" values={formData} onChange={setField} onSuggest={handleSuggestNakshatra} suggesting={suggestingNakshatra} />
     </ProfileShell>
   );
 }

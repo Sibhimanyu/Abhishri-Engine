@@ -93,12 +93,14 @@ export function ProfileShell({ backLabel = 'Back to Directory', onBack, backDisa
           </div>
         )}
       </div>
-      <div className="bg-brand-card border border-brand-card-border rounded-xl p-4 md:p-6 shadow-sm flex flex-col md:flex-row gap-6 items-start">
-        <div aria-hidden="true" className="w-20 h-20 rounded-2xl text-white flex items-center justify-center font-bold text-3xl shadow-inner shrink-0 bg-gradient-to-tr from-brand-secondary/80 to-brand-primary/80 uppercase border border-brand-card-border">
-          {(avatarLetter || '?').charAt(0)}
+      {identity && (
+        <div className="bg-brand-card border border-brand-card-border rounded-xl p-4 md:p-6 shadow-sm flex flex-col md:flex-row gap-6 items-start">
+          <div aria-hidden="true" className="w-20 h-20 rounded-2xl text-white flex items-center justify-center font-bold text-3xl shadow-inner shrink-0 bg-gradient-to-tr from-brand-secondary/80 to-brand-primary/80 uppercase border border-brand-card-border">
+            {(avatarLetter || '?').charAt(0)}
+          </div>
+          <div className="flex-1 w-full min-w-0">{identity}</div>
         </div>
-        <div className="flex-1 w-full min-w-0">{identity}</div>
-      </div>
+      )}
       {children}
     </Root>
   );
@@ -107,4 +109,27 @@ export function ProfileShell({ backLabel = 'Back to Directory', onBack, backDisa
 /** The section cards of a ProfileShell: one column on phones, two from md up. Give a card `className="md:col-span-2"` to span. */
 export function ProfileGrid({ children, className = '' }) {
   return <div className={`grid grid-cols-1 md:grid-cols-2 gap-6 ${className}`}>{children}</div>;
+}
+
+/**
+ * A settings-style form: sections stacked in one card, each a row. From md up the left third holds
+ * the title, icon and a line of description; the right two-thirds hold the fields. Phones stack.
+ */
+export function FormSections({ children, className = '' }) {
+  return <div className={`bg-brand-card border border-brand-card-border rounded-xl shadow-sm divide-y divide-brand-card-border ${className}`}>{children}</div>;
+}
+
+export function FormSection({ title, description, icon: Icon, children }) {
+  return (
+    <section className="p-4 md:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-8">
+      <div className="min-w-0">
+        <h3 className="font-bold text-brand-text flex items-center gap-2">
+          {Icon && <Icon size={18} className="text-brand-text-dim shrink-0" aria-hidden="true" />}
+          {title}
+        </h3>
+        {description && <p className="text-xs text-brand-text-dim mt-1 leading-snug">{description}</p>}
+      </div>
+      <div className="md:col-span-2 min-w-0">{children}</div>
+    </section>
+  );
 }

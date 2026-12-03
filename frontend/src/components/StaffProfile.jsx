@@ -10,8 +10,8 @@ import { logAudit } from '../utils/auditLog';
 import { notify, confirm } from '../ui/dialogs';
 import { identityOf } from '../utils/identity';
 import Button from '../ui/Button';
-import { ProfileShell, ProfileGrid, EmptyState } from '../ui/Layout';
-import { StaffIdentity, StaffSections } from './StaffDetails';
+import { ProfileShell, EmptyState } from '../ui/Layout';
+import StaffForm from './StaffDetails';
 import { storePhoneFields } from '../utils/phoneFields';
 import { isEmailOnlyAccess } from '../../../functions/src/shared/signInRules.mjs';
 
@@ -348,26 +348,26 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
       onBack={onBack}
       backDisabled={saving}
       actions={actions || null}
-      avatarLetter={shown.name || 'S'}
-      identity={<StaffIdentity mode={isEditing ? 'edit' : 'view'} values={shown} onChange={setField} isAdmin={isAdmin} hasLeft={hasLeft} emailOnly={emailOnly} />}
     >
-      <ProfileGrid>
-        <StaffSections
-          mode={isEditing ? 'edit' : 'view'}
-          values={shown}
-          onChange={setField}
-          canSeeFinancials={canSeeFinancials}
-          onSuggest={handleSuggestNakshatra}
-          suggesting={suggestingNakshatra}
-        />
-        {!isEditing && (
-          <div className="md:col-span-2 text-right">
-            <p className="text-xs text-brand-text-dim italic">
-              Last Updated: {profile.updatedAt ? new Date(profile.updatedAt?.toMillis ? profile.updatedAt.toMillis() : profile.updatedAt).toLocaleString() : 'Never'}
-            </p>
-          </div>
-        )}
-      </ProfileGrid>
+      <StaffForm
+        mode={isEditing ? 'edit' : 'view'}
+        values={shown}
+        onChange={setField}
+        isAdmin={isAdmin}
+        hasLeft={hasLeft}
+        emailOnly={emailOnly}
+        emailKeyed={!!profile.email && String(uid).toLowerCase() === profile.email.toLowerCase()}
+        canSeeFinancials={canSeeFinancials}
+        onSuggest={handleSuggestNakshatra}
+        suggesting={suggestingNakshatra}
+      />
+      {!isEditing && (
+        <div className="text-right">
+          <p className="text-xs text-brand-text-dim italic">
+            Last Updated: {profile.updatedAt ? new Date(profile.updatedAt?.toMillis ? profile.updatedAt.toMillis() : profile.updatedAt).toLocaleString() : 'Never'}
+          </p>
+        </div>
+      )}
     </ProfileShell>
   );
 }
