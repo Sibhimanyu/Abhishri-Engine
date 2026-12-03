@@ -1,6 +1,7 @@
-import { Briefcase, DollarSign, Loader, Phone, Star, User, Wallet } from 'lucide-react';
+import { Briefcase, DollarSign, Phone, Star, User, Wallet } from 'lucide-react';
 import { Field, FieldValue, TextInput, Select, Textarea } from '../ui/Field';
 import PhoneField from '../ui/PhoneField';
+import Button from '../ui/Button';
 import { SectionCard } from '../ui/Layout';
 import { TAMIL_NATCHATRAMS, TAMIL_MONTHS } from '../utils/astrologyApi';
 import { SIGN_IN } from '../utils/staffOnboarding';
@@ -150,10 +151,10 @@ export function StaffSections({ mode, values, onChange, canSeeFinancials = false
               <Field label="Joining Date" look={LOOK}>
                 <TextInput type="date" value={values.joiningDate} onChange={(v) => onChange('joiningDate', v)} className="w-full" />
               </Field>
-              <div className="sm:col-span-2">
-                <p className="mb-1 text-xs font-medium text-brand-text-dim">Program Assignment</p>
+              <fieldset className="sm:col-span-2">
+                <legend className="mb-1 text-xs font-medium text-brand-text-dim">Program Assignment</legend>
                 <ProgramBoxes values={values} onChange={onChange} />
-              </div>
+              </fieldset>
               {!create && (
                 <Field label="Wing / Unit" look={LOOK}>
                   <Select value={values.wing ?? ''} onChange={(v) => onChange('wing', v)} className="w-full">
@@ -217,14 +218,9 @@ export function StaffSections({ mode, values, onChange, canSeeFinancials = false
                 <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-xl p-4">
                   <div className="flex items-center justify-between gap-2 mb-4">
                     <p className="text-xs font-medium text-brand-text-dim">Calculated details:</p>
-                    <button
-                      type="button"
-                      onClick={onSuggest}
-                      disabled={suggesting}
-                      className="flex items-center justify-center gap-1 bg-yellow-500 text-white hover:bg-yellow-600 px-4 py-2 rounded-lg text-xs font-bold transition-colors disabled:opacity-50 shadow-sm"
-                    >
-                      {suggesting ? <Loader size={14} className="animate-spin" /> : <Star size={14} />} Suggest Details
-                    </button>
+                    <Button variant="primary" size="sm" icon={Star} onClick={onSuggest} loading={suggesting} className="bg-yellow-500! hover:bg-yellow-600!">
+                      Suggest Details
+                    </Button>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <Field label="Tamil Natchatram" look={LOOK}>

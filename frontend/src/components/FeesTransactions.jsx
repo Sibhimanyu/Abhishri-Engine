@@ -4,8 +4,20 @@ import { collection, query, onSnapshot, collectionGroup } from 'firebase/firesto
 import { getDocs } from '../utils/firestoreRead';
 import { firestore } from '../firebase';
 import { useAuth } from '../context/AuthContext';
-import { Search, ArrowUpRight, ArrowDownRight, ExternalLink, X, RefreshCw, Briefcase } from 'lucide-react';
+import { Search, ArrowUpRight, ArrowDownRight, ExternalLink, RefreshCw, Briefcase, ListX } from 'lucide-react';
 import { classifyIncomeTx } from '../utils/reportUtils';
+import Modal from '../ui/Modal';
+import Button from '../ui/Button';
+import Segmented from '../ui/Segmented';
+import { EmptyState } from '../ui/Layout';
+import { controlClass, buttonClass } from '../ui/styles';
+
+const FILTERS = [
+  { value: 'all', label: 'All' },
+  { value: 'incoming', label: 'Credit' },
+  { value: 'outgoing', label: 'Debit' },
+  { value: 'wallet', label: 'Wallets' },
+];
 
 // One transaction's icon, colours, title and amount sign, shared by the table (wide
 // screens) and the cards (phones).
@@ -214,15 +226,11 @@ export default function FeesTransactions() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-text-dim" size={16} />
             <input 
               type="text" placeholder="Search transactions..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
-              className="bg-brand-bg border border-brand-card-border rounded-md py-1.5 pl-9 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary w-full text-brand-text"
+              aria-label="Search transactions"
+              className={`${controlClass} pl-9 w-full`}
             />
           </div>
-          <div className="flex bg-black/5 dark:bg-white/5 rounded-lg p-1 self-start">
-            <button onClick={() => setFilterType('all')} className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${filterType === 'all' ? 'bg-white dark:bg-brand-card shadow-sm text-brand-text' : 'text-brand-text-dim hover:text-brand-text'}`}>All</button>
-            <button onClick={() => setFilterType('incoming')} className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${filterType === 'incoming' ? 'bg-white dark:bg-brand-card shadow-sm text-brand-text' : 'text-brand-text-dim hover:text-brand-text'}`}>Credit</button>
-            <button onClick={() => setFilterType('outgoing')} className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${filterType === 'outgoing' ? 'bg-white dark:bg-brand-card shadow-sm text-brand-text' : 'text-brand-text-dim hover:text-brand-text'}`}>Debit</button>
-            <button onClick={() => setFilterType('wallet')} className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${filterType === 'wallet' ? 'bg-white dark:bg-brand-card shadow-sm text-brand-text' : 'text-brand-text-dim hover:text-brand-text'}`}>Wallets</button>
-          </div>
+          <Segmented options={FILTERS} value={filterType} onChange={setFilterType} ariaLabel="Which transactions" />
         </div>
         <div className="text-sm font-medium text-brand-text-dim">
           {filtered.length} entries found
@@ -275,17 +283,18 @@ export default function FeesTransactions() {
                     </td>
                     <td className="px-6 py-4 text-right flex items-center justify-end gap-3">
                       {t.masterType === 'incoming' && (
-                        <button onClick={() => setPreviewTx(t)} className="inline-flex items-center gap-1 text-brand-primary hover:text-brand-primary-hover font-medium transition-colors">
-                          <ExternalLink size={14} /> View
-                        </button>
+                        <Button variant="ghost" size="sm" icon={ExternalLink} onClick={() => setPreviewTx(t)} className="text-brand-primary! hover:text-brand-primary-hover!">
+                          View
+                        </Button>
                       )}
                       {t.masterType === 'outgoing' && (t.attachmentUrl || t.fileUrl) && (
-                        <button 
+                        <Button
+                          variant="ghost" size="sm" icon={ExternalLink}
                           onClick={() => setPreviewImage({ url: t.attachmentUrl || t.fileUrl, title: t.category || 'Bill' })}
-                          className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:text-blue-700 font-medium transition-colors"
+                          className="text-blue-600! dark:text-blue-400! hover:text-blue-700!"
                         >
-                          <ExternalLink size={14} /> Bill
-                        </button>
+                          Bill
+                        </Button>
                       )}
                     </td>
                   </tr>
@@ -299,7 +308,7 @@ export default function FeesTransactions() {
       {/* Phones: one card per transaction. */}
       <div className="md:hidden divide-y divide-brand-card-border">
         {filtered.length === 0 ? (
-          <div className="px-4 py-12 text-center text-brand-text-dim text-sm">No transactions found.</div>
+          <EmptyState compact icon={ListX} title="No transactions found." />
         ) : filtered.map((t) => {
           const { Icon, iconColor, amountColor, title, subtitle, badgeText, amountPrefix, dateStr } = describeTx(t);
           return (
@@ -316,19 +325,20 @@ export default function FeesTransactions() {
                 <div className="flex items-center gap-2 mt-2 text-xs text-brand-text-dim flex-wrap">
                   <span className="bg-black/5 dark:bg-white/5 px-2 py-0.5 rounded-md border border-brand-card-border font-medium uppercase tracking-wider text-[10px]">{badgeText || '-'}</span>
                   <span>{dateStr}</span>
-                  <span className="ml-auto flex items-center gap-4 text-sm">
+                  <span className="ml-auto flex items-center gap-2 text-sm">
                   {t.masterType === 'incoming' && (
-                    <button onClick={() => setPreviewTx(t)} className="inline-flex items-center gap-1 py-2.5 -my-2.5 text-brand-primary hover:text-brand-primary-hover font-medium transition-colors">
-                      <ExternalLink size={14} /> View
-                    </button>
+                    <Button variant="ghost" icon={ExternalLink} onClick={() => setPreviewTx(t)} className="min-h-10 -my-2.5 text-brand-primary! hover:text-brand-primary-hover!">
+                      View
+                    </Button>
                   )}
                   {t.masterType === 'outgoing' && (t.attachmentUrl || t.fileUrl) && (
-                    <button 
+                    <Button
+                      variant="ghost" icon={ExternalLink}
                       onClick={() => setPreviewImage({ url: t.attachmentUrl || t.fileUrl, title: t.category || 'Bill' })}
-                      className="inline-flex items-center gap-1 py-2.5 -my-2.5 text-blue-600 dark:text-blue-400 hover:text-blue-700 font-medium transition-colors"
+                      className="min-h-10 -my-2.5 text-blue-600! dark:text-blue-400! hover:text-blue-700!"
                     >
-                      <ExternalLink size={14} /> Bill
-                    </button>
+                      Bill
+                    </Button>
                   )}
                   </span>
                 </div>
@@ -338,75 +348,65 @@ export default function FeesTransactions() {
         })}
       </div>
 
-      {/* Image Preview Modal */}
+      {/* Bill preview */}
       {previewImage && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[100] flex flex-col items-center justify-center p-4">
-          <div className="absolute top-4 right-4 md:top-6 md:right-6">
-            <button onClick={() => setPreviewImage(null)} className="bg-white/10 hover:bg-white/20 text-white rounded-full p-2 backdrop-blur-md transition-colors">
-              <X size={24} />
-            </button>
-          </div>
-          <div className="max-w-4xl max-h-[80vh] w-full flex flex-col items-center relative min-h-[200px]">
+        <Modal
+          size="xl"
+          title={previewImage.title}
+          onClose={() => setPreviewImage(null)}
+          footer={
+            <a href={previewImage.url} target="_blank" rel="noreferrer" className={buttonClass({ variant: 'primary' })}>
+              Open Original
+            </a>
+          }
+        >
+          <div className="flex items-center justify-center relative min-h-[200px]">
             {isImageLoading && (
               <div className="absolute inset-0 flex items-center justify-center z-10">
-                <div className="animate-spin rounded-full h-10 w-10 border-4 border-white/20 border-t-white"></div>
+                <div className="animate-spin rounded-full h-10 w-10 border-4 border-brand-primary/20 border-t-brand-primary"></div>
               </div>
             )}
             <img 
               src={previewImage.url} 
               alt={previewImage.title}
               onLoad={() => setIsImageLoading(false)}
-              className={`max-w-full max-h-[75vh] object-contain rounded-lg shadow-2xl transition-opacity duration-300 ${isImageLoading ? 'opacity-0' : 'opacity-100'}`}
+              className={`max-w-full max-h-[65dvh] object-contain rounded-lg transition-opacity duration-300 ${isImageLoading ? 'opacity-0' : 'opacity-100'}`}
             />
-            <div className="mt-6 flex flex-col items-center gap-4 z-20">
-              <h3 className="text-white font-bold text-lg">{previewImage.title}</h3>
-              <a href={previewImage.url} target="_blank" rel="noreferrer" className="bg-white text-black px-6 py-2 rounded-full font-bold text-sm hover:bg-gray-200 transition-colors">
-                Open Original
-              </a>
-            </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Transaction Details Modal */}
       {previewTx && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-          <div className="bg-brand-card rounded-2xl w-full max-w-md shadow-2xl border border-brand-card-border overflow-hidden">
-            <div className="p-6 border-b border-brand-card-border flex justify-between items-center bg-black/5 dark:bg-white/5">
-              <h3 className="font-bold text-brand-text text-lg">Transaction Receipt</h3>
-              <button onClick={() => setPreviewTx(null)} className="text-brand-text-dim hover:text-brand-text">
-                <X size={20} />
-              </button>
-            </div>
-            <div className="p-6 space-y-4 text-sm">
-              <div className="flex justify-between border-b border-brand-card-border pb-2">
+        <Modal
+          size="sm"
+          title="Transaction Receipt"
+          onClose={() => setPreviewTx(null)}
+          footer={<Button variant="primary" onClick={() => setPreviewTx(null)}>Close</Button>}
+        >
+            <div className="space-y-4 text-sm">
+              <div className="flex justify-between gap-3 border-b border-brand-card-border pb-2">
                 <span className="text-brand-text-dim font-medium">Student Name:</span>
-                <span className="font-bold text-brand-text">{previewTx.studentName || 'Unknown'}</span>
+                <span className="font-bold text-brand-text text-right">{previewTx.studentName || 'Unknown'}</span>
               </div>
-              <div className="flex justify-between border-b border-brand-card-border pb-2">
+              <div className="flex justify-between gap-3 border-b border-brand-card-border pb-2">
                 <span className="text-brand-text-dim font-medium">Amount:</span>
                 <span className="font-black text-green-500">₹{(Math.abs(previewTx.amount || 0)).toLocaleString()}</span>
               </div>
-              <div className="flex justify-between border-b border-brand-card-border pb-2">
+              <div className="flex justify-between gap-3 border-b border-brand-card-border pb-2">
                 <span className="text-brand-text-dim font-medium">Date:</span>
-                <span className="font-bold text-brand-text">{previewTx.timestamp?.toDate ? previewTx.timestamp.toDate().toLocaleString() : new Date(previewTx.timestamp).toLocaleString()}</span>
+                <span className="font-bold text-brand-text text-right">{previewTx.timestamp?.toDate ? previewTx.timestamp.toDate().toLocaleString() : new Date(previewTx.timestamp).toLocaleString()}</span>
               </div>
-              <div className="flex justify-between border-b border-brand-card-border pb-2">
+              <div className="flex justify-between gap-3 border-b border-brand-card-border pb-2">
                 <span className="text-brand-text-dim font-medium">Method:</span>
                 <span className="font-bold text-brand-text">{previewTx.method || 'Cash'}</span>
               </div>
-              <div className="flex justify-between border-b border-brand-card-border pb-2">
+              <div className="flex justify-between gap-3 border-b border-brand-card-border pb-2">
                 <span className="text-brand-text-dim font-medium">Description:</span>
                 <span className="font-bold text-brand-text text-right max-w-[200px] break-words">{previewTx.description || previewTx.category || 'Fee Payment'}</span>
               </div>
-              <div className="pt-4 flex justify-center">
-                <button onClick={() => setPreviewTx(null)} className="bg-brand-primary text-white px-6 py-2 rounded-xl font-bold hover:bg-brand-primary-hover transition-colors">
-                  Close
-                </button>
-              </div>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

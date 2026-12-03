@@ -7,13 +7,27 @@ import { getDocs } from '../utils/firestoreRead';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { firestore, storage } from '../firebase';
 import { useAuth } from '../context/AuthContext';
-import { Plus, X, Upload, Wallet, Receipt, ExternalLink, Building2, Trash2, Pencil } from 'lucide-react';
+import { Plus, Upload, Wallet, Receipt, ExternalLink, Building2, Trash2, Pencil } from 'lucide-react';
 import { logAudit } from '../utils/auditLog';
 import { useExpenseCategories } from '../utils/useExpenseCategories';
 import { withCurrent } from '../utils/expenseCategories';
 import { notify, confirm } from '../ui/dialogs';
+import Modal from '../ui/Modal';
+import Button from '../ui/Button';
+import Alert from '../ui/Alert';
+import { Field } from '../ui/Field';
+import { EmptyState } from '../ui/Layout';
+import { controlClass, buttonClass } from '../ui/styles';
 import { walletTotals } from '../../../functions/src/shared/wallet.mjs';
 import imageCompression from 'browser-image-compression';
+
+// A new expense: paid by the school, blank category (= the first on the list), on `dateStr`.
+const blankExpense = (dateStr) => ({ source: 'office', amount: '', category: '', details: '', date: dateStr, file: null });
+// The form compared for unsaved changes (a picked file is checked on its own).
+const formKey = (data) => JSON.stringify({ ...data, file: null });
+
+// Labels in the Log Expense dialog.
+const LABEL = 'block text-sm font-bold text-brand-text mb-1.5';
 
 // Credit/debit and display date for one expense row, shared by the table (wide
 // screens) and the cards (phones).
@@ -36,24 +50,18 @@ export default function FeesMyExpenses() {
   const [walletBalance, setWalletBalance] = useState(0);
 
   // Modal
-  const [isLogExpenseOpen, setIsLogExpenseOpen] = useState(false);
   const location = useLocation();
+  // Opened straight to Log Expense when another screen navigates here with { action: 'add' }.
+  const [isLogExpenseOpen, setIsLogExpenseOpen] = useState(() => location.state?.action === 'add');
 
   useEffect(() => {
-    if (location.state?.action === 'add') {
-      setIsLogExpenseOpen(true);
-      window.history.replaceState({}, document.title);
-    }
+    if (location.state?.action === 'add') window.history.replaceState({}, document.title);
   }, [location.state]);
 
-  const [expenseData, setExpenseData] = useState({ 
-    source: 'office', // 'office' or 'staff_wallet'
-    amount: '', 
-    category: '', // blank = the first category on the list
-    details: '', 
-    date: localKey(new Date()), 
-    file: null 
-  });
+  const [expenseData, setExpenseData] = useState(() => blankExpense(localKey(new Date())));
+  // The form as it was when the dialog opened (without the picked file), to tell whether
+  // anything was changed.
+  const [expenseAtOpen, setExpenseAtOpen] = useState(() => formKey(blankExpense(localKey(new Date()))));
   const [isSaving, setIsSaving] = useState(false);
   const [previewImage, setPreviewImage] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
@@ -166,10 +174,11 @@ export default function FeesMyExpenses() {
     };
   }, [email]);
 
-  const chosenCategory = chosenCategory || categoryChoices[0] || '';
+  const chosenCategory = expenseData.category || categoryChoices[0] || '';
 
   const resetExpenseForm = (dateStr) => {
-    setExpenseData({ source: 'office', amount: '', category: '', details: '', date: dateStr, file: null });
+    setExpenseData(blankExpense(dateStr));
+    setExpenseAtOpen(formKey(blankExpense(dateStr)));
     setEditingExpense(null);
   };
 
@@ -184,14 +193,16 @@ export default function FeesMyExpenses() {
     // recorded between 00:00 and 05:29 IST as the PREVIOUS day, and saving any edit
     // then silently moved the expense back a day in every report.
     const dateStr = expenseDateStr(expense);
-    setExpenseData({
+    const form = {
       source: expense.source || 'office',
       amount: String(expense.amount ?? ''),
       category: expense.category || '',
       details: expense.details || '',
       date: dateStr,
       file: null // keep the existing attachment unless the user picks a new one
-    });
+    };
+    setExpenseData(form);
+    setExpenseAtOpen(formKey(form));
     setEditingExpense(expense);
     setIsLogExpenseOpen(true);
   };
@@ -337,13 +348,7 @@ export default function FeesMyExpenses() {
 
   if (accessError) {
     return (
-      <div className="flex justify-center items-center h-64 bg-brand-card rounded-xl border border-brand-card-border">
-        <div className="text-center">
-          <X className="mx-auto text-red-500 mb-4" size={48} />
-          <h3 className="text-xl font-bold text-brand-text mb-2">Access Denied</h3>
-          <p className="text-brand-text-dim">{accessError}</p>
-        </div>
-      </div>
+      <Alert tone="error" title="Access Denied">{accessError}</Alert>
     );
   }
 
@@ -377,12 +382,12 @@ export default function FeesMyExpenses() {
       <div className="bg-brand-card border border-brand-card-border rounded-xl shadow-sm overflow-hidden relative">
         <div className="p-4 md:p-6 border-b border-brand-card-border flex justify-between items-center bg-black/5 dark:bg-white/5">
           <h2 className="text-lg font-bold text-brand-text">Expense History</h2>
-          <button
+          <Button
+            variant="primary" icon={Plus}
             onClick={() => { setEditingExpense(null); setIsLogExpenseOpen(true); }}
-            className="flex justify-center items-center gap-2 bg-brand-primary hover:bg-brand-primary-hover text-white px-4 py-2 rounded-md font-medium text-sm transition-colors shadow-sm"
           >
-            <Plus size={16} /> Log Expense
-          </button>
+            Log Expense
+          </Button>
         </div>
 
         <div className="hidden md:block overflow-x-auto">
@@ -435,37 +440,34 @@ export default function FeesMyExpenses() {
                       </td>
                       <td className="px-6 py-4 text-right">
                         {t.attachmentUrl ? (
-                          <button 
+                          <Button
+                            variant="ghost" size="sm" icon={ExternalLink}
                             onClick={() => setPreviewImage({ url: t.attachmentUrl, title: t.details || t.category || 'Receipt' })}
-                            className="inline-flex justify-end items-center gap-1 text-blue-600 dark:text-blue-400 hover:text-blue-700 font-medium transition-colors"
+                            className="text-blue-600! dark:text-blue-400! hover:text-blue-700!"
                           >
-                            <ExternalLink size={14} /> View
-                          </button>
+                            View
+                          </Button>
                         ) : '-'}
                       </td>
                       <td className="px-6 py-4 text-right">
                         {t.createdBy === email ? (
-                          <div className="inline-flex items-center gap-3">
-                            <button
+                          <div className="inline-flex items-center gap-1">
+                            <Button
+                              variant="ghost" size="icon" icon={Pencil}
                               onClick={() => handleOpenEdit(t)}
                               disabled={deletingId === t.id}
                               title="Edit this expense"
-                              className="inline-flex items-center gap-1 text-brand-primary hover:text-brand-primary-hover font-medium transition-colors disabled:opacity-50"
-                            >
-                              <Pencil size={14} />
-                            </button>
-                            <button
+                              aria-label="Edit this expense"
+                              className="text-brand-primary! hover:text-brand-primary-hover!"
+                            />
+                            <Button
+                              variant="ghost" size="icon" icon={Trash2}
                               onClick={() => handleDeleteExpense(t)}
-                              disabled={deletingId === t.id}
+                              loading={deletingId === t.id}
                               title="Delete this expense"
-                              className="inline-flex items-center gap-1 text-red-500 hover:text-red-600 font-medium transition-colors disabled:opacity-50"
-                            >
-                              {deletingId === t.id ? (
-                                <div className="w-3.5 h-3.5 border-2 border-red-300 border-t-red-500 rounded-full animate-spin" />
-                              ) : (
-                                <Trash2 size={14} />
-                              )}
-                            </button>
+                              aria-label="Delete this expense"
+                              className="text-red-500! hover:text-red-600!"
+                            />
                           </div>
                         ) : '-'}
                       </td>
@@ -480,7 +482,7 @@ export default function FeesMyExpenses() {
         {/* Phones: one card per expense. */}
         <div className="md:hidden divide-y divide-brand-card-border">
           {expenses.length === 0 ? (
-            <div className="px-4 py-8 text-center text-brand-text-dim text-sm">You haven't logged any expenses yet.</div>
+            <EmptyState compact icon={Receipt} title="You haven't logged any expenses yet." />
           ) : expenses.map((t) => {
             const { isCredit, dateStr } = describeExpense(t);
             return (
@@ -508,36 +510,34 @@ export default function FeesMyExpenses() {
                 {(t.attachmentUrl || t.createdBy === email) && (
                   <div className="flex items-center gap-2 mt-2">
                     {t.attachmentUrl && (
-                      <button 
+                      <Button
+                        icon={ExternalLink}
                         onClick={() => setPreviewImage({ url: t.attachmentUrl, title: t.details || t.category || 'Receipt' })}
-                        className="min-h-10 px-3 inline-flex items-center gap-1 text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 font-medium border border-brand-card-border rounded-md transition-colors"
+                        className="min-h-10 px-3 text-blue-600! dark:text-blue-400! hover:text-blue-700!"
                       >
-                        <ExternalLink size={14} /> Receipt
-                      </button>
+                        Receipt
+                      </Button>
                     )}
                     {t.createdBy === email && (
                       <>
-                        <button
+                        <Button
+                          icon={Pencil}
                           onClick={() => handleOpenEdit(t)}
                           disabled={deletingId === t.id}
                           title="Edit this expense"
-                          className="min-h-10 px-3 inline-flex items-center gap-1 text-sm text-brand-primary hover:text-brand-primary-hover font-medium border border-brand-card-border rounded-md transition-colors disabled:opacity-50"
+                          className="min-h-10 px-3 text-brand-primary! hover:text-brand-primary-hover!"
                         >
-                          <Pencil size={14} /> Edit
-                        </button>
-                        <button
+                          Edit
+                        </Button>
+                        <Button
+                          variant="danger" icon={Trash2}
                           onClick={() => handleDeleteExpense(t)}
-                          disabled={deletingId === t.id}
+                          loading={deletingId === t.id}
                           title="Delete this expense"
-                          className="min-h-10 px-3 inline-flex items-center gap-1 text-sm text-red-500 hover:text-red-600 font-medium border border-brand-card-border rounded-md transition-colors disabled:opacity-50"
+                          className="min-h-10 px-3"
                         >
-                          {deletingId === t.id ? (
-                            <div className="w-3.5 h-3.5 border-2 border-red-300 border-t-red-500 rounded-full animate-spin" />
-                          ) : (
-                            <Trash2 size={14} />
-                          )}
                           Delete
-                        </button>
+                        </Button>
                       </>
                     )}
                   </div>
@@ -550,89 +550,90 @@ export default function FeesMyExpenses() {
 
       {/* Log Expense Modal */}
       {isLogExpenseOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-brand-bg rounded-2xl w-full max-w-md overflow-hidden shadow-2xl border border-brand-card-border">
-            <div className="px-6 py-4 border-b border-brand-card-border flex justify-between items-center bg-brand-card">
-              <h2 className="text-lg font-bold text-brand-text">{editingExpense ? 'Edit Expense' : 'Log New Expense'}</h2>
-              <button onClick={closeExpenseModal} className="text-brand-text-dim hover:text-brand-text transition-colors">
-                <X size={20} />
-              </button>
-            </div>
-            
-            <form onSubmit={handleLogExpense} className="p-6">
+        <Modal
+          title={editingExpense ? 'Edit Expense' : 'Log New Expense'}
+          onClose={closeExpenseModal}
+          onSubmit={handleLogExpense}
+          dirty={formKey(expenseData) !== expenseAtOpen || !!expenseData.file}
+          footer={
+            <>
+              <Button variant="ghost" onClick={closeExpenseModal} disabled={isSaving}>Cancel</Button>
+              <Button type="submit" variant="primary" loading={isSaving}>
+                {isSaving ? 'Saving...' : (editingExpense ? "Save Changes" : "Confirm & Log")}
+              </Button>
+            </>
+          }
+        >
               <div className="space-y-4">
 
-                <div>
-                  <label className="block text-sm font-bold text-brand-text mb-1.5">Payment Source *</label>
+                <fieldset>
+                  <legend className="block text-sm font-bold text-brand-text mb-1.5">Payment Source *</legend>
                   <div className={`grid grid-cols-2 gap-3 ${editingExpense ? 'opacity-60 pointer-events-none' : ''}`}>
-                    <label className={`border rounded-lg p-3 cursor-pointer transition-colors flex flex-col gap-1 items-start ${expenseData.source === 'office' ? 'border-brand-primary bg-brand-primary/10' : 'border-brand-card-border hover:bg-black/5'}`}>
-                      <input type="radio" name="source" value="office" className="hidden" checked={expenseData.source === 'office'} onChange={() => setExpenseData({...expenseData, source: 'office'})} disabled={!!editingExpense} />
+                    <label className={`border rounded-lg p-3 cursor-pointer transition-colors flex flex-col gap-1 items-start focus-within:ring-2 focus-within:ring-brand-primary/30 ${expenseData.source === 'office' ? 'border-brand-primary bg-brand-primary/10' : 'border-brand-card-border hover:bg-black/5'}`}>
+                      <input type="radio" name="source" value="office" className="sr-only" checked={expenseData.source === 'office'} onChange={() => setExpenseData({...expenseData, source: 'office'})} disabled={!!editingExpense} />
                       <Building2 size={18} className={expenseData.source === 'office' ? 'text-brand-primary' : 'text-brand-text-dim'} />
                       <span className="font-bold text-brand-text text-sm mt-1">School Acct</span>
                       <span className="text-[10px] text-brand-text-dim leading-tight">Paid by school. Logged by {staffName}.</span>
                     </label>
-                    <label className={`border rounded-lg p-3 cursor-pointer transition-colors flex flex-col gap-1 items-start ${expenseData.source === 'staff_wallet' ? 'border-brand-secondary bg-brand-secondary/10' : 'border-brand-card-border hover:bg-black/5'}`}>
-                      <input type="radio" name="source" value="staff_wallet" className="hidden" checked={expenseData.source === 'staff_wallet'} onChange={() => setExpenseData({...expenseData, source: 'staff_wallet'})} disabled={!!editingExpense} />
+                    <label className={`border rounded-lg p-3 cursor-pointer transition-colors flex flex-col gap-1 items-start focus-within:ring-2 focus-within:ring-brand-primary/30 ${expenseData.source === 'staff_wallet' ? 'border-brand-secondary bg-brand-secondary/10' : 'border-brand-card-border hover:bg-black/5'}`}>
+                      <input type="radio" name="source" value="staff_wallet" className="sr-only" checked={expenseData.source === 'staff_wallet'} onChange={() => setExpenseData({...expenseData, source: 'staff_wallet'})} disabled={!!editingExpense} />
                       <Wallet size={18} className={expenseData.source === 'staff_wallet' ? 'text-brand-secondary' : 'text-brand-text-dim'} />
                       <span className="font-bold text-brand-text text-sm mt-1">My Wallet</span>
                       <span className="text-[10px] text-brand-text-dim leading-tight">Paid from my wallet balance.</span>
                     </label>
                   </div>
                   {editingExpense && <p className="text-[11px] text-brand-text-dim mt-1.5">Payment source can't be changed after logging — delete and re-log instead if needed.</p>}
-                </div>
+                </fieldset>
 
-                <div>
-                  <label className="block text-sm font-bold text-brand-text mb-1.5">Amount (₹) *</label>
+                <Field label="Amount (₹) *" labelClassName={LABEL}>
                   <input
                     type="number" required min="1"
-                    className="w-full bg-black/5 dark:bg-white/5 border border-brand-card-border rounded-lg px-4 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                    className={`w-full ${controlClass}`}
                     value={expenseData.amount} onChange={(e) => setExpenseData({...expenseData, amount: e.target.value})}
                   />
-                </div>
+                </Field>
                 
                 <div>
-                  <div className="flex items-baseline justify-between">
-                    <label className="block text-sm font-bold text-brand-text mb-1.5">Category *</label>
-                    {userData?.isAdmin && (
-                      <Link to="/settings/expense-categories" className="text-xs font-bold text-brand-primary hover:underline">Manage categories</Link>
-                    )}
-                  </div>
-                  <select
-                    required
-                    className="w-full bg-black/5 dark:bg-white/5 border border-brand-card-border rounded-lg px-4 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
-                    value={chosenCategory} onChange={(e) => setExpenseData({...expenseData, category: e.target.value})}
-                  >
-                    {withCurrent(categoryChoices, editingExpense?.category).map(n => <option key={n} value={n}>{n}</option>)}
-                  </select>
+                  {userData?.isAdmin && (
+                    <Link to="/settings/expense-categories" className="float-right text-xs font-bold text-brand-primary hover:underline">Manage categories</Link>
+                  )}
+                  <Field label="Category *" labelClassName={LABEL}>
+                    <select
+                      required
+                      className={`w-full ${controlClass}`}
+                      value={chosenCategory} onChange={(e) => setExpenseData({...expenseData, category: e.target.value})}
+                    >
+                      {withCurrent(categoryChoices, editingExpense?.category).map(n => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                  </Field>
                 </div>
                 
-                <div>
-                  <label className="block text-sm font-bold text-brand-text mb-1.5">Details/Note</label>
+                <Field label="Details/Note" labelClassName={LABEL}>
                   <input
                     type="text" placeholder="Brief description of expense"
-                    className="w-full bg-black/5 dark:bg-white/5 border border-brand-card-border rounded-lg px-4 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                    className={`w-full ${controlClass}`}
                     value={expenseData.details} onChange={(e) => setExpenseData({...expenseData, details: e.target.value})}
                   />
-                </div>
+                </Field>
                 
-                <div>
-                  <label className="block text-sm font-bold text-brand-text mb-1.5">Date</label>
+                <Field label="Date" labelClassName={LABEL}>
                   <input
                     type="date" required
-                    className="w-full bg-black/5 dark:bg-white/5 border border-brand-card-border rounded-lg px-4 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                    className={`w-full ${controlClass}`}
                     value={expenseData.date} onChange={(e) => setExpenseData({...expenseData, date: e.target.value})}
                   />
-                </div>
+                </Field>
 
                 <div>
-                  <label className="block text-sm font-bold text-brand-text mb-1.5">Attach Bill/Receipt (Optional)</label>
-                  <div className="border-2 border-dashed border-brand-card-border rounded-lg p-4 flex flex-col items-center justify-center bg-black/5 dark:bg-white/5 relative hover:bg-black/10 transition-colors cursor-pointer">
+                  <p className={LABEL}>Attach Bill/Receipt (Optional)</p>
+                  <div className="border-2 border-dashed border-brand-card-border rounded-lg p-4 flex flex-col items-center justify-center bg-black/5 dark:bg-white/5 relative hover:bg-black/10 transition-colors cursor-pointer focus-within:ring-2 focus-within:ring-brand-primary/30">
                     <input 
                       type="file" accept="image/*,.pdf" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                      aria-label="Attach Bill/Receipt (Optional)"
                       onChange={(e) => setExpenseData({...expenseData, file: e.target.files[0]})}
                     />
                     <Upload size={24} className="text-brand-text-dim mb-2" />
-                    <span className="text-sm font-medium text-brand-text text-center">
+                    <span className="text-sm font-medium text-brand-text text-center break-all">
                       {expenseData.file
                         ? expenseData.file.name
                         : (editingExpense?.attachmentUrl ? "Receipt already attached — click or drag to replace" : "Click or drag to upload receipt")}
@@ -640,58 +641,29 @@ export default function FeesMyExpenses() {
                   </div>
                 </div>
               </div>
-
-              <div className="mt-8 flex justify-end gap-3">
-                <button
-                  type="button" onClick={closeExpenseModal}
-                  className="px-5 py-2 rounded-lg font-bold text-brand-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-                  disabled={isSaving}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-lg font-bold bg-brand-primary text-white hover:bg-brand-primary-hover transition-colors shadow-sm disabled:opacity-50 flex items-center gap-2"
-                  disabled={isSaving}
-                >
-                  {isSaving ? (
-                    <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> Saving...</>
-                  ) : (editingExpense ? "Save Changes" : "Confirm & Log")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        </Modal>
       )}
 
-      {/* Image Preview Modal */}
+      {/* Receipt preview */}
       {previewImage && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[100] flex flex-col items-center justify-center p-4">
-          <div className="absolute top-4 right-4 md:top-6 md:right-6">
-            <button 
-              onClick={() => setPreviewImage(null)}
-              className="bg-white/10 hover:bg-white/20 text-white rounded-full p-2 backdrop-blur-md transition-colors"
-            >
-              <X size={24} />
-            </button>
-          </div>
-          <div className="max-w-4xl max-h-[80vh] w-full flex flex-col items-center relative min-h-[200px]">
+        <Modal
+          size="xl"
+          title={previewImage.title}
+          onClose={() => setPreviewImage(null)}
+          footer={
+            <a href={previewImage.url} target="_blank" rel="noreferrer" className={buttonClass({ variant: 'primary' })}>
+              Open Original
+            </a>
+          }
+        >
+          <div className="flex items-center justify-center min-h-[200px]">
             <img 
               src={previewImage.url} 
               alt={previewImage.title}
-              className="max-w-full max-h-[75vh] object-contain rounded-lg shadow-2xl"
+              className="max-w-full max-h-[65dvh] object-contain rounded-lg"
             />
-            <div className="mt-6 flex flex-col items-center gap-4 z-20">
-              <h3 className="text-white font-bold text-lg">{previewImage.title}</h3>
-              <a 
-                href={previewImage.url} target="_blank" rel="noreferrer"
-                className="bg-white text-black px-6 py-2 rounded-full font-bold text-sm hover:bg-gray-200 transition-colors"
-              >
-                Open Original
-              </a>
-            </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

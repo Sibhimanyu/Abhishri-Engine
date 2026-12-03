@@ -3,14 +3,14 @@ import { useState, useEffect } from 'react';
 import { doc, setDoc, deleteField, serverTimestamp } from 'firebase/firestore';
 import { getDoc } from '../utils/firestoreRead';
 import { firestore } from '../firebase';
-import { Edit3, Save, X, UserMinus, UserCheck } from 'lucide-react';
+import { Edit3, Save, X, UserMinus, UserCheck, UserX } from 'lucide-react';
 import { calculateNakshatra } from '../utils/astrologyApi';
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
 import { notify, confirm } from '../ui/dialogs';
 import { identityOf } from '../utils/identity';
 import Button from '../ui/Button';
-import { ProfileShell, ProfileGrid } from '../ui/Layout';
+import { ProfileShell, ProfileGrid, EmptyState } from '../ui/Layout';
 import { StaffIdentity, StaffSections } from './StaffDetails';
 import { storePhoneFields } from '../utils/phoneFields';
 
@@ -302,21 +302,13 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
 
   if (!profile && !loading) {
     return (
-      <div className="flex flex-col justify-center items-center h-full min-h-[50vh] text-center space-y-4">
-        <div className="p-4 rounded-full bg-red-100 text-red-600 dark:bg-red-900/20">
-          <X size={32} />
-        </div>
-        <div>
-          <h2 className="text-xl font-bold text-brand-text">Access Denied or Profile Not Found</h2>
-          <p className="text-brand-text-dim text-sm mt-2 max-w-md">We couldn't load this profile. Your permissions may have been recently changed or revoked, or the profile no longer exists.</p>
-        </div>
-        <button 
-          onClick={onBack}
-          className="mt-4 px-4 py-2 bg-brand-primary hover:bg-brand-primary-hover text-white rounded-md text-sm font-bold transition-colors"
-        >
-          Return to Directory
-        </button>
-      </div>
+      <EmptyState
+        className="min-h-[50vh]"
+        icon={UserX}
+        title="Access Denied or Profile Not Found"
+        hint="We couldn't load this profile. Your permissions may have been recently changed or revoked, or the profile no longer exists."
+        action={<Button variant="primary" onClick={onBack}>Return to Directory</Button>}
+      />
     );
   }
 
