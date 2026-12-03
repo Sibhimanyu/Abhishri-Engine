@@ -4,7 +4,7 @@ import { collection, onSnapshot, query, doc, setDoc } from 'firebase/firestore';
 import { firestore } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { Search, Briefcase, Phone, Mail, Calendar, ChevronRight, UserPlus, Filter, X, Loader } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import StaffProfile from './StaffProfile';
 import StaffOnboardingForm from './StaffOnboardingForm';
 import Button from '../ui/Button';
@@ -20,9 +20,16 @@ export default function StaffDirectory() {
   const [allowed_users, setAllowedUsers] = useState({});
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
-  const [selectedStaffId, setSelectedStaffId] = useState(null);
+  // Settings > Users links here: ?open=<staffId> opens a profile, ?add=1&email=&name= the add form.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [selectedStaffId, setSelectedStaffId] = useState(() => searchParams.get('open'));
   const [selectedStaffDefaultName, setSelectedStaffDefaultName] = useState('');
-  const [isAddingStaff, setIsAddingStaff] = useState(false);
+  const [isAddingStaff, setIsAddingStaff] = useState(() => searchParams.get('add') === '1');
+  const [addPrefill] = useState(() => (searchParams.get('add') === '1' ? { email: searchParams.get('email') || '', name: searchParams.get('name') || '' } : null));
+  // The link has done its job once read; going back to the list shouldn't reopen it.
+  useEffect(() => {
+    if (searchParams.has('open') || searchParams.has('add')) setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams]);
   const [showLeft, setShowLeft] = useState(false);
 
   const handleCreateStaff = async (e) => {
@@ -84,6 +91,7 @@ export default function StaffDirectory() {
   if (isAddingStaff) {
     return (
       <StaffOnboardingForm 
+        prefill={addPrefill}
         onBack={() => setIsAddingStaff(false)}
         onSuccess={(id, name) => {
           setIsAddingStaff(false);
