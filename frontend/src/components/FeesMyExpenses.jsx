@@ -166,7 +166,7 @@ export default function FeesMyExpenses() {
     };
   }, [email]);
 
-  const chosenCategory = chosenCategory || categoryChoices[0] || '';
+  const chosenCategory = expenseData.category || categoryChoices[0] || '';
 
   const resetExpenseForm = (dateStr) => {
     setExpenseData({ source: 'office', amount: '', category: '', details: '', date: dateStr, file: null });
