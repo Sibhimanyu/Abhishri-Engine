@@ -11,10 +11,18 @@ import { feeStanding, allocatePayment } from '../../../functions/src/shared/feeA
 import { voidEntries, correctionEntries, concessionEntries, deleteEntries, removeVoidEntries } from '../utils/ledgerEntries';
 import { writeLedgerEntries } from '../utils/ledgerWriter';
 import { requiresReference, validateReference, newIdempotencyKey } from '../utils/paymentFields';
-import { ArrowLeft, PlusCircle, Printer, AlertTriangle, Layers, ListChecks, Settings2, X, Check, Trash2, CircleSlash2, Plus, IndianRupee, MessageCircle, Edit2 } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Printer, AlertTriangle, Layers, ListChecks, Settings2, Check, Trash2, CircleSlash2, Plus, IndianRupee, MessageCircle, Edit2 } from 'lucide-react';
 import PaymentReceipt from './PaymentReceipt';
 import { notify, confirm, ask } from '../ui/dialogs';
+import Modal from '../ui/Modal';
+import Button from '../ui/Button';
+import Alert from '../ui/Alert';
+import { Field } from '../ui/Field';
+import { controlClass } from '../ui/styles';
 import { phonesIn } from '../../../functions/src/shared/phone.mjs';
+
+// Labels in the ledger's dialogs.
+const LABEL = 'block text-sm font-medium text-brand-text-dim mb-1';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -77,6 +85,9 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
   const [discountForm, setDiscountForm] = useState({ amount: '', description: '', date: '' });
   const [editPaymentForm, setEditPaymentForm] = useState({ id: '', amount: '', method: 'Cash', description: '', date: '', type: '' });
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  // The config and edit forms as they were when opened, to tell whether anything was changed.
+  const [configAtOpen, setConfigAtOpen] = useState('');
+  const [editAtOpen, setEditAtOpen] = useState('');
   const [selectedDues, setSelectedDues] = useState([]);
   
   const [receiptTransaction, setReceiptTransaction] = useState(null);
@@ -169,13 +180,15 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
         c.baseAmount = c.amount;
       }
     });
-    setConfigForm({
+    const form = {
       planId: f.planId || '',
       startMonth: f.startMonth !== undefined ? f.startMonth : 5,
       billingCycle: f.billingCycle || 12,
       academicStartYear: f.academicStartYear || new Date().getFullYear(),
       components: comps
-    });
+    };
+    setConfigForm(form);
+    setConfigAtOpen(JSON.stringify(form));
     setIsConfigOpen(true);
   };
 
@@ -607,7 +620,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
   };
 
   const handleEditTransaction = (tx) => {
-    setEditPaymentForm({
+    const form = {
       id: tx.id,
       amount: Math.abs(tx.amount).toString(),
       method: tx.method || 'Cash',
@@ -615,7 +628,9 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
       date: txDateStr(tx),
       externalRef: tx.externalRef || '',
       type: tx.type
-    });
+    };
+    setEditPaymentForm(form);
+    setEditAtOpen(JSON.stringify(form));
     setIsEditPaymentOpen(true);
   };
 
@@ -724,60 +739,60 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
   // Row actions for one payment, shared by the table and the phone cards. `tap` makes
   // every button at least 40px tall for touch.
   const renderTxActions = (t, isDynamicallyVoided, tap = false) => {
-    const tapClass = tap ? ' min-h-10 min-w-10 justify-center' : '';
+    const tapClass = tap ? ' min-h-10' : '';
     return (
       <>
-        <button 
+        <Button
+          variant="ghost" size="icon" icon={Printer}
           onClick={() => setReceiptTransaction(t)}
-          className={`p-2 text-brand-primary hover:bg-brand-primary/10 rounded-lg transition-colors${tap ? ' inline-flex items-center' : ''}${tapClass}`}
+          className="text-brand-primary! hover:bg-brand-primary/10!"
           title="Print Receipt"
-        >
-          <Printer size={16} />
-        </button>
+          aria-label="Print receipt"
+        />
         {canLogPayment && canVoid && (
-          <button 
+          <Button
+            variant="ghost" size="icon" icon={Edit2}
             onClick={() => handleEditTransaction(t)}
-            className={`p-2 text-blue-500 hover:bg-blue-500/10 rounded-lg transition-colors${tap ? ' inline-flex items-center' : ''}${tapClass}`}
+            className="text-blue-500! hover:bg-blue-500/10!"
             title="Edit Transaction"
-          >
-            <Edit2 size={16} />
-          </button>
+            aria-label="Edit transaction"
+          />
         )}
         {canVoid && !isDynamicallyVoided && t.type !== 'void' && (
-          <button 
+          <Button
+            variant="ghost" size="sm" icon={CircleSlash2}
             onClick={() => handleVoidTransaction(t)}
             disabled={processingTransactionId !== null}
-            className={`inline-flex items-center gap-1.5 px-2 py-1.5 text-amber-600 hover:bg-amber-500/10 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed${tapClass}`}
+            className={`font-bold text-amber-600! hover:bg-amber-500/10!${tapClass}`}
             title="Void Transaction"
             aria-label="Void transaction"
           >
-            <CircleSlash2 size={16} />
-            <span className="text-xs font-bold">Void</span>
-          </button>
+            Void
+          </Button>
         )}
         {isAdmin && t.type === 'void' && (
-          <button
+          <Button
+            variant="ghost" size="sm" icon={Trash2}
             onClick={() => handleDeleteTransaction(t)}
             disabled={processingTransactionId !== null}
-            className={`inline-flex items-center gap-1.5 px-2 py-1.5 text-red-500 hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed${tapClass}`}
+            className={`font-bold text-red-500! hover:bg-red-500/10!${tapClass}`}
             title="Remove void record and restore original payment"
             aria-label="Delete void record"
           >
-            <Trash2 size={16} />
-            <span className="text-xs font-bold">Delete</span>
-          </button>
+            Delete
+          </Button>
         )}
         {isAdmin && t.type !== 'void' && (
-          <button
+          <Button
+            variant="ghost" size="sm" icon={Trash2}
             onClick={() => handleDeleteTransaction(t)}
             disabled={processingTransactionId !== null}
-            className={`inline-flex items-center gap-1.5 px-2 py-1.5 text-red-500 hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed${tapClass}`}
+            className={`font-bold text-red-500! hover:bg-red-500/10!${tapClass}`}
             title="Permanently delete ledger record"
             aria-label="Permanently delete ledger record"
           >
-            <Trash2 size={16} />
-            <span className="text-xs font-bold">Delete</span>
-          </button>
+            Delete
+          </Button>
         )}
       </>
     );
@@ -785,18 +800,18 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
 
   return (
     <div className="space-y-6">
-      <button onClick={onBack} className="flex items-center gap-2 text-brand-text-dim hover:text-brand-text transition-colors bg-black/5 dark:bg-white/5 px-3 py-1.5 rounded-lg text-sm font-medium w-fit">
-        <ArrowLeft size={16} /> Back to Ledger
-      </button>
+      <Button variant="secondary" size="sm" icon={ArrowLeft} onClick={onBack} className="w-fit text-sm">
+        Back to Ledger
+      </Button>
 
       {studentLeft && (
-        <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-          <CircleSlash2 size={20} className="text-amber-600 shrink-0" />
-          <div className="text-sm">
-            <p className="font-bold text-amber-700 dark:text-amber-400">
-              Discontinued{exitDate ? ` · last day ${exitDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
-            </p>
-            <p className="text-brand-text-dim mt-0.5">
+        <Alert
+          tone="warning"
+          icon={CircleSlash2}
+          className="rounded-2xl p-4"
+          title={`Discontinued${exitDate ? ` · last day ${exitDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}`}
+        >
+            <p>
               Fees are billed for {schedule.chargeable.length} month{schedule.chargeable.length === 1 ? '' : 's'} only.
               {/* Measured against the final settlement, not dues-to-date: with an exit date
                   still ahead, the months up to it are owed even though not yet due. */}
@@ -807,8 +822,7 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
                   : 'Account fully settled.'}
               {student.discontinuation?.reason ? ` Reason: ${student.discontinuation.reason}.` : ''}
             </p>
-          </div>
-        </div>
+        </Alert>
       )}
 
       <div className="bg-brand-card border border-brand-card-border p-6 rounded-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -838,30 +852,33 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
           {/* Phones: Log Payment across the top, Config and Concession side by side below it. */}
           <div className="flex flex-wrap-reverse md:flex-nowrap items-center gap-2 md:gap-3">
             {canConfig && (
-              <button 
+              <Button
+                variant="secondary" icon={Settings2}
                 onClick={openConfigModal}
-                className="flex-1 md:flex-none justify-center bg-black/5 dark:bg-white/5 hover:bg-brand-primary/10 text-brand-text-dim hover:text-brand-primary px-4 py-2.5 rounded-xl font-bold flex items-center gap-2 transition-colors text-sm whitespace-nowrap"
+                className="flex-1 md:flex-none whitespace-nowrap font-bold"
                 title="Configure Fee Plan"
               >
-                <Settings2 size={18} /> Config
-              </button>
+                Config
+              </Button>
             )}
             {canLogPayment && (
               <div className="contents md:flex md:gap-2">
                 {canConfig && (
-                <button 
+                <Button
+                  variant="secondary" icon={PlusCircle}
                   onClick={() => { setSelectedDues([]); setIsDiscountOpen(true); }}
-                  className="flex-1 md:flex-none justify-center bg-brand-secondary/10 hover:bg-brand-secondary/20 text-brand-secondary px-5 py-2.5 rounded-xl font-bold flex items-center gap-2 transition-colors text-sm whitespace-nowrap"
+                  className="flex-1 md:flex-none whitespace-nowrap font-bold text-brand-secondary! bg-brand-secondary/10! hover:bg-brand-secondary/20! border-transparent!"
                 >
-                  <PlusCircle size={18} /> Concession
-                </button>
+                  Concession
+                </Button>
                 )}
-                <button 
+                <Button
+                  variant="primary" icon={PlusCircle}
                   onClick={() => { setSelectedDues([]); setPaymentForm(prev => ({ ...prev, externalRef: '', idemKey: newIdempotencyKey() })); setIsPaymentOpen(true); }}
-                  className="basis-full md:basis-auto justify-center bg-brand-primary hover:bg-brand-primary-hover text-white px-5 py-3 md:py-2.5 rounded-xl font-bold flex items-center gap-2 shadow-sm transition-colors text-sm whitespace-nowrap"
+                  className="basis-full md:basis-auto whitespace-nowrap py-3 md:py-2"
                 >
-                  <PlusCircle size={18} /> Log Payment
-                </button>
+                  Log Payment
+                </Button>
               </div>
             )}
           </div>
@@ -905,7 +922,8 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
               <h3 className="font-bold text-lg">Action Required: Pending Dues Breakdown</h3>
             </div>
             {canLogPayment && (
-              <button 
+              <Button
+                variant="secondary" icon={MessageCircle}
                 onClick={() => {
                   // First usable number on the record (a field may hold two, or text around the number).
                   const [phone] = [student.phone, student.fatherPhone, student.motherPhone].flatMap(phonesIn);
@@ -923,10 +941,10 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
                   const encodedMsg = encodeURIComponent(msg);
                   window.open(`https://wa.me/${phone.slice(1)}?text=${encodedMsg}`, '_blank');
                 }}
-                className="bg-[#25D366]/10 hover:bg-[#25D366]/20 text-[#25D366] px-4 py-2 rounded-xl font-bold transition-colors flex items-center gap-2 border border-[#25D366]/20 text-sm shrink-0"
+                className="shrink-0 font-bold bg-[#25D366]/10! hover:bg-[#25D366]/20! text-[#25D366]! border-[#25D366]/20!"
               >
-                <MessageCircle size={16} /> Send Reminder
-              </button>
+                Send Reminder
+              </Button>
             )}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
@@ -1148,12 +1166,13 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
           </div>
             {transactions.length > txLimit && (
               <div className="p-4 text-center border-t border-brand-card-border bg-black/5 dark:bg-white/5">
-                <button 
+                <Button
+                  variant="ghost"
                   onClick={() => setTxLimit(prev => prev + 15)}
-                  className="min-h-10 text-sm font-medium text-brand-secondary hover:text-brand-secondary-hover transition-colors"
+                  className="min-h-10 text-brand-secondary! hover:text-brand-secondary-hover!"
                 >
                   Load More History
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -1162,71 +1181,68 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
 
       {/* Fee Config Modal */}
       {isConfigOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-brand-card border border-brand-card-border rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-            <div className="px-6 py-4 border-b border-brand-card-border flex items-center justify-between bg-brand-sidebar">
-              <h2 className="text-xl font-bold text-brand-text flex items-center gap-2">
-                <Settings2 className="text-brand-primary" />
-                Fee Configuration: {student.name}
-              </h2>
-              <button onClick={() => setIsConfigOpen(false)} className="text-brand-text-dim hover:text-brand-text p-2 hover:bg-black/5 rounded-full transition-colors">
-                <X size={20} />
-              </button>
-            </div>
-            
-            <div className="p-6 overflow-y-auto flex-1">
+        <Modal
+          size="xl"
+          icon={Settings2}
+          title={`Fee Configuration: ${student.name}`}
+          onClose={() => setIsConfigOpen(false)}
+          dirty={JSON.stringify(configForm) !== configAtOpen}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setIsConfigOpen(false)}>Cancel</Button>
+              <Button variant="primary" icon={Check} onClick={handleSaveConfig} loading={isSavingConfig} className="whitespace-nowrap">
+                {isSavingConfig ? 'Applying...' : 'Apply Configuration'}
+              </Button>
+            </>
+          }
+        >
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                
+
                 {/* Left Col: Setup */}
                 <div className="space-y-6">
-                  <div>
-                    <label className="text-sm font-medium text-brand-text-dim mb-1 block">Fee Plan Base</label>
-                    <select 
-                      value={configForm.planId} 
+                  <Field label="Fee Plan Base" labelClassName={LABEL} hint="Selecting a plan overwrites the components below.">
+                    <select
+                      value={configForm.planId}
                       onChange={handlePlanSelect}
-                      className="w-full bg-brand-bg border border-brand-card-border rounded-lg px-4 py-2 text-brand-text focus:border-brand-primary outline-none"
+                      className={`w-full ${controlClass}`}
                     >
                       <option value="">-- Custom / Select Plan --</option>
                       {availablePlans.map(p => (
                         <option key={p.id} value={p.id}>{p.name} (₹{p.total || 0})</option>
                       ))}
                     </select>
-                    <p className="text-xs text-brand-text-dim mt-1">Selecting a plan overwrites the components below.</p>
-                  </div>
+                  </Field>
 
                   <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="text-sm font-medium text-brand-text-dim mb-1 block">Start Month</label>
-                      <select 
-                        value={configForm.startMonth} 
+                    <Field label="Start Month" labelClassName={LABEL}>
+                      <select
+                        value={configForm.startMonth}
                         onChange={e => setConfigForm({...configForm, startMonth: parseInt(e.target.value)})}
-                        className="w-full bg-brand-bg border border-brand-card-border rounded-lg px-4 py-2 text-brand-text focus:border-brand-primary outline-none"
+                        className={`w-full ${controlClass}`}
                       >
                         {MONTHS.map((m, i) => (
                           <option key={m} value={i}>{m}</option>
                         ))}
                       </select>
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium text-brand-text-dim mb-1 block">Cycle Length (Months)</label>
-                      <input 
+                    </Field>
+                    <Field label="Cycle Length (Months)" labelClassName={LABEL}>
+                      <input
                         type="number" min="1" max="12"
-                        value={configForm.billingCycle} 
+                        value={configForm.billingCycle}
                         onChange={e => setConfigForm({...configForm, billingCycle: e.target.value})}
-                        className="w-full bg-brand-bg border border-brand-card-border rounded-lg px-4 py-2 text-brand-text focus:border-brand-primary outline-none"
+                        className={`w-full ${controlClass}`}
                       />
-                    </div>
+                    </Field>
                   </div>
-                  
-                  <div>
-                    <label className="text-sm font-medium text-brand-text-dim mb-1 block">Academic Start Year</label>
-                    <input 
+
+                  <Field label="Academic Start Year" labelClassName={LABEL}>
+                    <input
                       type="number"
-                      value={configForm.academicStartYear} 
+                      value={configForm.academicStartYear}
                       onChange={e => setConfigForm({...configForm, academicStartYear: e.target.value})}
-                      className="w-full bg-brand-bg border border-brand-card-border rounded-lg px-4 py-2 text-brand-text focus:border-brand-primary outline-none"
+                      className={`w-full ${controlClass}`}
                     />
-                  </div>
+                  </Field>
 
                   <div className="bg-brand-bg border border-brand-card-border rounded-xl p-5 mt-6">
                     <h4 className="text-xs font-bold text-brand-text-dim uppercase tracking-wider mb-2">Estimated Annual Revenue</h4>
@@ -1244,11 +1260,11 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
                 <div className="lg:col-span-2">
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="font-bold text-brand-text">Fee Components</h3>
-                    <button onClick={handleAddComponent} className="text-sm font-medium text-brand-primary hover:text-brand-primary-hover flex items-center gap-1">
-                      <Plus size={14} /> Add Item
-                    </button>
+                    <Button variant="ghost" size="sm" icon={Plus} onClick={handleAddComponent} className="text-brand-primary! hover:text-brand-primary-hover!">
+                      Add Item
+                    </Button>
                   </div>
-                  
+
                   <div className="space-y-3">
                     <datalist id="fee-categories">
                       <option value="Tuition Fee" />
@@ -1262,18 +1278,20 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
                     {configForm.components.map((comp, idx) => (
                       <div key={comp.uid || idx} className="flex flex-col sm:flex-row items-start sm:items-center gap-3 bg-black/5 dark:bg-white/5 p-3 rounded-lg border border-brand-card-border/50">
                         <div className="flex-1 w-full sm:w-auto">
-                          <input 
+                          <input
                             type="text" value={comp.name} placeholder="Fee Item Name"
+                            aria-label="Fee item name"
                             list="fee-categories"
                             onChange={(e) => handleComponentChange(idx, 'name', e.target.value)}
-                            className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-sm text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                            className={`w-full ${controlClass}`}
                           />
                         </div>
                         <div className="w-full sm:w-32">
-                          <select 
+                          <select
                             value={comp.frequency}
+                            aria-label="How often"
                             onChange={(e) => handleComponentChange(idx, 'frequency', e.target.value)}
-                            className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-sm text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                            className={`w-full ${controlClass}`}
                           >
                             <option value="monthly">Monthly</option>
                             <option value="onetime">One-Time</option>
@@ -1286,22 +1304,19 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
                                 Base: ₹{comp.baseAmount}
                               </div>
                             )}
-                            <input 
+                            <input
                               type="number" value={comp.amount} placeholder="Amount"
+                              aria-label="Amount"
                               onChange={(e) => handleComponentChange(idx, 'amount', e.target.value)}
-                              className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-sm text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                              className={`w-full ${controlClass}`}
                             />
                           </div>
-                          <button onClick={() => handleRemoveComponent(idx)} className="w-8 h-8 flex items-center justify-center text-red-500 hover:bg-red-500/10 rounded-md transition-colors shrink-0 sm:hidden">
-                            <Trash2 size={14} />
-                          </button>
+                          <Button variant="ghost" size="icon" icon={Trash2} aria-label={`Remove ${comp.name || 'fee item'}`} onClick={() => handleRemoveComponent(idx)} className="sm:hidden text-red-500! hover:bg-red-500/10!" />
                         </div>
-                        <button onClick={() => handleRemoveComponent(idx)} className="hidden sm:flex w-8 h-8 items-center justify-center text-red-500 hover:bg-red-500/10 rounded-md transition-colors shrink-0">
-                          <Trash2 size={14} />
-                        </button>
+                        <Button variant="ghost" size="icon" icon={Trash2} aria-label={`Remove ${comp.name || 'fee item'}`} onClick={() => handleRemoveComponent(idx)} className="max-sm:hidden text-red-500! hover:bg-red-500/10!" />
                       </div>
                     ))}
-                    
+
                     {configForm.components.length === 0 && (
                       <div className="text-center py-8 text-brand-text-dim border-2 border-dashed border-brand-card-border rounded-xl">
                         No components added. Click "Add Item" to start.
@@ -1311,78 +1326,70 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
                 </div>
 
               </div>
-            </div>
-
-            <div className="p-6 border-t border-brand-card-border bg-brand-sidebar flex justify-end gap-3 shrink-0">
-              <button onClick={() => setIsConfigOpen(false)} className="px-4 py-2 rounded-lg font-medium text-brand-text hover:bg-black/5 transition-colors">Cancel</button>
-              <button onClick={handleSaveConfig} disabled={isSavingConfig} className="px-4 sm:px-6 py-2 bg-brand-primary hover:bg-brand-primary-hover disabled:opacity-50 text-white rounded-lg font-bold transition-colors flex items-center gap-2 whitespace-nowrap">
-                {isSavingConfig ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> : <Check size={18} />} 
-                {isSavingConfig ? 'Applying...' : 'Apply Configuration'}
-              </button>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Concession Modal */}
       {isDiscountOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-brand-card border border-brand-card-border rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col">
-            <div className="px-6 py-4 border-b border-brand-card-border flex items-center justify-between bg-black/5 dark:bg-white/5">
-              <h2 className="text-lg font-bold text-brand-text flex items-center gap-2">
-                <PlusCircle className="text-brand-secondary" /> Grant Concession
-              </h2>
-              <button onClick={() => setIsDiscountOpen(false)} className="text-brand-text-dim hover:text-brand-text transition-colors">
-                <X size={20} />
-              </button>
-            </div>
-            
-            <form onSubmit={handleDiscountSubmit} className="p-6 space-y-5">
+        <Modal
+          icon={PlusCircle}
+          title="Grant Concession"
+          onClose={() => setIsDiscountOpen(false)}
+          onSubmit={handleDiscountSubmit}
+          dirty={!!(discountForm.amount || discountForm.description || discountForm.date || selectedDues.length)}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setIsDiscountOpen(false)}>Cancel</Button>
+              <Button type="submit" variant="primary" loading={isProcessingPayment} className="bg-brand-secondary! hover:bg-brand-secondary-hover!">
+                {isProcessingPayment ? 'Processing...' : 'Grant Concession'}
+              </Button>
+            </>
+          }
+        >
+            <div className="space-y-5">
               <div>
-                <label className="block text-sm font-medium text-brand-text-dim mb-1">Amount Owed Currently</label>
+                <p className="block text-sm font-medium text-brand-text-dim mb-1">Amount Owed Currently</p>
                 <div className="text-xl font-black text-brand-primary">₹{currentDuesToDisplay.toLocaleString('en-IN')}</div>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-brand-text-dim mb-1">Concession Amount (₹) <span className="text-red-500">*</span></label>
-                <input 
-                  type="number" 
+              <Field label={<>Concession Amount (₹) <span className="text-red-500">*</span></>} labelClassName={LABEL}>
+                <input
+                  type="number"
                   min="1"
                   required
-                  value={discountForm.amount} 
+                  value={discountForm.amount}
                   onChange={(e) => {
                     setDiscountForm({...discountForm, amount: e.target.value});
-                    setSelectedDues([]); 
+                    setSelectedDues([]);
                   }}
-                  className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                  className={`w-full ${controlClass}`}
                   placeholder="e.g. 5000"
                 />
-              </div>
+              </Field>
 
-              <div>
-                <label className="block text-sm font-medium text-brand-text-dim mb-1">Concession Date (Optional for Backdating)</label>
-                <input 
-                  type="date" 
-                  value={discountForm.date || ''} 
+              <Field label="Concession Date (Optional for Backdating)" labelClassName={LABEL}>
+                <input
+                  type="date"
+                  value={discountForm.date || ''}
                   onChange={(e) => setDiscountForm({...discountForm, date: e.target.value})}
-                  className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                  className={`w-full ${controlClass}`}
                 />
-              </div>
+              </Field>
 
               {overdueItems.length > 0 && (
-                <div>
-                  <label className="block text-sm font-medium text-brand-text-dim mb-2">Concession Allocation Checklist (Optional)</label>
+                <fieldset>
+                  <legend className="block text-sm font-medium text-brand-text-dim mb-2">Concession Allocation Checklist (Optional)</legend>
                   <div className="space-y-1 max-h-40 overflow-y-auto custom-scrollbar p-2 border border-brand-card-border rounded-md bg-black/5 dark:bg-white/5">
                     {overdueItems.map((item, idx) => (
                       <label key={idx} className="flex items-center gap-3 cursor-pointer p-2 hover:bg-black/5 dark:hover:bg-white/5 rounded-md transition-colors">
-                        <input 
-                          type="checkbox" 
+                        <input
+                          type="checkbox"
                           checked={selectedDues.includes(item.targetKey)}
                           onChange={(e) => {
                             let newSelected = [...selectedDues];
                             if (e.target.checked) newSelected.push(item.targetKey);
                             else newSelected = newSelected.filter(k => k !== item.targetKey);
                             setSelectedDues(newSelected);
-                            
+
                             if (newSelected.length > 0) {
                               const sum = newSelected.reduce((acc, k) => {
                                 const matched = overdueItems.find(o => o.targetKey === k);
@@ -1393,110 +1400,93 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
                           }}
                           className="w-4 h-4 text-brand-primary rounded border-gray-300 focus:ring-brand-primary"
                         />
-                        <div className="flex-1 text-sm font-medium text-brand-text">
+                        <div className="flex-1 min-w-0 text-sm font-medium text-brand-text">
                           {item.name} {item.detail && <span className="text-brand-text-dim">({item.detail})</span>}
                         </div>
-                        <div className="text-sm font-bold text-red-500">
+                        <div className="text-sm font-bold text-red-500 whitespace-nowrap">
                           ₹{item.due.toLocaleString('en-IN')}
                         </div>
                       </label>
                     ))}
                   </div>
                   <p className="text-[10px] text-brand-text-dim mt-1">Check items to explicitly apply the concession, or leave blank to auto-allocate.</p>
-                </div>
+                </fieldset>
               )}
 
-              <div>
-                <label className="block text-sm font-medium text-brand-text-dim mb-1">Reason (Optional)</label>
-                <input 
-                  type="text" 
-                  value={discountForm.description} 
+              <Field label="Reason (Optional)" labelClassName={LABEL}>
+                <input
+                  type="text"
+                  value={discountForm.description}
                   onChange={(e) => setDiscountForm({...discountForm, description: e.target.value})}
-                  className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                  className={`w-full ${controlClass}`}
                   placeholder="e.g. Scholarship, Hardship"
                 />
-              </div>
-
-              <div className="pt-4 border-t border-brand-card-border flex justify-end gap-3">
-                <button 
-                  type="button" 
-                  onClick={() => setIsDiscountOpen(false)}
-                  className="px-4 py-2 rounded-md font-medium text-brand-text-dim hover:text-brand-text hover:bg-black/5 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button 
-                  type="submit" 
-                  disabled={isProcessingPayment}
-                  className="bg-brand-secondary hover:bg-brand-secondary-hover text-white px-6 py-2 rounded-md font-bold transition-colors disabled:opacity-50 flex items-center gap-2"
-                >
-                  {isProcessingPayment ? 'Processing...' : 'Grant Concession'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+              </Field>
+            </div>
+        </Modal>
       )}
 
       {/* Payment Modal */}
       {isPaymentOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-brand-card border border-brand-card-border rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col">
-            <div className="px-6 py-4 border-b border-brand-card-border flex items-center justify-between bg-black/5 dark:bg-white/5">
-              <h2 className="text-lg font-bold text-brand-text flex items-center gap-2">
-                <IndianRupee className="text-green-500" /> Log Fee Payment
-              </h2>
-              <button onClick={() => setIsPaymentOpen(false)} className="text-brand-text-dim hover:text-brand-text transition-colors">
-                <X size={20} />
-              </button>
-            </div>
-            
-            <form onSubmit={handlePaymentSubmit} className="p-6 space-y-5">
+        <Modal
+          icon={IndianRupee}
+          title="Log Fee Payment"
+          onClose={() => setIsPaymentOpen(false)}
+          onSubmit={handlePaymentSubmit}
+          dirty={!!(paymentForm.amount || paymentForm.description || paymentForm.date || paymentForm.externalRef || paymentForm.method !== 'Cash' || selectedDues.length)}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setIsPaymentOpen(false)}>Cancel</Button>
+              <Button type="submit" variant="primary" loading={isProcessingPayment}>
+                {isProcessingPayment ? 'Saving...' : 'Confirm Payment'}
+              </Button>
+            </>
+          }
+        >
+            <div className="space-y-5">
               <div>
-                <label className="block text-sm font-medium text-brand-text-dim mb-1">Amount Owed Currently</label>
+                <p className="block text-sm font-medium text-brand-text-dim mb-1">Amount Owed Currently</p>
                 <div className="text-xl font-black text-brand-primary">₹{currentDuesToDisplay.toLocaleString('en-IN')}</div>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-brand-text-dim mb-1">Payment Amount (₹) <span className="text-red-500">*</span></label>
-                <input 
-                  type="number" 
+              <Field label={<>Payment Amount (₹) <span className="text-red-500">*</span></>} labelClassName={LABEL}>
+                <input
+                  type="number"
                   min="1"
                   required
-                  value={paymentForm.amount} 
+                  value={paymentForm.amount}
                   onChange={(e) => {
                     setPaymentForm({...paymentForm, amount: e.target.value});
                     setSelectedDues([]); // Clear manual checklist if amount is typed directly
                   }}
-                  className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                  className={`w-full ${controlClass}`}
                   placeholder="e.g. 5000"
                 />
-              </div>
+              </Field>
 
-              <div>
-                <label className="block text-sm font-medium text-brand-text-dim mb-1">Payment Date (Optional for Backdating)</label>
-                <input 
-                  type="date" 
-                  value={paymentForm.date || ''} 
+              <Field label="Payment Date (Optional for Backdating)" labelClassName={LABEL}>
+                <input
+                  type="date"
+                  value={paymentForm.date || ''}
                   onChange={(e) => setPaymentForm({...paymentForm, date: e.target.value})}
-                  className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                  className={`w-full ${controlClass}`}
                 />
-              </div>
+              </Field>
 
               {overdueItems.length > 0 && (
-                <div>
-                  <label className="block text-sm font-medium text-brand-text-dim mb-2">Pending Dues Checklist (Optional)</label>
+                <fieldset>
+                  <legend className="block text-sm font-medium text-brand-text-dim mb-2">Pending Dues Checklist (Optional)</legend>
                   <div className="space-y-1 max-h-40 overflow-y-auto custom-scrollbar p-2 border border-brand-card-border rounded-md bg-black/5 dark:bg-white/5">
                     {overdueItems.map((item, idx) => (
                       <label key={idx} className="flex items-center gap-3 cursor-pointer p-2 hover:bg-black/5 dark:hover:bg-white/5 rounded-md transition-colors">
-                        <input 
-                          type="checkbox" 
+                        <input
+                          type="checkbox"
                           checked={selectedDues.includes(item.targetKey)}
                           onChange={(e) => {
                             let newSelected = [...selectedDues];
                             if (e.target.checked) newSelected.push(item.targetKey);
                             else newSelected = newSelected.filter(k => k !== item.targetKey);
                             setSelectedDues(newSelected);
-                            
+
                             // Auto-sum amount based on checklist
                             if (newSelected.length > 0) {
                               const sum = newSelected.reduce((acc, k) => {
@@ -1508,25 +1498,24 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
                           }}
                           className="w-4 h-4 text-brand-primary rounded border-gray-300 focus:ring-brand-primary"
                         />
-                        <div className="flex-1 text-sm font-medium text-brand-text">
+                        <div className="flex-1 min-w-0 text-sm font-medium text-brand-text">
                           {item.name} {item.detail && <span className="text-brand-text-dim">({item.detail})</span>}
                         </div>
-                        <div className="text-sm font-bold text-red-500">
+                        <div className="text-sm font-bold text-red-500 whitespace-nowrap">
                           ₹{item.due.toLocaleString('en-IN')}
                         </div>
                       </label>
                     ))}
                   </div>
                   <p className="text-[10px] text-brand-text-dim mt-1">Check items to explicitly allocate payment, or leave blank to auto-allocate.</p>
-                </div>
+                </fieldset>
               )}
 
-              <div>
-                <label className="block text-sm font-medium text-brand-text-dim mb-1">Payment Method</label>
-                <select 
-                  value={paymentForm.method} 
+              <Field label="Payment Method" labelClassName={LABEL}>
+                <select
+                  value={paymentForm.method}
                   onChange={(e) => setPaymentForm({...paymentForm, method: e.target.value})}
-                  className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                  className={`w-full ${controlClass}`}
                 >
                   <option value="Cash">Cash</option>
                   <option value="GPay/UPI">GPay / UPI</option>
@@ -1534,103 +1523,85 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
                   <option value="Cheque">Cheque</option>
                   <option value="Card">Card</option>
                 </select>
-              </div>
+              </Field>
 
               {/* Reference number: the only thing that lets a payment be matched to a bank
                   statement line. Shown only for methods that actually produce one. */}
               {requiresReference(paymentForm.method) && (
-                <div>
-                  <label className="block text-sm font-medium text-brand-text-dim mb-1">
+                <Field
+                  labelClassName={LABEL}
+                  label={<>
                     Reference Number <span className="text-red-500">*</span>
                     <span className="font-normal text-brand-text-dim"> ({paymentForm.method === 'Cheque' ? 'cheque no.' : 'UTR / txn ID'})</span>
-                  </label>
+                  </>}
+                  hint="Needed to reconcile this payment against the bank statement later."
+                >
                   <input
                     type="text"
                     value={paymentForm.externalRef}
                     onChange={(e) => setPaymentForm({ ...paymentForm, externalRef: e.target.value })}
-                    className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                    className={`w-full ${controlClass}`}
                     placeholder={paymentForm.method === 'Cheque' ? 'e.g. 004512' : 'e.g. 431234567890'}
                   />
-                  <p className="text-[10px] text-brand-text-dim mt-1">
-                    Needed to reconcile this payment against the bank statement later.
-                  </p>
-                </div>
+                </Field>
               )}
 
-              <div>
-                <label className="block text-sm font-medium text-brand-text-dim mb-1">Description (Optional)</label>
-                <input 
-                  type="text" 
-                  value={paymentForm.description} 
+              <Field label="Description (Optional)" labelClassName={LABEL}>
+                <input
+                  type="text"
+                  value={paymentForm.description}
                   onChange={(e) => setPaymentForm({...paymentForm, description: e.target.value})}
-                  className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                  className={`w-full ${controlClass}`}
                   placeholder="e.g. April Tuition Fee"
                 />
-              </div>
-
-              <div className="pt-4 border-t border-brand-card-border flex justify-end gap-3">
-                <button 
-                  type="button" 
-                  onClick={() => setIsPaymentOpen(false)}
-                  className="px-4 py-2 rounded-md font-medium text-brand-text-dim hover:text-brand-text hover:bg-black/5 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button 
-                  type="submit" 
-                  disabled={isProcessingPayment}
-                  className="bg-brand-primary hover:bg-brand-primary-hover text-white px-6 py-2 rounded-md font-bold transition-colors disabled:opacity-50 flex items-center gap-2"
-                >
-                  {isProcessingPayment ? 'Saving...' : 'Confirm Payment'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+              </Field>
+            </div>
+        </Modal>
       )}
 
       {/* Edit Payment Modal */}
       {isEditPaymentOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-brand-card border border-brand-card-border rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col">
-            <div className="px-6 py-4 border-b border-brand-card-border flex items-center justify-between bg-black/5 dark:bg-white/5">
-              <h2 className="text-lg font-bold text-brand-text flex items-center gap-2">
-                <Edit2 className="text-blue-500" /> Edit Transaction
-              </h2>
-              <button onClick={() => setIsEditPaymentOpen(false)} className="text-brand-text-dim hover:text-brand-text transition-colors">
-                <X size={20} />
-              </button>
-            </div>
-            
-            <form onSubmit={handleEditSubmit} className="p-6 space-y-5">
-              <div>
-                <label className="block text-sm font-medium text-brand-text-dim mb-1">Amount (₹) <span className="text-red-500">*</span></label>
-                <input 
-                  type="number" 
+        <Modal
+          icon={Edit2}
+          title="Edit Transaction"
+          onClose={() => setIsEditPaymentOpen(false)}
+          onSubmit={handleEditSubmit}
+          dirty={JSON.stringify(editPaymentForm) !== editAtOpen}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setIsEditPaymentOpen(false)}>Cancel</Button>
+              <Button type="submit" variant="primary" loading={isProcessingPayment}>
+                {isProcessingPayment ? 'Saving...' : 'Save Changes'}
+              </Button>
+            </>
+          }
+        >
+            <div className="space-y-5">
+              <Field label={<>Amount (₹) <span className="text-red-500">*</span></>} labelClassName={LABEL}>
+                <input
+                  type="number"
                   min="1"
                   required
-                  value={editPaymentForm.amount} 
+                  value={editPaymentForm.amount}
                   onChange={(e) => setEditPaymentForm({...editPaymentForm, amount: e.target.value})}
-                  className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                  className={`w-full ${controlClass}`}
                 />
-              </div>
+              </Field>
 
-              <div>
-                <label className="block text-sm font-medium text-brand-text-dim mb-1">Date</label>
-                <input 
-                  type="date" 
-                  value={editPaymentForm.date || ''} 
+              <Field label="Date" labelClassName={LABEL}>
+                <input
+                  type="date"
+                  value={editPaymentForm.date || ''}
                   onChange={(e) => setEditPaymentForm({...editPaymentForm, date: e.target.value})}
-                  className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                  className={`w-full ${controlClass}`}
                 />
-              </div>
+              </Field>
 
-              <div>
-                <label className="block text-sm font-medium text-brand-text-dim mb-1">Method</label>
-                <select 
-                  value={editPaymentForm.method} 
+              <Field label="Method" labelClassName={LABEL}>
+                <select
+                  value={editPaymentForm.method}
                   onChange={(e) => setEditPaymentForm({...editPaymentForm, method: e.target.value})}
-                  className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                  className={`w-full ${controlClass}`}
                 >
                   <option value="Cash">Cash</option>
                   <option value="GPay/UPI">GPay / UPI</option>
@@ -1645,53 +1616,36 @@ export default function StudentLedgerView({ studentId, wing, onBack }) {
                       to another method doesn't unmount the option and strand the user. */}
                   {transactions.find(t => t.id === editPaymentForm.id)?.method === 'Concession' && <option value="Concession">Concession</option>}
                 </select>
-              </div>
+              </Field>
 
               {requiresReference(editPaymentForm.method) && (
-                <div>
-                  <label className="block text-sm font-medium text-brand-text-dim mb-1">
+                <Field
+                  labelClassName={LABEL}
+                  label={<>
                     Reference Number
                     <span className="font-normal text-brand-text-dim"> (optional on a correction)</span>
-                  </label>
+                  </>}
+                >
                   <input
                     type="text"
                     value={editPaymentForm.externalRef || ''}
                     onChange={(e) => setEditPaymentForm({ ...editPaymentForm, externalRef: e.target.value })}
-                    className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
+                    className={`w-full ${controlClass}`}
                     placeholder="Add the UTR / txn ID if you have it"
                   />
-                </div>
+                </Field>
               )}
-              
-              <div>
-                <label className="block text-sm font-medium text-brand-text-dim mb-1">Description</label>
-                <input 
-                  type="text" 
-                  value={editPaymentForm.description} 
-                  onChange={(e) => setEditPaymentForm({...editPaymentForm, description: e.target.value})}
-                  className="w-full bg-brand-bg border border-brand-card-border rounded-md px-3 py-2 text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
-                />
-              </div>
 
-              <div className="pt-4 border-t border-brand-card-border flex justify-end gap-3">
-                <button 
-                  type="button" 
-                  onClick={() => setIsEditPaymentOpen(false)}
-                  className="px-4 py-2 rounded-md font-medium text-brand-text-dim hover:text-brand-text hover:bg-black/5 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button 
-                  type="submit" 
-                  disabled={isProcessingPayment}
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-md font-bold transition-colors disabled:opacity-50 flex items-center gap-2"
-                >
-                  {isProcessingPayment ? 'Saving...' : 'Save Changes'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+              <Field label="Description" labelClassName={LABEL}>
+                <input
+                  type="text"
+                  value={editPaymentForm.description}
+                  onChange={(e) => setEditPaymentForm({...editPaymentForm, description: e.target.value})}
+                  className={`w-full ${controlClass}`}
+                />
+              </Field>
+            </div>
+        </Modal>
       )}
 
       {/* Receipt Modal */}

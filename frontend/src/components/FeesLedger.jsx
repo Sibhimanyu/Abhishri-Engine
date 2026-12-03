@@ -7,6 +7,9 @@ import { feeAccess } from '../utils/feeAccess';
 import { Search, ChevronRight, CheckCircle2, AlertCircle, CircleSlash2 } from 'lucide-react';
 import { isDiscontinued, isOnRolls } from '../utils/reportUtils';
 import { Routes, Route, useNavigate, useParams } from 'react-router-dom';
+import Button from '../ui/Button';
+import { EmptyState } from '../ui/Layout';
+import { controlClass } from '../ui/styles';
 import StudentLedgerView from './StudentLedgerView';
 
 const StudentLedgerViewWrapper = ({ wing }) => {
@@ -103,7 +106,8 @@ export default function FeesLedger({ wing }) {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-text-dim" size={16} />
           <input 
             type="text" placeholder="Search students..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
-            className="bg-brand-bg border border-brand-card-border rounded-md py-1.5 pl-9 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary w-full sm:w-64 text-brand-text"
+            aria-label="Search students"
+            className={`${controlClass} pl-9 w-full sm:w-64`}
           />
         </div>
         <div className="flex items-center gap-4">
@@ -169,12 +173,13 @@ export default function FeesLedger({ wing }) {
                   {canSeeTotals && <td className="px-6 py-4 text-right text-brand-text-dim">{student.discount > 0 ? `₹ ${student.discount.toLocaleString()}` : '-'}</td>}
                   {canSeeTotals && <td className="px-6 py-4 text-right">₹ {student.annualRemaining.toLocaleString()}</td>}
                   <td className="px-6 py-4 text-right">
-                    <button 
+                    <Button
+                      variant="ghost" size="sm"
                       onClick={(e) => { e.stopPropagation(); navigate(student.id); }}
-                      className="inline-flex items-center gap-1 text-brand-primary hover:text-brand-primary-hover font-medium transition-colors"
+                      className="gap-1 text-brand-primary! hover:text-brand-primary-hover!"
                     >
-                      Open Ledger <ChevronRight size={16} />
-                    </button>
+                      Open Ledger <ChevronRight size={16} aria-hidden="true" />
+                    </Button>
                   </td>
                 </tr>
               ))
@@ -186,7 +191,7 @@ export default function FeesLedger({ wing }) {
       {/* Phones: one card per student; tap it to open their ledger. */}
       <div className="md:hidden divide-y divide-brand-card-border">
         {filtered.length === 0 ? (
-          <div className="px-4 py-8 text-center text-brand-text-dim text-sm">No students found.</div>
+          <EmptyState compact icon={Search} title="No students found." />
         ) : filtered.map(student => (
           <button
             key={student.id}

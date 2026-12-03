@@ -30,7 +30,22 @@ const CASES = [
   ['users-add-modal', 'screen=settings&path=/settings/users-and-roles', click('Add User')],
   ['audit-log', 'screen=settings&path=/settings/audit-log', null],
   ['expense-categories', 'screen=settings&path=/settings/expense-categories', null],
-];
+  ['ledger', 'screen=ledger', null],
+  ['ledger-payment-modal', 'screen=ledger', click('Log Payment')],
+  ['ledger-payment-cheque', 'screen=ledger', async (page) => { await click('Log Payment')(page); await page.getByLabel('Payment Method').selectOption('Cheque'); }],
+  ['ledger-concession-modal', 'screen=ledger', click('Concession')],
+  ['ledger-correction-modal', 'screen=ledger', click('Edit transaction')],
+  ['ledger-config-modal', 'screen=ledger', click('Config')],
+  ['wallets', 'screen=wallets', null],
+  ['wallets-statement', 'screen=wallets', async (page) => { await page.getByRole('button', { name: /^(View statement for Lakshmi|Statement)/ }).first().click(); }],
+  ['wallets-bill-over-statement', 'screen=wallets', async (page) => { await page.getByRole('button', { name: /^(View statement for Lakshmi.*|Statement)$/ }).nth(1).click().catch(() => page.getByRole('button', { name: /^View statement for Lakshmi/ }).click()); await page.getByRole('button', { name: 'Bill' }).click(); }],
+  ['wallets-expense-modal', 'screen=wallets', async (page) => { await page.getByRole('button', { name: /^(Log expense for Lakshmi.*|Expense)$/ }).first().click(); }],
+  ['staff-profile', 'screen=staff-profile', null],
+  ['staff-profile-edit', 'screen=staff-profile', click('Edit Profile')],
+  ['onboarding', 'screen=onboarding', null],
+  ['login', 'screen=login', null],
+  ['login-teacher', 'screen=login', click('Teacher? Sign in with Arattai')],
+].filter(([name]) => !process.env.ONLY || new RegExp(process.env.ONLY).test(name));
 for (const [w, h] of [[390, 844], [1440, 900]]) {
   for (const dark of [false, true]) {
     for (const [name, qs, act] of CASES) {
@@ -47,7 +62,7 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
         return bad.slice(0, 3).map(el => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)}`);
       });
       if (over.length) console.log(tag, 'past the right edge:', over.join(' | '));
-      const dlg = page.locator('[role=dialog]');
+      const dlg = page.locator('[role=dialog]').last(); // the topmost when modals stack
       if (await dlg.count()) {
         const body = dlg.locator('.overflow-y-auto').first();
         const [sh, ch] = await body.evaluate(el => [el.scrollHeight, el.clientHeight]);
@@ -58,5 +73,20 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
       await page.close();
     }
   }
+}
+// A form modal with typing in it stays open on a tap outside; a clean one closes.
+if (!process.env.ONLY || /ledger/.test(process.env.ONLY)) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.goto(`${base}?screen=ledger`); await page.waitForTimeout(700);
+  await click('Log Payment')(page); await page.waitForTimeout(200);
+  await page.mouse.click(5, 5); await page.waitForTimeout(150);
+  console.log('ledger payment: clean modal closes on tap outside:', await page.locator('[role=dialog]').count() === 0);
+  await click('Log Payment')(page); await page.waitForTimeout(200);
+  await page.getByLabel(/Payment Amount/).fill('4500');
+  await page.mouse.click(5, 5); await page.waitForTimeout(150);
+  console.log('ledger payment: typed modal stays open on tap outside:', await page.locator('[role=dialog]').count() === 1);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  console.log('ledger payment: Escape closes:', await page.locator('[role=dialog]').count() === 0);
+  await page.close();
 }
 await browser.close(); await server.close();

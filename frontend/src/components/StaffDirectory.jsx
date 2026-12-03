@@ -7,6 +7,9 @@ import { Search, Briefcase, Phone, Mail, Calendar, ChevronRight, UserPlus, Filte
 import { useNavigate } from 'react-router-dom';
 import StaffProfile from './StaffProfile';
 import StaffOnboardingForm from './StaffOnboardingForm';
+import Button from '../ui/Button';
+import { EmptyState } from '../ui/Layout';
+import { controlClass } from '../ui/styles';
 import { formatPhone } from '../../../functions/src/shared/phone.mjs';
 
 export default function StaffDirectory() {
@@ -209,16 +212,15 @@ export default function StaffDirectory() {
               placeholder="Search staff..." 
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="bg-brand-bg border border-brand-card-border rounded-lg py-2 pl-9 pr-4 text-sm focus:outline-none focus:border-brand-primary text-brand-text w-full md:w-64 transition-colors"
+              aria-label="Search staff"
+              className={`${controlClass} pl-9 w-full md:w-64`}
             />
           </div>
-          <button aria-label="Filter" className="bg-brand-bg border border-brand-card-border p-2.5 md:p-2 rounded-lg text-brand-text-dim hover:text-brand-text hover:border-brand-primary transition-colors shrink-0">
-            <Filter size={18} />
-          </button>
+          <Button size="icon" icon={Filter} aria-label="Filter" className="text-brand-text-dim hover:text-brand-text hover:border-brand-primary" />
           {(userData?.isAdmin || userData?.permissions?.staff_directory?.manage || userData?.permissions?.staff_directory === true) && (
-            <button onClick={() => setIsAddingStaff(true)} className="bg-brand-primary text-white px-4 py-2 rounded-lg font-bold flex items-center gap-2 whitespace-nowrap shrink-0 hover:bg-brand-primary-hover transition-colors shadow-sm">
-              <UserPlus size={16} /> New Staff
-            </button>
+            <Button variant="primary" icon={UserPlus} onClick={() => setIsAddingStaff(true)} className="whitespace-nowrap shrink-0">
+              New Staff
+            </Button>
           )}
         </div>
       </div>
@@ -226,10 +228,8 @@ export default function StaffDirectory() {
       {/* Grid */}
       <div className="flex-1 overflow-y-auto">
         {staffList.length === 0 ? (
-          <div className="bg-brand-card border border-brand-card-border border-dashed rounded-xl p-12 text-center">
-            <Briefcase className="mx-auto text-brand-text-dim opacity-50 mb-4" size={48} />
-            <h3 className="text-lg font-bold text-brand-text mb-1">No staff members found</h3>
-            <p className="text-brand-text-dim text-sm">Try adjusting your search or add a new staff member.</p>
+          <div className="bg-brand-card border border-brand-card-border border-dashed rounded-xl">
+            <EmptyState icon={Briefcase} title="No staff members found" hint="Try adjusting your search or add a new staff member." />
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
