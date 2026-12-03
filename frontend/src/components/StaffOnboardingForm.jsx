@@ -4,11 +4,14 @@ import { doc, setDoc, serverTimestamp, collection, getDocs, query, where } from 
 import { firestore } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { logAudit } from '../utils/auditLog';
-import { ArrowLeft, UserPlus, Save, X, User, Briefcase, Phone, DollarSign, HeartPulse, Loader, Star } from 'lucide-react';
+import { ArrowLeft, UserPlus, Save, X, User, Briefcase, Phone, DollarSign, HeartPulse, Star } from 'lucide-react';
 import { calculateNakshatra, TAMIL_NATCHATRAMS, TAMIL_MONTHS } from '../utils/astrologyApi';
 import { notify } from '../ui/dialogs';
 import PhoneField from '../ui/PhoneField';
 import { planStaffOnboarding, SIGN_IN } from '../utils/staffOnboarding';
+import Button from '../ui/Button';
+import { Field } from '../ui/Field';
+import { controlClass } from '../ui/styles';
 import { normalizePhone } from '../../../functions/src/shared/phone.mjs';
 
 export default function StaffOnboardingForm({ onBack, onSuccess }) {
@@ -161,21 +164,16 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
     }
   }, [formData.dob, formData.birthTime, formData.birthCity]);
 
-  const inputClass = "w-full bg-brand-bg border border-brand-card-border rounded-lg px-3 py-1.5 text-brand-text text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary transition-all";
+  const inputClass = `w-full ${controlClass}`;
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-300 max-w-4xl mx-auto">
       
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <button 
-          type="button"
-          onClick={onBack}
-          disabled={saving}
-          className="flex items-center gap-2 text-brand-text-dim hover:text-brand-text transition-colors font-medium bg-black/5 dark:bg-white/5 px-3 py-2 whitespace-nowrap rounded-lg disabled:opacity-50"
-        >
-          <ArrowLeft size={18} /> Cancel Onboarding
-        </button>
+        <Button icon={ArrowLeft} onClick={onBack} disabled={saving} className="whitespace-nowrap">
+          Cancel Onboarding
+        </Button>
         <h2 className="text-xl font-extrabold text-brand-text flex items-center gap-2">
           <UserPlus className="text-brand-primary" size={24} />
           New Staff Onboarding
@@ -190,8 +188,7 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
             {(formData.name || 'S').charAt(0)}
           </div>
           <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs font-bold text-brand-text-dim uppercase block mb-1">Full Name *</label>
+            <Field label="Full Name *" labelClassName="text-xs font-bold text-brand-text-dim uppercase block mb-1">
               <input 
                 type="text" 
                 name="name" 
@@ -201,7 +198,7 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
                 placeholder="Enter Name"
                 required
               />
-            </div>
+            </Field>
             <div className="sm:col-span-2">
               <p className="text-xs font-bold text-brand-text-dim uppercase mb-1.5" id="signin-label">How will they sign in?</p>
               <div role="radiogroup" aria-labelledby="signin-label" className="flex flex-wrap gap-2">
@@ -232,12 +229,12 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
               labelClassName="text-xs font-bold text-brand-text-dim uppercase block mb-1"
               inputClassName={inputClass}
             />
-            <div>
-              <label htmlFor="onboard-email" className="text-xs font-bold text-brand-text-dim uppercase block mb-1">
-                {formData.signIn === SIGN_IN.EMAIL ? 'Login email *' : 'Email (optional)'}
-              </label>
+            <Field
+              label={formData.signIn === SIGN_IN.EMAIL ? 'Login email *' : 'Email (optional)'}
+              labelClassName="text-xs font-bold text-brand-text-dim uppercase block mb-1"
+              hint={formData.signIn === SIGN_IN.EMAIL ? 'They sign in with this email.' : null}
+            >
               <input
-                id="onboard-email"
                 type="email"
                 name="email"
                 value={formData.email}
@@ -246,8 +243,7 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
                 placeholder="e.g. staff@school.com"
                 required={formData.signIn === SIGN_IN.EMAIL}
               />
-              {formData.signIn === SIGN_IN.EMAIL && <p className="text-[10px] text-brand-text-dim mt-1 ml-1">They sign in with this email.</p>}
-            </div>
+            </Field>
           </div>
         </div>
 
@@ -260,8 +256,7 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
               <Briefcase size={20} className="text-brand-text-dim" /> Employment Details
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="text-brand-text-dim text-xs block mb-1">Designation</label>
+              <Field label="Designation" labelClassName="text-brand-text-dim text-xs block mb-1">
                 <input 
                   type="text" 
                   name="designation"
@@ -270,9 +265,8 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
                   className={inputClass} 
                   placeholder="e.g. Lead Teacher"
                 />
-              </div>
-              <div>
-                <label className="text-brand-text-dim text-xs block mb-1">Joining Date</label>
+              </Field>
+              <Field label="Joining Date" labelClassName="text-brand-text-dim text-xs block mb-1">
                 <input 
                   type="date" 
                   name="joiningDate"
@@ -280,9 +274,9 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
                   onChange={handleChange} 
                   className={inputClass} 
                 />
-              </div>
-              <div className="col-span-1 sm:col-span-2">
-                <label className="text-brand-text-dim text-xs block mb-2">Program Assignment</label>
+              </Field>
+              <fieldset className="col-span-1 sm:col-span-2">
+                <legend className="text-brand-text-dim text-xs block mb-2">Program Assignment</legend>
                 <div className="flex gap-4">
                   <label className="flex items-center gap-2 cursor-pointer bg-black/5 dark:bg-white/5 border border-brand-card-border px-3 py-2 rounded-lg hover:border-brand-primary transition-colors">
                     <input 
@@ -305,7 +299,7 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
                     <span className="text-sm font-bold text-brand-text">Tuition</span>
                   </label>
                 </div>
-              </div>
+              </fieldset>
             </div>
           </div>
 
@@ -315,8 +309,7 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
               <User size={20} className="text-brand-text-dim" /> Contact & Personal
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="text-brand-text-dim text-xs block mb-1">Blood Group</label>
+              <Field label="Blood Group" labelClassName="text-brand-text-dim text-xs block mb-1">
                 <input 
                   type="text" 
                   name="bloodGroup"
@@ -325,9 +318,8 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
                   className={inputClass} 
                   placeholder="e.g. O+, A-"
                 />
-              </div>
-              <div className="sm:col-span-2 mt-2">
-                <label className="text-brand-text-dim text-xs block mb-1">Home Address</label>
+              </Field>
+              <Field label="Home Address" labelClassName="text-brand-text-dim text-xs block mb-1" className="sm:col-span-2 mt-2">
                 <textarea 
                   name="address"
                   rows={2}
@@ -336,7 +328,7 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
                   className={`${inputClass} resize-none`}
                   placeholder="Street Address, City, State"
                 />
-              </div>
+              </Field>
 
               {/* Astrological Details Block for Staff */}
               <div className="sm:col-span-2 mt-4 border-t border-brand-card-border pt-4">
@@ -345,55 +337,49 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
                   Astrological Details
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Date of Birth</label>
+                  <Field label="Date of Birth" labelClassName="text-brand-text-dim text-xs block mb-1">
                     <input type="date" name="dob" value={formData.dob} onChange={handleChange} className={inputClass} />
-                  </div>
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Time of Birth</label>
+                  </Field>
+                  <Field label="Time of Birth" labelClassName="text-brand-text-dim text-xs block mb-1">
                     <input type="time" name="birthTime" value={formData.birthTime} onChange={handleChange} className={inputClass} />
-                  </div>
-                  <div>
-                    <label className="text-brand-text-dim text-xs block mb-1">Birth City</label>
+                  </Field>
+                  <Field label="Birth City" labelClassName="text-brand-text-dim text-xs block mb-1">
                     <input type="text" name="birthCity" value={formData.birthCity} onChange={handleChange} className={inputClass} placeholder="e.g. Chennai"/>
-                  </div>
+                  </Field>
                 </div>
 
                 <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-xl p-4">
                   <div className="flex items-center justify-between mb-4">
                     <p className="text-xs font-medium text-brand-text-dim">Calculated details:</p>
-                    <button 
-                      type="button"
+                    <Button
+                      variant="primary" size="sm" icon={Star}
                       onClick={handleSuggestNakshatra}
-                      disabled={suggestingNakshatra}
-                      className="flex items-center justify-center gap-1 bg-yellow-500 text-white hover:bg-yellow-600 px-4 py-2 rounded-lg text-xs font-bold transition-colors disabled:opacity-50 shadow-sm"
+                      loading={suggestingNakshatra}
+                      className="bg-yellow-500! hover:bg-yellow-600!"
                     >
-                      {suggestingNakshatra ? <Loader size={14} className="animate-spin" /> : <Star size={14} />} Suggest Details
-                    </button>
+                      Suggest Details
+                    </Button>
                   </div>
                   
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div>
-                      <label className="text-brand-text-dim text-xs block mb-1">Tamil Natchatram</label>
+                    <Field label="Tamil Natchatram" labelClassName="text-brand-text-dim text-xs block mb-1">
                       <select name="nakshatra" value={formData.nakshatra} onChange={handleChange} className={inputClass}>
                         <option value="">Select Nakshatra</option>
                         {TAMIL_NATCHATRAMS.map(n => <option key={n} value={n}>{n}</option>)}
                       </select>
-                    </div>
-                    <div>
-                      <label className="text-brand-text-dim text-xs block mb-1">Tamil Month</label>
+                    </Field>
+                    <Field label="Tamil Month" labelClassName="text-brand-text-dim text-xs block mb-1">
                       <select name="tamilMonth" value={formData.tamilMonth} onChange={handleChange} className={inputClass}>
                         <option value="">Select Month</option>
                         {TAMIL_MONTHS.map(m => <option key={m} value={m}>{m}</option>)}
                       </select>
-                    </div>
-                    <div>
-                      <label className="text-brand-text-dim text-xs block mb-1">Tamil Day</label>
+                    </Field>
+                    <Field label="Tamil Day" labelClassName="text-brand-text-dim text-xs block mb-1">
                       <select name="tamilDay" value={formData.tamilDay} onChange={handleChange} className={inputClass}>
                         <option value="">Select Day</option>
                         {Array.from({ length: 32 }, (_, i) => i + 1).map(d => <option key={d} value={d.toString()}>{d}</option>)}
                       </select>
-                    </div>
+                    </Field>
                   </div>
                 </div>
               </div>
@@ -406,8 +392,7 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
               <Phone size={20} className="text-orange-500" /> Emergency Information
             </h3>
             <div className="space-y-4 text-sm">
-              <div>
-                <label className="text-brand-text-dim text-xs block mb-1">Emergency Contact Details</label>
+              <Field label="Emergency Contact Details" labelClassName="text-brand-text-dim text-xs block mb-1">
                 <input 
                   type="text" 
                   name="emergencyContact"
@@ -416,7 +401,7 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
                   className={inputClass} 
                   placeholder="e.g. Jane Doe (Spouse) - 9876543210"
                 />
-              </div>
+              </Field>
             </div>
           </div>
 
@@ -442,25 +427,12 @@ export default function StaffOnboardingForm({ onBack, onSuccess }) {
 
         {/* Action Buttons */}
         <div className="flex justify-end gap-3 pt-4 border-t border-brand-card-border">
-          <button 
-            type="button" 
-            onClick={onBack}
-            disabled={saving}
-            className="flex items-center gap-1.5 bg-brand-bg border border-brand-card-border hover:bg-black/5 dark:hover:bg-white/5 px-6 py-2.5 rounded-lg font-medium text-sm transition-colors text-brand-text shadow-sm disabled:opacity-50"
-          >
-            <X size={16} /> Cancel
-          </button>
-          <button 
-            type="submit" 
-            disabled={saving}
-            className="flex items-center justify-center gap-1.5 text-white px-8 py-2.5 rounded-lg font-bold text-sm transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed bg-brand-primary hover:bg-brand-primary-hover"
-          >
-            {saving ? (
-              <><Loader className="animate-spin" size={16} /> Processing...</>
-            ) : (
-              <><Save size={16} /> Complete Onboarding</>
-            )}
-          </button>
+          <Button icon={X} onClick={onBack} disabled={saving} className="px-6 py-2.5">
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" icon={Save} loading={saving} className="px-8 py-2.5">
+            {saving ? 'Processing...' : 'Complete Onboarding'}
+          </Button>
         </div>
 
       </form>
