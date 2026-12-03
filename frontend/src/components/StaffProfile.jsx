@@ -14,6 +14,7 @@ import { ProfileShell, EmptyState } from '../ui/Layout';
 import StaffForm from './StaffDetails';
 import { storePhoneFields } from '../utils/phoneFields';
 import { isEmailOnlyAccess } from '../../../functions/src/shared/signInRules.mjs';
+import { access as accessOf } from '../utils/access';
 import { accessRoleOf, planRoleChange, effectiveAccess } from '../utils/userAccess';
 import { saveUserAccess } from '../utils/saveUserAccess';
 
@@ -43,7 +44,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
     emergencyContact: ''
   });
 
-  const isAdmin = userData?.isAdmin;
+  const isAdmin = accessOf(userData).isAdmin;
   const feesPerms = userData?.permissions?.fees_accounting || {};
   
   // They can view their own wallet if they have the perm and it's their profile
@@ -110,7 +111,8 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
   }, [accessEmail, isAdmin]);
   const emailKeyed = !!profile?.email && String(uid).toLowerCase() === profile.email.toLowerCase();
   const accessKnown = access.email === accessEmail;
-  const accessState = !isAdmin || !accessKnown ? undefined : (access.data ? 'doc' : 'none');
+  // Your own access is never changed from your own profile (you could lock yourself out).
+  const accessState = !isAdmin || !accessKnown ? undefined : (!access.data ? 'none' : (isOwnProfile ? 'own' : 'doc'));
   const accessRole = accessRoleOf(access.data);
 
   useEffect(() => {
@@ -155,7 +157,7 @@ export default function StaffProfile({ uid, defaultName, onBack, canEdit }) {
     }
     const { accessRole: pickedRole, ...staffForm } = editForm;
     const saved = { ...staffForm, ...phones.updates };
-    const roleChange = isAdmin && !hasLeft && emailKeyed && access.data ? planRoleChange(access.data, pickedRole) : null;
+    const roleChange = isAdmin && !isOwnProfile && !hasLeft && emailKeyed && access.data ? planRoleChange(access.data, pickedRole) : null;
     try {
       setSaving(true);
       const emailLower = editForm.email.toLowerCase();

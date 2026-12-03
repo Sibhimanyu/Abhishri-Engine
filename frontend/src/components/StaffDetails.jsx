@@ -65,6 +65,7 @@ export default function StaffForm({ mode, values, onChange, isAdmin = false, has
   } else if (isAdmin) {
     if (emailKeyed) {
       if (accessState === 'none') access = { value: null, readOnly: true, note: 'No app access', hint: 'Give access in User Access.' };
+      else if (accessState === 'own') access = { value: values.accessRole, readOnly: true, hint: view ? undefined : "You can't change your own access. Another admin can." };
       else if (accessState === 'doc') access = { value: values.accessRole, readOnly: view || hasLeft, hint: hasLeft && !view ? 'Marked as left. Mark them as returned first.' : undefined };
     } else if (arattaiOn || values.arattaiSignIn === true) access = { value: 'teacher', readOnly: true, hint: ARATTAI_TEACHER_HINT };
   }
