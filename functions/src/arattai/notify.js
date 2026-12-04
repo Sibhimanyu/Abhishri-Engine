@@ -114,7 +114,7 @@ async function sendArattaiNotification(audience, message, cfgIn) {
     const targets = group ? [{ label: "group", to: { groupId: group } }]
       : people.filter((p) => p.phone).map((p) => ({ label: p.email, to: { phone: p.phone } }));
     const skipped = people.filter((p) => !p.phone).map((p) => p.email);
-    const results = await Promise.allSettled(targets.map((t) => cfg.provider.sendNotification({ to: t.to, message: sendMessage, template })));
+    const results = await Promise.allSettled(targets.map((t) => cfg.provider.sendNotification({ to: t.to, message: sendMessage, template, logAs: false })));
     const failed = results.map((r, i) => (r.status === "rejected" ? { to: targets[i].label, error: r.reason?.message || String(r.reason) } : null)).filter(Boolean);
     const sent = targets.length - failed.length;
     const status = targets.length === 0 ? "skipped" : sent === 0 ? "failed" : failed.length || skipped.length ? "partial" : "sent";

@@ -8,6 +8,7 @@ const axios = require("axios");
 const { verifiedEmail } = require("../shared/access");
 const { BUSINESS, storeReaction } = require("./reactions");
 const { replayPendingEvents } = require("./webhook");
+const { SOURCES, buildEntry, writeLog, preview, resultOf } = require("../notify/sendLog");
 
 async function getAllowedUser(auth) {
   if (!auth?.uid) return null;
@@ -82,6 +83,26 @@ function sendIds(data) {
   return { requestId, wamid, messageId };
 }
 
+/**
+ * The one place a WhatsApp message goes out (Fast2SMS): every send posts through here, so every
+ * send leaves a notification_log entry (best-effort), success or failure. `to` and `title`
+ * (a preview) go in the entry; throws what axios throws.
+ */
+async function postWhatsApp(config, payload, { to, title, timeout }) {
+  let error = null;
+  try {
+    return await axios.post(`https://www.fast2sms.com/dev/whatsapp/v24.0/${config.phoneNumberId}/messages`, payload, {
+      headers: { "Authorization": config.apiKey, "Content-Type": "application/json" }, ...(timeout ? { timeout } : {}),
+    });
+  } catch (err) {
+    error = new Error(err.response?.data?.message || err.message);
+    throw err;
+  } finally {
+    const phone = String(to || "").replace(/[^\d]/g, "");
+    await writeLog(buildEntry({ channel: "whatsapp", source: SOURCES.whatsapp, title: preview(title), audience: phone ? `+${phone}` : "", result: resultOf(error) }));
+  }
+}
+
 exports.sendWhatsAppMessage = onCall(async (request) => {
   await verifyAdmin(request.auth);
   const config = await getWhatsAppConfig();
@@ -94,10 +115,9 @@ exports.sendWhatsAppMessage = onCall(async (request) => {
   try {
     // File the message first (status processing) so only the provider ids are left to write afterwards.
     await msgRef.update({ ...base, status: "processing" });
-    // Single message still uses v24.0 API
-    const response = await axios.post(`https://www.fast2sms.com/dev/whatsapp/v24.0/${config.phoneNumberId}/messages`, {
+    const response = await postWhatsApp(config, {
       messaging_product: "whatsapp", to: String(to).replace("+", ""), type: "text", text: { body: text }
-    }, { headers: { "Authorization": config.apiKey, "Content-Type": "application/json" }, timeout: 30000 });
+    }, { to, title: text, timeout: 30000 });
     const { requestId, wamid, messageId } = sendIds(response.data);
     if (messageId) {
       // One write for the ids and the preview, then replay receipts/reactions that beat us here.
@@ -135,9 +155,9 @@ exports.sendWhatsAppReaction = onCall(async (request) => {
   if (emoji.length > 16) throw new HttpsError("invalid-argument", "That isn't an emoji.");
   const config = await getWhatsAppConfig();
   try {
-    await axios.post(`https://www.fast2sms.com/dev/whatsapp/v24.0/${config.phoneNumberId}/messages`, {
+    await postWhatsApp(config, {
       messaging_product: "whatsapp", recipient_type: "individual", to: phone, type: "reaction", reaction: { message_id: messageId, emoji },
-    }, { headers: { "Authorization": config.apiKey, "Content-Type": "application/json" } });
+    }, { to: phone, title: emoji ? `Reaction ${emoji}` : "Reaction removed" });
   } catch (error) {
     throw new HttpsError("internal", error.response?.data?.message || error.message);
   }

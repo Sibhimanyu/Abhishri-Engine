@@ -6,8 +6,8 @@
 // caused it.
 const admin = require("firebase-admin");
 const logger = require("firebase-functions/logger");
-const { FieldValue } = require("firebase-admin/firestore");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
+const { SOURCES, buildEntry, writeLog } = require("./sendLog");
 const { loadNotifyConfig, sendArattaiNotification } = require("../arattai/notify");
 
 const plain = () => import("../shared/plainMessage.mjs");
@@ -30,14 +30,10 @@ async function notifyStaff({ kind, audience, message, config, force }) {
     if (result.status === "off") result.reason = "Not sent: staff notifications are switched off";
     const results = { arattai: result };
 
-    await admin.firestore().collection("notification_log").add({
-      at: FieldValue.serverTimestamp(),
-      kind,
-      audience: audience.channel ? "admins" : (audience.users || []).join(", "),
-      title: message.title,
-      text: plainText({ ...message, title: "", links: [] }),
-      results,
-    }).catch((err) => logger.warn("Notify: couldn't write notification_log", err.message));
+    await writeLog(buildEntry({
+      channel: "arattai", source: SOURCES.staff, kind, title: message.title, text: plainText({ ...message, title: "", links: [] }),
+      audience: audience.channel ? "admins" : (audience.users || []).join(", "), result,
+    }));
 
     if (result.status === "failed" || result.status === "partial") {
       logger.error(`Notify: Arattai ${result.status} for ${kind}`, result.error || JSON.stringify(result.failed));
