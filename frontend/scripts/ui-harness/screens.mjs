@@ -28,7 +28,7 @@ const CASES = [
   ['fee-plan-modal', 'screen=fee-plans', click('New Package')],
   ['calendar-day-modal', 'screen=calendar', async (page) => { await page.getByText('15', { exact: true }).first().click(); }],
   ['users-add-modal', 'screen=settings&path=/settings/users-and-roles', click('Add User')],
-  ['audit-log', 'screen=settings&path=/settings/audit-log', null],
+  ['activity-log', 'screen=settings&path=/settings/activity-log', null],
   ['expense-categories', 'screen=settings&path=/settings/expense-categories', null],
   ['ledger', 'screen=ledger', null],
   ['ledger-payment-modal', 'screen=ledger', click('Log Payment')],

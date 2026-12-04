@@ -20,6 +20,24 @@ const docs = {
 };
 const held = [{ id: 'h1', at: day, results: { arattai: { status: 'off' } } }, { id: 'h2', at: day, results: { arattai: { status: 'off' } } }, { id: 'h3', at: day, results: { arattai: { status: 'off' } } }];
 
+// Settings > Notification log: one of each source (the first is an old entry without channel/source).
+let lm = 0;
+const L = (id, o) => ({ id, at: { toDate: () => new Date(2026, 10, 24, 10, 0 - (lm += 40)) }, ...o });
+const sentLog = [
+  L('l1', { kind: 'access request', title: 'Meena asked for access', audience: 'admins', results: { arattai: { status: 'sent', mode: 'live' } } }),
+  L('l2', { channel: 'arattai', source: 'sign-in code', title: 'Sign-in code', audience: '+91 98••• ••344', results: { arattai: { status: 'sent', mode: 'live' } } }),
+  L('l3', { channel: 'arattai', source: 'inbox reply', title: 'Your child is welcome to join the Saturday session from 10 am.', audience: '+919840011111', results: { arattai: { status: 'sent', mode: 'live' } } }),
+  L('l4', { channel: 'arattai', source: 'broadcast', title: 'Dear Parent, the school will remain closed on Monday for a local holiday.', audience: '120 recipients', recipients: 120, sentCount: 117, failedCount: 3, results: { arattai: { status: 'partial', mode: 'live', sent: 117, failed: [{ to: '+91 90••• ••003', error: 'Not on Arattai' }] } } }),
+  L('l5', { channel: 'whatsapp', source: 'whatsapp', title: 'Fee receipt attached, thank you.', audience: '+919822233344', results: { whatsapp: { status: 'failed', error: 'Template window closed' } } }),
+  L('l6', { channel: 'arattai', source: 'staff notification', kind: 'approval requested', title: 'Approval requested', audience: 'admins', results: { arattai: { status: 'off', reason: 'Not sent: staff notifications are switched off' } } }),
+];
+
+const A = (id, mins, o) => ({ id, timestamp: { toDate: () => new Date(2026, 10, 24, 10, 0 - mins) }, ...o });
+const auditLog = [
+  A('a1', 5, { action: 'FEE_PLAN_UPDATED', module: 'fees_accounting', targetName: 'Asha Menon', performedBy: 'sathya@abhishri.in', details: { changed: ['amount: 1200 -> 1500'] } }),
+  A('a2', 90, { action: 'EXPENSE_DELETED', module: 'fees_accounting', targetName: 'Stationery', performedBy: 'vineetha@abhishri.in', details: {} }),
+  A('a3', 200, { action: 'STAFF_ONBOARDED', module: 'staff_directory', targetName: 'Kala S', performedBy: 'vineetha@abhishri.in', details: { role: 'staff' } }),
+];
 const person = (o) => ({ role: 'teacher', isAdmin: false, phoneSource: null, staffId: null, phone: null, ...o });
 const recipients = [
   person({ email: 'vineetha@abhishri.in', name: 'Vineetha', role: 'admin', isAdmin: true, phone: '919840011111', phoneSource: 'staff record', staffId: 'S1' }),
@@ -35,10 +53,11 @@ export const firestore = {};
 export const functions = {};
 export const doc = (_db, ...parts) => ({ path: parts.join('/') });
 export const collection = (_db, ...parts) => ({ path: parts.join('/') });
-export const query = (c) => c;
-export const where = () => ({});
+export const query = (c, ...parts) => ({ ...c, held: parts.some(p => p.w) });
+export const where = (field) => ({ w: field === 'results.arattai.status' });
 export const orderBy = () => ({});
 export const limit = () => ({});
+export const startAfter = () => ({});
 export const deleteField = () => null;
 export const setDoc = async () => {};
 export const updateDoc = async () => {};
@@ -62,7 +81,7 @@ const people = {
 };
 const snapOf = (m) => { const list = Object.entries(m).map(([id, d]) => ({ id, data: () => d })); return { docs: list, forEach: (f) => list.forEach(f) }; };
 export const onSnapshot = (ref, cb) => {
-  if (ref.path === 'notification_log') cb({ docs: held.map(h => ({ id: h.id, data: () => h })) });
+  if (ref.path === 'notification_log') cb({ docs: (ref.held ? held : sentLog).map(h => ({ id: h.id, data: () => h })) });
   else if (people[ref.path]) cb(snapOf(people[ref.path]));
   else cb({ docs: [], forEach: () => {}, exists: () => ref.path in docs, data: () => docs[ref.path] });
   return () => {};
@@ -77,7 +96,11 @@ export const addDoc = async () => ({ id: 'x' });
 export const arrayUnion = none;
 export const collectionGroup = none;
 export const deleteDoc = async () => {};
-export const getDocs = async () => ({ docs: [], empty: true, size: 0, forEach: () => {} });
+// The Activity log reads pages: the sample entries once, then nothing.
+export const getDocs = async (q) => {
+  const list = q?.path === 'audit_logs' ? auditLog : q?.path === 'notification_log' ? sentLog : [];
+  return { docs: list.map(h => ({ id: h.id, data: () => h })), empty: !list.length, size: list.length, forEach: () => {} };
+};
 export const serverTimestamp = none;
 export const writeBatch = () => ({ set: none, update: none, delete: none, commit: async () => {} });
 export const getFunctions = none;

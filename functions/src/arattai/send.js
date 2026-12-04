@@ -90,7 +90,7 @@ exports.sendArattaiMessage = onCall(async (request) => {
   try {
     // File the message first (status processing): only the id and the lookup entry are left to write.
     await msgRef.update({ ...doc, status: "processing" });
-    ({ messageId } = await provider.sendText({ to, text }));
+    ({ messageId } = await provider.sendText({ to, text, logAs: { source: "inbox reply" } }));
   } catch (err) {
     await msgRef.update({ ...doc, status: "failed", error: err.message }).catch(() => {});
     throw err instanceof HttpsError ? err : new HttpsError("internal", err.message);
@@ -175,7 +175,7 @@ exports.sendArattaiBroadcast = onCall({ timeoutSeconds: 540 }, async (request) =
 
     let results;
     try {
-      results = await provider.sendTemplate({ template, recipients: chunk, variables: vars });
+      results = await provider.sendTemplate({ template, recipients: chunk, variables: vars, logAs: { broadcastId, title: rendered || templateName } });
     } catch (err) {
       logger.error("Arattai broadcast batch failed", { broadcastId, batch: i / BATCH_SIZE, error: err.message });
       results = chunk.map((r) => ({ phone: r.phone, error: err.message }));

@@ -1,5 +1,6 @@
 const { HttpsError } = require("firebase-functions/v2/https");
 const crypto = require("crypto");
+const { withSendLog } = require("../notify/sendLog");
 
 /**
  * Everything that talks to Arattai goes through a provider, so the rest of the module
@@ -132,7 +133,8 @@ const sandbox = {
 
 function getProvider(config) {
   // Required here, not at the top: live.js uses parseNeutral from this file.
-  return config?.mode === "live" ? require("./live").live(config) : sandbox;
+  // Wrapped so every send lands in the notification log (notify/sendLog.js).
+  return withSendLog(config?.mode === "live" ? require("./live").live(config) : sandbox);
 }
 
 module.exports = { getProvider, parseNeutral, normalizePhone };

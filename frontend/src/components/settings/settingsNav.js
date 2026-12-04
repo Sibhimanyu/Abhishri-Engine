@@ -1,4 +1,4 @@
-import { Users, School, MessageSquareText, Plug, History, ShieldCheck, MapPin, Tags, LayoutGrid, BellRing, FileText, MessagesSquare, MessageCircle, ScrollText, Phone, Send } from 'lucide-react';
+import { Users, School, MessageSquareText, Plug, History, ShieldCheck, MapPin, Tags, LayoutGrid, BellRing, FileText, MessagesSquare, MessageCircle, ScrollText, Phone } from 'lucide-react';
 
 // The one place that says what Settings contains: groups (the top tab row), items (the second
 // row), URLs and who may see them.
@@ -32,8 +32,8 @@ export const SETTINGS_GROUPS = [
     { slug: 'whatsapp', legacy: [], label: 'WhatsApp', icon: MessageCircle, visible: masterOnly },
   ] },
   { id: 'activity', icon: History, label: 'Activity', items: [
-    { slug: 'audit-log', legacy: ['audit'], label: 'Audit log', icon: ScrollText, visible: masterOnly },
-    { slug: 'notification-log', legacy: [], label: 'Notification log', icon: Send, visible: masterOnly },
+    // The old Audit log and Notification log pages are one list now.
+    { slug: 'activity-log', legacy: ['audit', 'audit-log', 'notification-log'], label: 'Activity log', icon: ScrollText, visible: masterOnly },
   ] },
 ].map(g => ({ ...g, items: g.items.map(i => ({ ...i, path: `${BASE}/${i.slug}` })) }));
 

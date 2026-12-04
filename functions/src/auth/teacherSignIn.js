@@ -91,7 +91,7 @@ const sender = {
     const wording = state.submittedText || mergeMessages(msgs.data())[EVENT];
     const message = { event: EVENT, values: templateValues(wording, { code }) };
     const template = { name: state.templateId, arattai: { id: state.templateId, type: "authentication", language: "en" } };
-    await provider.sendNotification({ to: { phone }, message, template });
+    await provider.sendNotification({ to: { phone }, message, template, logAs: { source: "sign-in code" } });
   },
 };
 

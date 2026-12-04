@@ -10,10 +10,9 @@ import AdminWhatsAppConfig from './AdminWhatsAppConfig';
 import AdminArattaiConfig from './AdminArattaiConfig';
 import AdminStaffNotifications from './AdminStaffNotifications';
 import AdminStaffPhones from './AdminStaffPhones';
-import AdminNotificationLog from './AdminNotificationLog';
 import AdminTemplates from './AdminTemplates';
 import AdminEntities from './AdminEntities';
-import AdminAuditLog from './AdminAuditLog';
+import AdminActivityLog from './AdminActivityLog';
 import AdminExpenseCategories from './AdminExpenseCategories';
 import { visibleSections, resolveSettingsPath, findItem, firstItemPath, groupOf } from './settings/settingsNav';
 
@@ -27,8 +26,7 @@ const SCREENS = {
   templates: AdminTemplates,
   arattai: AdminArattaiConfig,
   whatsapp: AdminWhatsAppConfig,
-  'audit-log': AdminAuditLog,
-  'notification-log': AdminNotificationLog,
+  'activity-log': AdminActivityLog,
 };
 
 // The page card's header: the selected group's pages as pills, so switching between sibling pages
