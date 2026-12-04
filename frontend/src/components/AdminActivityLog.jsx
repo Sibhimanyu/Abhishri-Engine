@@ -8,7 +8,7 @@ import { Select, TextInput } from '../ui/Field';
 import { CenteredSpinner } from './Spinner';
 import {
   PAGE, MESSAGE_AREAS, emptySources, addPage, failSource, fromAudit, fromNotification, nextFetch, visibleRows,
-  hasMore, peopleSeen, modulesSeen, rangeBounds,
+  hasMore, readable, peopleSeen, modulesSeen, rangeBounds,
 } from '../utils/activityFeed';
 
 // Settings > Activity log: what was changed (audit_logs) and what was sent (notification_log,
@@ -53,8 +53,8 @@ function ActivityRow({ r }) {
   const expandable = r.fields.length > 0 || r.json;
   return (
     <li className="p-3">
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-        <Icon size={16} className={`${tone} shrink-0`} aria-hidden="true" />
+      <div className="flex items-start sm:items-center gap-3 sm:gap-4 flex-wrap sm:flex-nowrap">
+        <Icon size={16} className={`${tone} shrink-0 mt-0.5 sm:mt-0`} aria-hidden="true" />
         <div className="flex-1 min-w-0">
           <p className="text-sm text-brand-text font-medium truncate" title={r.title}>{r.title}</p>
           <p className="text-[11px] text-brand-text-dim flex flex-wrap gap-x-3 gap-y-0.5 min-w-0">
@@ -63,7 +63,7 @@ function ActivityRow({ r }) {
             {r.target && <span className="min-w-0 break-words">{r.kind === 'message' ? 'to ' : ''}{r.target}</span>}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 sm:justify-end sm:max-w-[45%]">
+        <div className="flex flex-wrap items-center gap-1.5 basis-full pl-7 sm:basis-auto sm:pl-0 sm:justify-end sm:max-w-[45%]">
           {r.badges.map((b, i) => <Badge key={`${b}${i}`}>{b}</Badge>)}
           {r.kind === 'message' && (
             <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold ${STATUS[r.status] || STATUS.off}`}>
@@ -131,7 +131,7 @@ export default function AdminActivityLog() {
 
   const modules = modulesSeen(feed.state);
   const areaOptions = [{ value: 'all', label: 'All areas' },
-    ...(kind !== 'messages' ? modules.map(m => ({ value: `mod:${m}`, label: kind === 'all' ? `Changes: ${m}` : m })) : []),
+    ...(kind !== 'messages' ? modules.map(m => ({ value: `mod:${m}`, label: kind === 'all' ? `Changes: ${readable(m)}` : readable(m) })) : []),
     ...(kind !== 'changes' ? MESSAGE_AREAS.map(a => ({ ...a, label: kind === 'all' ? a.label : a.label.replace('Messages: ', '') })) : [])];
   const pickKind = (k) => { setKind(k); setArea('all'); setWant(PAGE); };
   const people = peopleSeen(feed.state);

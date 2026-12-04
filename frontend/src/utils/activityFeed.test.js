@@ -8,7 +8,7 @@ const page = (state, source, ats, size = 3) => addPage(state, source, ats.map((t
 describe('normalising', () => {
   it('audit entry keeps action, module, who, target, details', () => {
     const r = fromAudit('1', { action: 'UPDATE', module: 'Fees', targetName: 'Asha', performedBy: 'a@x.in', timestamp: 5000, details: { changed: ['amount'] } });
-    expect(r).toMatchObject({ kind: 'change', at: 5000, title: 'UPDATE', who: 'a@x.in', target: 'Asha', areaLabel: 'Fees' });
+    expect(r).toMatchObject({ kind: 'change', at: 5000, title: 'Updated a fee entry', who: 'a@x.in', target: 'Asha', areaLabel: 'Fees' });
     expect(r.json).toEqual({ changed: ['amount'] });
     expect(r.search).toContain('amount');
   });

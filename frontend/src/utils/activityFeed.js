@@ -1,3 +1,5 @@
+import { changeTitle, readable } from './activityTitles';
+
 // Settings > Activity log: audit_logs (changes, `timestamp`) and notification_log (messages,
 // `at`) merged into one feed. Pure: no Firebase, no React.
 //
@@ -13,6 +15,7 @@ export const SOURCES = ['audit', 'notify'];
 const ms = (t) => (t?.toMillis ? t.toMillis() : t?.toDate ? t.toDate().getTime() : t ? new Date(t).getTime() : 0);
 const lower = (v) => String(v ?? '').toLowerCase();
 
+export { readable };
 export const MESSAGE_AREAS = [
   { value: 'src:staff', label: 'Messages: staff notifications' },
   { value: 'src:code', label: 'Messages: sign-in codes' },
@@ -31,11 +34,11 @@ export function fromAudit(id, d) {
   const target = d.targetName || d.targetId || '';
   return {
     id: `a_${id}`, kind: 'change', at: ms(d.timestamp), status: null,
-    title: d.action || 'UNKNOWN', who: d.performedByName || d.performedBy || 'unknown', target,
-    area: `mod:${d.module || ''}`, areaLabel: d.module || '', badges: ['Change', ...(d.module ? [d.module] : [])],
-    fields: [['Module', d.module], ['Target', target], ['Performed by', d.performedBy]].filter(([, v]) => v),
+    title: changeTitle(d.action, { module: d.module, targetName: d.targetName }), who: d.performedByName || d.performedBy || 'unknown', target,
+    area: `mod:${d.module || ''}`, areaLabel: d.module || '', badges: ['Change', ...(d.module ? [readable(d.module)] : [])],
+    fields: [['Module', d.module && readable(d.module)], ['Target', target], ['Performed by', d.performedBy]].filter(([, v]) => v),
     json: d.details && Object.keys(d.details).length ? d.details : null,
-    search: searchable(d.action, d.module, d.targetName, d.targetId, d.performedBy, d.performedByName, d.details),
+    search: searchable(d.action, changeTitle(d.action, { module: d.module, targetName: d.targetName }), d.module, d.targetName, d.targetId, d.performedBy, d.performedByName, d.details),
   };
 }
 

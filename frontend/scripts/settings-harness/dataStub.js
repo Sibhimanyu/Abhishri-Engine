@@ -34,9 +34,9 @@ const sentLog = [
 
 const A = (id, mins, o) => ({ id, timestamp: { toDate: () => new Date(2026, 10, 24, 10, 0 - mins) }, ...o });
 const auditLog = [
-  A('a1', 5, { action: 'UPDATE', module: 'Fees', targetName: 'Asha Menon', performedBy: 'sathya@abhishri.in', details: { changed: ['amount: 1200 -> 1500'] } }),
-  A('a2', 90, { action: 'DELETE', module: 'Expenses', targetName: 'Stationery', performedBy: 'vineetha@abhishri.in', details: {} }),
-  A('a3', 200, { action: 'CREATE', module: 'Staff', targetName: 'Kala S', performedBy: 'vineetha@abhishri.in', details: { role: 'staff' } }),
+  A('a1', 5, { action: 'FEE_PLAN_UPDATED', module: 'fees_accounting', targetName: 'Asha Menon', performedBy: 'sathya@abhishri.in', details: { changed: ['amount: 1200 -> 1500'] } }),
+  A('a2', 90, { action: 'EXPENSE_DELETED', module: 'fees_accounting', targetName: 'Stationery', performedBy: 'vineetha@abhishri.in', details: {} }),
+  A('a3', 200, { action: 'STAFF_ONBOARDED', module: 'staff_directory', targetName: 'Kala S', performedBy: 'vineetha@abhishri.in', details: { role: 'staff' } }),
 ];
 const person = (o) => ({ role: 'teacher', isAdmin: false, phoneSource: null, staffId: null, phone: null, ...o });
 const recipients = [
