@@ -21,7 +21,8 @@ const docs = {
 const held = [{ id: 'h1', at: day, results: { arattai: { status: 'off' } } }, { id: 'h2', at: day, results: { arattai: { status: 'off' } } }, { id: 'h3', at: day, results: { arattai: { status: 'off' } } }];
 
 // Settings > Notification log: one of each source (the first is an old entry without channel/source).
-const L = (id, o) => ({ id, at: day, ...o });
+let lm = 0;
+const L = (id, o) => ({ id, at: { toDate: () => new Date(2026, 10, 24, 10, 0 - (lm += 40)) }, ...o });
 const sentLog = [
   L('l1', { kind: 'access request', title: 'Meena asked for access', audience: 'admins', results: { arattai: { status: 'sent', mode: 'live' } } }),
   L('l2', { channel: 'arattai', source: 'sign-in code', title: 'Sign-in code', audience: '+91 98••• ••344', results: { arattai: { status: 'sent', mode: 'live' } } }),
@@ -31,6 +32,12 @@ const sentLog = [
   L('l6', { channel: 'arattai', source: 'staff notification', kind: 'approval requested', title: 'Approval requested', audience: 'admins', results: { arattai: { status: 'off', reason: 'Not sent: staff notifications are switched off' } } }),
 ];
 
+const A = (id, mins, o) => ({ id, timestamp: { toDate: () => new Date(2026, 10, 24, 10, 0 - mins) }, ...o });
+const auditLog = [
+  A('a1', 5, { action: 'UPDATE', module: 'Fees', targetName: 'Asha Menon', performedBy: 'sathya@abhishri.in', details: { changed: ['amount: 1200 -> 1500'] } }),
+  A('a2', 90, { action: 'DELETE', module: 'Expenses', targetName: 'Stationery', performedBy: 'vineetha@abhishri.in', details: {} }),
+  A('a3', 200, { action: 'CREATE', module: 'Staff', targetName: 'Kala S', performedBy: 'vineetha@abhishri.in', details: { role: 'staff' } }),
+];
 const person = (o) => ({ role: 'teacher', isAdmin: false, phoneSource: null, staffId: null, phone: null, ...o });
 const recipients = [
   person({ email: 'vineetha@abhishri.in', name: 'Vineetha', role: 'admin', isAdmin: true, phone: '919840011111', phoneSource: 'staff record', staffId: 'S1' }),
@@ -47,9 +54,10 @@ export const functions = {};
 export const doc = (_db, ...parts) => ({ path: parts.join('/') });
 export const collection = (_db, ...parts) => ({ path: parts.join('/') });
 export const query = (c, ...parts) => ({ ...c, held: parts.some(p => p.w) });
-export const where = () => ({ w: true });
+export const where = (field) => ({ w: field === 'results.arattai.status' });
 export const orderBy = () => ({});
 export const limit = () => ({});
+export const startAfter = () => ({});
 export const deleteField = () => null;
 export const setDoc = async () => {};
 export const updateDoc = async () => {};
@@ -88,7 +96,11 @@ export const addDoc = async () => ({ id: 'x' });
 export const arrayUnion = none;
 export const collectionGroup = none;
 export const deleteDoc = async () => {};
-export const getDocs = async () => ({ docs: [], empty: true, size: 0, forEach: () => {} });
+// The Activity log reads pages: the sample entries once, then nothing.
+export const getDocs = async (q) => {
+  const list = q?.path === 'audit_logs' ? auditLog : q?.path === 'notification_log' ? sentLog : [];
+  return { docs: list.map(h => ({ id: h.id, data: () => h })), empty: !list.length, size: list.length, forEach: () => {} };
+};
 export const serverTimestamp = none;
 export const writeBatch = () => ({ set: none, update: none, delete: none, commit: async () => {} });
 export const getFunctions = none;

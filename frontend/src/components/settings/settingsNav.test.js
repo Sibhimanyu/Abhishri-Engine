@@ -14,7 +14,7 @@ describe('visibleSections', () => {
       ['School', ['Attendance location', 'Expense categories', 'Smart campus devices']],
       ['Messages', ['Staff notifications', 'Staff phone numbers', 'Message templates']],
       ['Connections', ['Arattai', 'WhatsApp']],
-      ['Activity', ['Audit log', 'Notification log']],
+      ['Activity', ['Activity log']],
     ]);
   });
   it('shows only Users & roles to someone who can manage staff, and drops empty groups', () => {
@@ -32,10 +32,12 @@ describe('resolveSettingsPath', () => {
     expect(resolveSettingsPath('/settings/users')).toBe('/settings/users-and-roles');
     expect(resolveSettingsPath('/settings/attendance')).toBe('/settings/attendance-location');
     expect(resolveSettingsPath('/settings/entities')).toBe('/settings/smart-campus-devices');
-    expect(resolveSettingsPath('/settings/audit')).toBe('/settings/audit-log');
+    expect(resolveSettingsPath('/settings/audit')).toBe('/settings/activity-log');
+    expect(resolveSettingsPath('/settings/audit-log')).toBe('/settings/activity-log');
+    expect(resolveSettingsPath('/settings/notification-log')).toBe('/settings/activity-log');
   });
   it('leaves already-current paths alone, including template deep links', () => {
-    for (const p of ['/settings/arattai', '/settings/whatsapp', '/settings/staff-notifications', '/settings/staff-phone-numbers', '/settings/notification-log', '/settings/expense-categories',
+    for (const p of ['/settings/arattai', '/settings/whatsapp', '/settings/staff-notifications', '/settings/staff-phone-numbers', '/settings/activity-log', '/settings/expense-categories',
       '/settings/templates', '/settings/templates/new', '/settings/templates/edit/abc', '/settings/templates/staff/fee_due']) {
       expect(resolveSettingsPath(p)).toBe(p);
     }
@@ -54,7 +56,7 @@ describe('resolveSettingsPath', () => {
 describe('findItem / firstItemPath', () => {
   it('finds the item for a current path, including template sub-routes', () => {
     expect(findItem('/settings/templates/staff/fee_due').label).toBe('Message templates');
-    expect(findItem('/settings/audit-log').label).toBe('Audit log');
+    expect(findItem('/settings/activity-log').label).toBe('Activity log');
     expect(findItem('/settings')).toBeNull();
   });
   it('picks the first visible item as the desktop landing page', () => {
